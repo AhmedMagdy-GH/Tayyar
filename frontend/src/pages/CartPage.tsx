@@ -18,13 +18,13 @@ export function CartPage() {
   const queryClient = useQueryClient()
   const [error, setError] = useState('')
   const [clearOpen, setClearOpen] = useState(false)
-  const sync = (data: Cart | undefined) => { queryClient.setQueryData(queryKeys.cart, data); setError('') }
+  const sync = (data: Cart | null) => { queryClient.setQueryData(queryKeys.cart, data); setError('') }
   const update = useMutation({
     mutationFn: ({ lineId, quantity, cart, version }: { lineId: string; quantity: number; cart: Cart; version: number }) => quantity === 0 ? cartApi.remove(lineId, { cartId: cart.id, cartVersion: cart.version, itemVersion: version }) : cartApi.update(lineId, { quantity, cartId: cart.id, cartVersion: cart.version, itemVersion: version }),
     onSuccess: sync,
     onError: (reason) => { setError(safeErrorMessage(reason, 'The cart could not be updated.')); void cartQuery.refetch() },
   })
-  const clear = useMutation({ mutationFn: () => cartApi.clear(cart!.id, cart!.version), onSuccess: () => { sync(undefined); setClearOpen(false) }, onError: (reason) => { setError(safeErrorMessage(reason)); setClearOpen(false); void cartQuery.refetch() } })
+  const clear = useMutation({ mutationFn: () => cartApi.clear(cart!.id, cart!.version), onSuccess: (data) => { sync(data); setClearOpen(false) }, onError: (reason) => { setError(safeErrorMessage(reason)); setClearOpen(false); void cartQuery.refetch() } })
   const reconfirm = useMutation({ mutationFn: () => cartApi.reconfirm(cart!.id, cart!.version), onSuccess: sync, onError: (reason) => { setError(safeErrorMessage(reason, 'Prices could not be confirmed. Review the cart and try again.')); void cartQuery.refetch() } })
   const priceChanged = cart?.items.some((item) => item.priceChanged) ?? false
   const unavailable = cart?.items.some((item) => !item.currentlyAvailable) ?? false

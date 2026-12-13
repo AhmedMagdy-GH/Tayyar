@@ -65,7 +65,7 @@ export function RestaurantPage() {
   const reviewsQuery = useQuery({ queryKey: queryKeys.publicReviews(restaurantId, 0), queryFn: () => reviewApi.publicForRestaurant(restaurantId), enabled: !demo && Boolean(restaurantId), retry: false })
   const presentation = demo ? demoPresentation[restaurant?.id ?? ''] : undefined
 
-  function storeCart(next: Cart | undefined) {
+  function storeCart(next: Cart | null) {
     queryClient.setQueryData(queryKeys.cart, next)
     setActionError('')
   }
