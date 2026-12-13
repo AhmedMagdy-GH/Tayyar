@@ -161,7 +161,7 @@ class CartIT extends PostgresIntegrationTest {
         jdbc.update(
                 """
 INSERT INTO branches(id,restaurant_id,name,address_line1,city,country_code,timezone,delivery_model,status,created_at,updated_at)
-VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE',now(),now())
+VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',now(),now())
 """,
                 id,
                 restaurantId,
@@ -220,6 +220,14 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
 
     JsonNode first() throws Exception {
         return body(browser.send("POST", "/cart/items", add(branch, item, 1, null)), 201);
+    }
+
+    @Test
+    void unsupportedFulfillmentDoesNotCreateACart() throws Exception {
+        jdbc.update("UPDATE branches SET delivery_model='RESTAURANT_DELIVERY' WHERE id=?", branch);
+        var error = body(browser.send("POST", "/cart/items", add(branch, item, 1, null)), 409);
+        assertThat(error.get("code").asText()).isEqualTo("DELIVERY_MODEL_UNAVAILABLE");
+        assertThat(browser.send("GET", "/cart", null).statusCode()).isEqualTo(204);
     }
 
     @Test

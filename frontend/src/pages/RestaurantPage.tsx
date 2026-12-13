@@ -18,18 +18,19 @@ import { demoBranch, demoMenu, demoPresentation, demoRestaurants } from '../demo
 import { useAddresses, useCart, useCurrentUser } from '../hooks/useCustomer'
 import { formatMoney } from '../utils/money'
 
-function QuantityControl({ name, quantity, available, pending, demo, onChange }: { name: string; quantity: number; available: boolean; pending: boolean; demo: boolean; onChange: (value: number) => void }) {
+function QuantityControl({ name, quantity, available, pending, demo, supportsCheckout, onChange }: { name: string; quantity: number; available: boolean; pending: boolean; demo: boolean; supportsCheckout: boolean; onChange: (value: number) => void }) {
   if (!available) return <span className="sold-out">Sold out</span>
   if (demo) return <button type="button" className="add-button add-button--disabled" disabled title="Demo menu items are not connected to the Cart API" aria-label={`${name} is preview-only`}><Plus size={19} /></button>
+  if (!supportsCheckout) return <span className="sold-out">Ordering unavailable</span>
   if (!quantity) return <button type="button" className="add-button" disabled={pending} onClick={() => onChange(1)} aria-label={`Add ${name} to cart`}><Plus size={19} /></button>
   return <div className="quantity-control" aria-label={`${name} quantity ${quantity}`}><button type="button" disabled={pending} onClick={() => onChange(quantity - 1)} aria-label={`Decrease ${name} quantity`}><Minus size={16} /></button><strong>{quantity}</strong><button type="button" disabled={pending || quantity >= 99} onClick={() => onChange(quantity + 1)} aria-label={`Increase ${name} quantity`}><Plus size={16} /></button></div>
 }
 
-function MenuCard({ item, currency, quantity, pending, demo, onChange, index }: { item: MenuItem; currency: string; quantity: number; pending: boolean; demo: boolean; onChange: (value: number) => void; index: number }) {
+function MenuCard({ item, currency, quantity, pending, demo, supportsCheckout, onChange, index }: { item: MenuItem; currency: string; quantity: number; pending: boolean; demo: boolean; supportsCheckout: boolean; onChange: (value: number) => void; index: number }) {
   const art = (['burger', 'pizza', 'egyptian', 'breakfast'] as const)[index % 4]
   return <article className={`menu-card ${item.effectiveAvailability ? '' : 'menu-card--unavailable'}`}>
     <div className="menu-card__copy"><h3>{item.name}</h3><p>{item.description || 'Prepared fresh to order.'}</p><strong>{formatMoney(item.effectivePrice, currency)}</strong></div>
-    <div className="menu-card__visual"><FoodArt art={art} label={`${item.name} fallback artwork`} /><QuantityControl name={item.name} quantity={quantity} available={item.effectiveAvailability} pending={pending} demo={demo} onChange={onChange} /></div>
+    <div className="menu-card__visual"><FoodArt art={art} label={`${item.name} fallback artwork`} /><QuantityControl name={item.name} quantity={quantity} available={item.effectiveAvailability} pending={pending} demo={demo} supportsCheckout={supportsCheckout} onChange={onChange} /></div>
   </article>
 }
 
@@ -58,8 +59,10 @@ export function RestaurantPage() {
   const branchesQuery = useQuery({ queryKey: ['restaurant-branches', restaurantId, defaultAddressId], queryFn: () => discoveryApi.branches(restaurantId, { addressId: defaultAddressId }), enabled: !demo && Boolean(restaurantId) })
   const restaurant: Restaurant | undefined = demo ? (demoRestaurants.find((entry) => entry.id === restaurantId) ?? demoRestaurants[0]) : restaurantQuery.data
   const branches: Branch[] = demo ? [demoBranch] : (branchesQuery.data?.items ?? [])
-  const branchId = chosenBranchId || branches[0]?.id || ''
-  const branch = branches.find((entry) => entry.id === branchId)
+  const branch = branches.find((entry) => entry.id === chosenBranchId)
+    ?? branches.find((entry) => entry.supportsCheckout)
+    ?? branches[0]
+  const branchId = branch?.id ?? ''
   const menuQuery = useQuery({ queryKey: ['restaurant-menu', restaurantId, branchId], queryFn: () => discoveryApi.menu(restaurantId, branchId), enabled: !demo && Boolean(branchId) })
   const menu: Menu | undefined = demo ? demoMenu : menuQuery.data
   const reviewsQuery = useQuery({ queryKey: queryKeys.publicReviews(restaurantId, 0), queryFn: () => reviewApi.publicForRestaurant(restaurantId), enabled: !demo && Boolean(restaurantId), retry: false })
@@ -74,6 +77,11 @@ export function RestaurantPage() {
     mutationFn: (input: AddCartItemInput) => cartApi.add(input),
     onSuccess: storeCart,
     onError: (error, input) => {
+      if (error instanceof ApiError && error.body?.code === 'DELIVERY_MODEL_UNAVAILABLE') {
+        setActionError('This branch cannot fulfill orders through Tayyar yet.')
+        void branchesQuery.refetch()
+        return
+      }
       const branchConflict = error instanceof ApiError && error.status === 409 && (cart?.branch.id !== input.branchId || error.body?.message?.includes('another branch'))
       if (branchConflict && cart) setReplacement(input)
       else { setActionError(safeErrorMessage(error, 'This item could not be added.')); void cartQuery.refetch() }
@@ -91,7 +99,7 @@ export function RestaurantPage() {
   })
 
   function changeItem(item: MenuItem, quantity: number) {
-    if (demo) return
+    if (demo || !branch?.supportsCheckout) return
     if (!session.data) { navigate('/login', { state: { from: `${location.pathname}${location.search}` } }); return }
     const line = cart?.branch.id === branchId ? cart.items.find((entry) => entry.menuItemId === item.id) : undefined
     if (line) update.mutate({ lineId: line.id, quantity, itemVersion: line.version })
@@ -111,11 +119,12 @@ export function RestaurantPage() {
       <section className="restaurant-summary shell" aria-labelledby="restaurant-name"><div className="restaurant-summary__main"><div className="restaurant-summary__title"><div><span className="open-badge"><Check size={13} /> {restaurant.openNow ? 'Open now' : 'Closed'}</span><h1 id="restaurant-name">{restaurant.name}</h1><p>{presentation?.cuisine ?? restaurant.description}</p></div>{presentation?.rating && <div className="large-rating"><Star size={19} fill="currentColor" /><strong>{presentation.rating}</strong><span>{presentation.ratingCount} ratings</span></div>}</div><div className="restaurant-facts"><span><Clock3 size={18} /><strong>{branch?.etaMinMinutes && branch?.etaMaxMinutes ? `${branch.etaMinMinutes}–${branch.etaMaxMinutes} min` : restaurant.minimumEtaMinutes ? `${restaurant.minimumEtaMinutes}+ min` : 'ETA at checkout'}</strong><small>Delivery time</small></span><span><ShoppingBag size={18} /><strong>{branch?.deliveryFee === 0 ? 'Free' : branch?.deliveryFee != null ? formatMoney(branch.deliveryFee, branch.currency) : restaurant.minimumDeliveryFee != null ? formatMoney(restaurant.minimumDeliveryFee, restaurant.currency) : 'At checkout'}</strong><small>Delivery fee</small></span><span><Info size={18} /><strong>{branch?.minimumOrder != null ? formatMoney(branch.minimumOrder, branch.currency) : restaurant.minimumOrder != null ? formatMoney(restaurant.minimumOrder, restaurant.currency) : 'No minimum'}</strong><small>Minimum order</small></span></div></div><label className="branch-selector"><MapPin size={19} /><span><small>Ordering from</small><select value={branchId} onChange={(event) => setChosenBranchId(event.target.value)} disabled={branches.length < 2}>{branches.length ? branches.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} · {entry.city}</option>) : <option>No branch available</option>}</select></span><ChevronDown size={17} /></label></section>
       {menu && menu.categories.items.length > 0 && <nav className="menu-tabs" aria-label="Menu categories"><div className="shell">{menu.categories.items.map((category, index) => <a key={category.id} href={`#category-${category.id}`} className={index === 0 ? 'is-active' : ''}>{category.name}</a>)}</div></nav>}
       <div className="shell menu-layout"><div className="menu-content">
+        {!demo && branch && !branch.supportsCheckout && <p className="cart-alert">This branch cannot fulfill orders through Tayyar yet.</p>}
         {actionError && <div className="cart-alert cart-alert--error" role="alert"><Info size={18} /> {actionError}</div>}
         {!demo && menuQuery.isPending && <div className="menu-loading"><span className="loader" /><p>Loading menu…</p></div>}
         {!demo && menuQuery.isError && <ErrorState title="We couldn’t load this menu" onRetry={() => void menuQuery.refetch()} />}
         {!branch && <div className="state-card"><MapPin size={28} /><h2>No branch is available</h2><p>This restaurant has no discoverable branches yet.</p></div>}
-        {menu?.categories.items.map((category, categoryIndex) => <section className="menu-section" key={category.id} id={`category-${category.id}`}><div className="menu-section__heading"><span>{String(categoryIndex + 1).padStart(2, '0')}</span><div><h2>{category.name}</h2>{category.description && <p>{category.description}</p>}</div></div><div className="menu-grid">{category.items.items.map((item, itemIndex) => { const line = cart?.branch.id === branchId ? cart.items.find((entry) => entry.menuItemId === item.id) : undefined; return <MenuCard key={item.id} item={item} currency={menu.currency} index={itemIndex + categoryIndex} quantity={line?.quantity ?? 0} pending={add.isPending || update.isPending || replace.isPending} demo={demo} onChange={(value) => changeItem(item, value)} /> })}</div></section>)}
+        {menu?.categories.items.map((category, categoryIndex) => <section className="menu-section" key={category.id} id={`category-${category.id}`}><div className="menu-section__heading"><span>{String(categoryIndex + 1).padStart(2, '0')}</span><div><h2>{category.name}</h2>{category.description && <p>{category.description}</p>}</div></div><div className="menu-grid">{category.items.items.map((item, itemIndex) => { const line = cart?.branch.id === branchId ? cart.items.find((entry) => entry.menuItemId === item.id) : undefined; return <MenuCard key={item.id} item={item} currency={menu.currency} index={itemIndex + categoryIndex} quantity={line?.quantity ?? 0} pending={add.isPending || update.isPending || replace.isPending} demo={demo} supportsCheckout={Boolean(branch?.supportsCheckout)} onChange={(value) => changeItem(item, value)} /> })}</div></section>)}
       </div><OrderPreview cart={session.data ? cart ?? undefined : undefined} currentBranchId={branchId} authenticated={Boolean(session.data)} /></div>
       {!demo && reviewsQuery.data && <section className="shell public-reviews" aria-labelledby="reviews-heading"><header><div><span className="eyebrow">Verified orders</span><h2 id="reviews-heading">What customers say</h2></div><div className="review-summary"><Star size={18} fill="currentColor" /><strong>{reviewsQuery.data.ratingSummary.averageRating?.toFixed(1) ?? '—'}</strong><span>{reviewsQuery.data.ratingSummary.reviewCount} review{reviewsQuery.data.ratingSummary.reviewCount === 1 ? '' : 's'}</span></div></header>{reviewsQuery.data.items.length ? <div className="public-review-grid">{reviewsQuery.data.items.map((review) => <article key={review.id}><div aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill={index < review.rating ? 'currentColor' : 'none'} />)}</div><p>{review.comment || 'Rated without a written comment.'}</p><small>Verified Tayyar customer · {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(review.createdAt))}</small></article>)}</div> : <p className="public-reviews__empty">No public reviews yet.</p>}</section>}
     </main>

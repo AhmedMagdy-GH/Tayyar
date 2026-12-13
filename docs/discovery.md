@@ -57,6 +57,10 @@ distance/routing and a product ranking rule do not exist. A restaurant's summary
 delivery values are the individual minima across its eligible, filter-matching
 branches; clients must open the branch collection for a coherent branch quote.
 
+The branch response includes `supportsCheckout`. It reports whether Tayyar supports
+the branch's fulfillment model. `serviceable` describes delivery to the selected
+zone or address. Both values are independent of `openNow`.
+
 ## Search, filtering and sorting
 
 PostgreSQL performs all search and filtering. `query` is stripped of surrounding

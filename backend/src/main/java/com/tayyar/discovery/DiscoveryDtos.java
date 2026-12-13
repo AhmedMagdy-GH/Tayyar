@@ -83,6 +83,7 @@ public final class DiscoveryDtos {
             String timezone,
             boolean openNow,
             String state,
+            boolean supportsCheckout,
             Boolean serviceable,
             BigDecimal deliveryFee,
             BigDecimal minimumOrder,

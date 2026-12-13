@@ -3,6 +3,7 @@ package com.tayyar.discovery;
 import static com.tayyar.discovery.DiscoveryDtos.*;
 
 import com.tayyar.branch.BranchReadSql;
+import com.tayyar.branch.DeliveryModel;
 import com.tayyar.delivery.DeliveryReadSql;
 import com.tayyar.menu.MenuReadSql;
 
@@ -67,7 +68,7 @@ public class DiscoveryQuery {
                 """
                 WITH candidates AS (
                 SELECT r.id AS restaurant_id,r.name AS restaurant_name,r.description,
-                       b.id,b.name,b.address_line1,b.city,b.timezone,b.paused,
+                       b.id,b.name,b.address_line1,b.city,b.timezone,b.paused,b.delivery_model,
                        %s AS schedule_open, %s
                 FROM restaurants r JOIN branches b ON b.restaurant_id=r.id
                 %s
@@ -208,6 +209,7 @@ AND EXISTS(SELECT 1 FROM branches b WHERE b.restaurant_id=r.id AND b.status='ACT
                                         r.getBoolean("paused")
                                                 ? "PAUSED"
                                                 : r.getBoolean("open_now") ? "OPEN" : "CLOSED",
+                                        DeliveryModel.valueOf(r.getString("delivery_model")).supportsCheckout(),
                                         zone == null ? null : true,
                                         r.getBigDecimal("delivery_fee"),
                                         r.getBigDecimal("minimum_order"),

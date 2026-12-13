@@ -1,7 +1,6 @@
 package com.tayyar.checkout;
 
 import com.tayyar.auth.SessionPrincipal;
-import com.tayyar.branch.DeliveryModel;
 import com.tayyar.cart.*;
 import com.tayyar.order.*;
 import com.tayyar.payment.*;
@@ -100,7 +99,7 @@ public class CheckoutService {
                                                 "Active cart no longer exists; reload and retry"));
         if (!cart.id().equals(input.cartId()) || cart.version() != input.cartVersion())
             throw CheckoutException.conflict("STALE_CART", "Cart changed; reload and retry");
-        if (locks.lock(cart) != DeliveryModel.TAYYAR_DELIVERY)
+        if (!locks.lock(cart).supportsCheckout())
             throw CheckoutException.conflict(
                     "DELIVERY_MODEL_UNAVAILABLE", "This branch does not support Tayyar checkout");
         var view =

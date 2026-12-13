@@ -26,6 +26,7 @@ export type Branch = {
   timezone: string
   openNow: boolean
   state: string
+  supportsCheckout: boolean
   serviceable: boolean | null
   deliveryFee: number | null
   minimumOrder: number | null

@@ -419,6 +419,10 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
     void serviceableClosedBranchesAndAuthoritativeFees() throws Exception {
         var r = body(get(branches() + "?zoneId=" + zone), 200).get("items").get(0);
         assertThat(r.get("serviceable").asBoolean()).isTrue();
+        assertThat(r.get("supportsCheckout").asBoolean()).isFalse();
+        jdbc.update("UPDATE branches SET delivery_model='TAYYAR_DELIVERY' WHERE id=?", branch);
+        assertThat(body(get(branches() + "?zoneId=" + zone), 200).get("items").get(0)
+                .get("supportsCheckout").asBoolean()).isTrue();
         assertThat(r.get("openNow").asBoolean()).isFalse();
         assertThat(r.get("deliveryFee").decimalValue()).isEqualByComparingTo("25");
         assertThat(r.get("minimumOrder").decimalValue()).isEqualByComparingTo("100");

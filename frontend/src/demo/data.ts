@@ -33,7 +33,7 @@ export const demoPresentation: Record<string, RestaurantPresentation> = {
 }
 
 export const demoBranch: Branch = {
-  id: 'butchers-zamalek', name: 'Zamalek', addressLine1: '15 Hassan Sabry Street', city: 'Cairo', timezone: 'Africa/Cairo', openNow: true, state: 'ACTIVE', serviceable: true, deliveryFee: 15, minimumOrder: 80, etaMinMinutes: 25, etaMaxMinutes: 35, currency: 'EGP',
+  id: 'butchers-zamalek', name: 'Zamalek', addressLine1: '15 Hassan Sabry Street', city: 'Cairo', timezone: 'Africa/Cairo', openNow: true, state: 'ACTIVE', supportsCheckout: false, serviceable: true, deliveryFee: 15, minimumOrder: 80, etaMinMinutes: 25, etaMaxMinutes: 35, currency: 'EGP',
 }
 
 const page = <T,>(items: T[]) => ({ items, page: 0, size: 100, total: items.length })
