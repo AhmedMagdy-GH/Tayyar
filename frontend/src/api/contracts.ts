@@ -384,30 +384,6 @@ export type WeeklyHours = { weekday: number; opensAt: string; closesAt: string }
 export type SpecialHours = { date: string; opensAt: string | null; closesAt: string | null }
 export type BranchSchedule = { weekly: WeeklyHours[]; special: SpecialHours[]; version: number }
 
-export type ManagedMenu = {
-  id: string
-  restaurantId: string
-  name: string
-  active: boolean
-  currency: string
-  version: number
-  createdAt: string
-  updatedAt: string
-}
-
-export type ManagedCategory = { id: string; name: string; description: string | null; active: boolean; position: number }
-export type ManagedItem = { id: string; categoryId: string; name: string; description: string | null; basePrice: DecimalJson; active: boolean; available: boolean; position: number }
-export type EffectiveItem = Pick<ManagedItem, 'id' | 'categoryId' | 'name' | 'description' | 'basePrice'> & {
-  baseAvailable: boolean
-  priceOverride: DecimalJson | null
-  availabilityOverride: boolean | null
-  effectivePrice: DecimalJson
-  effectiveAvailable: boolean
-  currency: string
-}
-export type VersionedPage<T> = Page<T> & { version: number }
-export type Snapshot<T> = { data: T; version: number }
-
 export type BranchProfileInput = Omit<BranchProfile, 'latitude' | 'longitude'> & { latitude: string | null; longitude: string | null }
 export type DeliveryRuleInput = { deliveryFee: string; minimumOrder: string; etaMinMinutes: number; etaMaxMinutes: number; enabled: boolean }
 export type DeliveryRule = { id: string; branchId: string; deliveryZoneId: string; currency: string; rule: Omit<DeliveryRuleInput, 'deliveryFee' | 'minimumOrder'> & { deliveryFee: DecimalJson; minimumOrder: DecimalJson }; version: number; createdAt: string; updatedAt: string }

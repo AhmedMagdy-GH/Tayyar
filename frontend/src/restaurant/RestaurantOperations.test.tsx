@@ -4,6 +4,8 @@ import { App } from '../app/App'
 import { ApiError } from '../api/client'
 import type { CurrentUser, ManagedBranch, RestaurantOperationsContext, RestaurantOrderDetails, RestaurantStaff } from '../api/contracts'
 import { queryKeys } from '../api/queryKeys'
+import { menuApi } from './menu/api'
+import { menuKeys } from './menu/queryKeys'
 import { restaurantOperationsApi } from '../api/restaurantOperations'
 import { renderApp, testClient } from '../test/helpers'
 
@@ -83,10 +85,10 @@ it('confirms membership removal and explains restaurant-local impact', async () 
 
 it('renders categories, items, and unambiguous branch override values', async () => {
   const value = client(owner, contexts.slice(0, 1))
-  value.setQueryData(queryKeys.menu('r1'), { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 1, createdAt: '', updatedAt: '' })
-  value.setQueryData(queryKeys.categories('r1'), { items: [{ id: 'c1', name: 'Mains', description: 'Lunch', active: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
-  value.setQueryData(queryKeys.itemPage('r1', 'c1', 0), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: '100.00', active: true, available: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
-  value.setQueryData(queryKeys.branchOverridePage('r1', 'b1', 0), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: 100, baseAvailable: true, priceOverride: 110, availabilityOverride: false, effectivePrice: 110, effectiveAvailable: false, currency: 'EGP' }], page: 0, size: 100, total: 1, version: 3 })
+  value.setQueryData(menuKeys.menu('r1'), { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 1, createdAt: '', updatedAt: '' })
+  value.setQueryData(menuKeys.categories('r1'), { items: [{ id: 'c1', name: 'Mains', description: 'Lunch', active: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
+  value.setQueryData(menuKeys.itemPage('r1', 'c1', 0), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: '100.00', active: true, available: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
+  value.setQueryData(menuKeys.branchOverridePage('r1', 'b1', 0), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: 100, baseAvailable: true, priceOverride: 110, availabilityOverride: false, effectivePrice: 110, effectiveAvailable: false, currency: 'EGP' }], page: 0, size: 100, total: 1, version: 3 })
   renderApp(<App />, value, ['/restaurant/menu'])
   fireEvent.click(await screen.findByRole('button', { name: 'Show items for Mains' }))
   expect(await screen.findAllByText('Kofta')).toHaveLength(2)
@@ -96,22 +98,24 @@ it('renders categories, items, and unambiguous branch override values', async ()
 
 it('loads only the opened category and moves an item across a page boundary', async () => {
   const value = client(owner, contexts.slice(0, 1))
-  value.setQueryData(queryKeys.menu('r1'), { id: 'm1', name: 'Main menu', version: 7 })
-  value.setQueryData(queryKeys.categories('r1'), {
+  const menu = { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 7, createdAt: '', updatedAt: '' }
+  value.setQueryData(menuKeys.menu('r1'), menu)
+  vi.spyOn(menuApi, 'menu').mockResolvedValue(menu)
+  value.setQueryData(menuKeys.categories('r1'), {
     items: [
       { id: 'c1', name: 'Mains', active: true, position: 0 },
       { id: 'c2', name: 'Drinks', active: true, position: 1 },
     ], version: 7,
   })
-  vi.spyOn(restaurantOperationsApi, 'categories').mockResolvedValue(value.getQueryData(queryKeys.categories('r1'))!)
-  vi.spyOn(restaurantOperationsApi, 'effectiveItems').mockResolvedValue({ items: [], page: 0, size: 100, total: 0, version: 7 })
-  const items = vi.spyOn(restaurantOperationsApi, 'items').mockImplementation(async (_, categoryId, page = 0) => ({
+  vi.spyOn(menuApi, 'categories').mockResolvedValue(value.getQueryData(menuKeys.categories('r1'))!)
+  vi.spyOn(menuApi, 'effectiveItems').mockResolvedValue({ items: [], page: 0, size: 100, total: 0, version: 7 })
+  const items = vi.spyOn(menuApi, 'items').mockImplementation(async (_, categoryId, page = 0) => ({
     items: Array.from({ length: page === 0 ? 100 : 1 }, (_, i) => {
       const position = page * 100 + i
       return { id: 'i' + position, categoryId, name: 'Item ' + position, description: null, basePrice: '100.00', active: true, available: true, position }
     }), page, size: 100, total: 101, version: 7,
   }))
-  const move = vi.spyOn(restaurantOperationsApi, 'moveItem').mockResolvedValue({ id: 'i100', version: 8 })
+  const move = vi.spyOn(menuApi, 'moveItem').mockResolvedValue({ id: 'i100', version: 8 })
   renderApp(<App />, value, ['/restaurant/menu'])
   expect(await screen.findByRole('button', { name: 'Show items for Mains' })).toBeInTheDocument()
   expect(items).not.toHaveBeenCalled()
@@ -126,9 +130,9 @@ it('loads only the opened category and moves an item across a page boundary', as
 
 it('disables item creation while its authoritative collection version is unavailable', async () => {
   const value = client(owner, contexts.slice(0, 1))
-  value.setQueryData(queryKeys.menu('r1'), { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 1, createdAt: '', updatedAt: '' })
-  value.setQueryData(queryKeys.categories('r1'), { items: [{ id: 'c1', name: 'Mains', description: 'Lunch', active: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
-  vi.spyOn(restaurantOperationsApi, 'items').mockImplementation(() => new Promise(() => undefined))
+  value.setQueryData(menuKeys.menu('r1'), { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 1, createdAt: '', updatedAt: '' })
+  value.setQueryData(menuKeys.categories('r1'), { items: [{ id: 'c1', name: 'Mains', description: 'Lunch', active: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
+  vi.spyOn(menuApi, 'items').mockImplementation(() => new Promise(() => undefined))
   renderApp(<App />, value, ['/restaurant/menu'])
   fireEvent.change(await screen.findByLabelText('Category'), { target: { value: 'c1' } })
   expect(screen.getByRole('button', { name: 'Add item' })).toBeDisabled()
