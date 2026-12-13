@@ -26,7 +26,7 @@ export function HoursPage() {
       {branches.isPending && <Panel>Loading branches…</Panel>}
       {branches.isError && <ErrorState title="Branches could not be loaded" onRetry={() => void branches.refetch()} />}
       {branches.isSuccess && !active && <Panel>Add a branch before setting opening hours.</Panel>}
-      {branches.isSuccess && active && (
+      {active && (
         <>
           <Panel>
             <label className="compact-select">Branch
@@ -78,11 +78,11 @@ function ScheduleEditor({ restaurantId, branchId }: { restaurantId: string; bran
   return (
     <Panel title="Weekly schedule">
       {schedule.isPending && <p role="status">Loading schedule…</p>}
-      {schedule.isError && <ErrorState title="Schedule could not be loaded" onRetry={() => void loadCurrentHours()} />}
-      {current && schedule.isSuccess && (
+      {schedule.isError && <ErrorState title="Schedule could not be loaded" onRetry={() => void schedule.refetch()} />}
+      {current && (
         <form className="hours-editor" onSubmit={(event) => {
           event.preventDefault()
-          if (draft && !conflict && !schedule.isFetching && !save.isPending) save.mutate(draft)
+          if (draft && !conflict && schedule.isSuccess && !schedule.isFetching && !save.isPending) save.mutate(draft)
         }}>
           {days.map((day, index) => {
             const weekday = index + 1
@@ -110,7 +110,7 @@ function ScheduleEditor({ restaurantId, branchId }: { restaurantId: string; bran
               <button type="button" disabled={schedule.isFetching} onClick={() => void loadCurrentHours()}>Load current hours</button>
             </div>
           ) : <MutationMessage error={save.error} success={save.isSuccess ? 'Hours updated.' : undefined} />}
-          <button className="primary-button" disabled={!draft || Boolean(conflict) || schedule.isFetching || save.isPending}>
+          <button className="primary-button" disabled={!draft || Boolean(conflict) || !schedule.isSuccess || schedule.isFetching || save.isPending}>
             Save schedule
           </button>
         </form>
