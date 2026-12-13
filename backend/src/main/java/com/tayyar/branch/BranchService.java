@@ -4,7 +4,7 @@ import static com.tayyar.branch.BranchDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.order.OrderService;
-import com.tayyar.restaurant.RestaurantService;
+import com.tayyar.restaurant.ManagedRestaurantAccess;
 import com.tayyar.restaurant.RestaurantStatus;
 
 import org.springframework.data.domain.PageRequest;
@@ -22,7 +22,7 @@ import java.util.UUID;
 public class BranchService {
     private final BranchRepository branches;
     private final BranchJournal journal;
-    private final RestaurantService restaurants;
+    private final ManagedRestaurantAccess restaurants;
     private final Clock clock;
     private final BranchScheduleQuery schedules;
     private final OrderService orders;
@@ -30,7 +30,7 @@ public class BranchService {
     public BranchService(
             BranchRepository branches,
             BranchJournal journal,
-            RestaurantService restaurants,
+            ManagedRestaurantAccess restaurants,
             Clock clock,
             BranchScheduleQuery schedules,
             OrderService orders) {
@@ -44,7 +44,7 @@ public class BranchService {
 
     @Transactional
     public View create(UUID restaurant, SessionPrincipal actor, Profile input) {
-        restaurants.details(restaurant, actor);
+        restaurants.requireStatus(restaurant, actor);
         BranchRules.profile(input);
         journal.validateTimezone(input.timezone());
         return branches.saveAndFlush(new Branch(restaurant, input, clock.instant())).view();
@@ -55,7 +55,7 @@ public class BranchService {
     }
 
     public Page<View> list(UUID restaurant, SessionPrincipal actor, Window window) {
-        restaurants.details(restaurant, actor);
+        restaurants.requireStatus(restaurant, actor);
         var rows =
                 branches.findByRestaurantId(
                         restaurant,
@@ -111,14 +111,14 @@ public class BranchService {
     }
 
     public Availability availability(UUID restaurant, UUID branch, SessionPrincipal actor) {
-        var parent = restaurants.details(restaurant, actor);
+        var restaurantStatus = restaurants.requireStatus(restaurant, actor);
         var row =
                 branches.findByIdAndRestaurantId(branch, restaurant)
                         .orElseThrow(BranchException::missing);
         var now = clock.instant();
         boolean open = schedules.open(branch, now);
         String state =
-                parent.status() != RestaurantStatus.ACTIVE
+                restaurantStatus != RestaurantStatus.ACTIVE
                         ? "RESTAURANT_SUSPENDED"
                         : row.status() != BranchStatus.ACTIVE
                                 ? "INACTIVE"
@@ -154,13 +154,13 @@ public class BranchService {
     }
 
     private Branch read(UUID restaurant, UUID branch, SessionPrincipal actor) {
-        restaurants.details(restaurant, actor);
+        restaurants.requireStatus(restaurant, actor);
         return branches.findByIdAndRestaurantId(branch, restaurant)
                 .orElseThrow(BranchException::missing);
     }
 
     private Branch lock(UUID restaurant, UUID branch, SessionPrincipal actor) {
-        restaurants.details(restaurant, actor);
+        restaurants.requireStatus(restaurant, actor);
         return branches.lock(restaurant, branch).orElseThrow(BranchException::missing);
     }
 }

@@ -2,7 +2,6 @@ package com.tayyar.restaurant;
 
 import static com.tayyar.restaurant.RestaurantOperationsDtos.*;
 
-import com.tayyar.branch.BranchStatus;
 import com.tayyar.user.AccountStatus;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -151,7 +150,7 @@ public class RestaurantStaffStore {
                                         new StaffBranch(
                                                 row.getObject("id", UUID.class),
                                                 row.getString("name"),
-                                                BranchStatus.valueOf(row.getString("status")))));
+                                                row.getString("status"))));
         return result;
     }
 

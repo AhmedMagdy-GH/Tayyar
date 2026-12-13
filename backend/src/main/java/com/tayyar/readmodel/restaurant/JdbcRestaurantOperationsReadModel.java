@@ -1,10 +1,12 @@
-package com.tayyar.restaurant;
+package com.tayyar.readmodel.restaurant;
 
 import static com.tayyar.restaurant.RestaurantOperationsDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.branch.BranchReadSql;
 import com.tayyar.branch.BranchStatus;
+import com.tayyar.restaurant.RestaurantOperationsReadModel;
+import com.tayyar.restaurant.RestaurantStatus;
 import com.tayyar.user.Role;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,15 +25,16 @@ import java.util.Map;
 import java.util.UUID;
 
 @Repository
-public class RestaurantOperationsQuery {
+public class JdbcRestaurantOperationsReadModel implements RestaurantOperationsReadModel {
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
 
-    public RestaurantOperationsQuery(JdbcTemplate jdbc, Clock clock) {
+    public JdbcRestaurantOperationsReadModel(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = new NamedParameterJdbcTemplate(jdbc);
         this.clock = clock;
     }
 
+    @Override
     public List<RestaurantContext> contexts(SessionPrincipal actor) {
         var parameters =
                 Map.<String, Object>of(
@@ -51,7 +54,7 @@ SELECT r.id AS restaurant_id,r.name AS restaurant_name,r.status AS restaurant_st
        b.paused,
        """
                         + BranchReadSql.OPEN
-                        + """ 
+                        + """
                          AS schedule_open
                 FROM restaurant_memberships m
                 JOIN restaurants r ON r.id=m.restaurant_id
@@ -74,18 +77,16 @@ SELECT r.id AS restaurant_id,r.name AS restaurant_name,r.status AS restaurant_st
 
     private void add(ResultSet row, Map<UUID, ContextBuilder> builders) throws SQLException {
         UUID restaurantId = row.getObject("restaurant_id", UUID.class);
+        String restaurantName = row.getString("restaurant_name");
+        var restaurantStatus = RestaurantStatus.valueOf(row.getString("restaurant_status"));
+        String membership = row.getString("membership_type");
         var builder =
                 builders.computeIfAbsent(
                         restaurantId,
-                        ignored ->
-                                new ContextBuilder(
-                                        restaurantId,
-                                        get(row, "restaurant_name"),
-                                        RestaurantStatus.valueOf(get(row, "restaurant_status")),
-                                        get(row, "membership_type")));
+                        ignored -> new ContextBuilder(restaurantId, restaurantName, restaurantStatus, membership));
         UUID branchId = row.getObject("branch_id", UUID.class);
         if (branchId == null) return;
-        BranchStatus branchStatus = BranchStatus.valueOf(get(row, "branch_status"));
+        BranchStatus branchStatus = BranchStatus.valueOf(row.getString("branch_status"));
         String state =
                 builder.status != RestaurantStatus.ACTIVE
                         ? "RESTAURANT_SUSPENDED"
@@ -95,15 +96,7 @@ SELECT r.id AS restaurant_id,r.name AS restaurant_name,r.status AS restaurant_st
                                         ? "PAUSED"
                                         : row.getBoolean("schedule_open") ? "OPEN" : "CLOSED";
         builder.branches.add(
-                new BranchContext(branchId, get(row, "branch_name"), branchStatus, state));
-    }
-
-    private String get(ResultSet row, String column) {
-        try {
-            return row.getString(column);
-        } catch (SQLException exception) {
-            throw new IllegalStateException(exception);
-        }
+                new BranchContext(branchId, row.getString("branch_name"), branchStatus.name(), state));
     }
 
     private static final class ContextBuilder {

@@ -14,9 +14,9 @@ import java.util.List;
 @Transactional(readOnly = true)
 @PreAuthorize("hasAnyRole('RESTAURANT_OWNER','RESTAURANT_STAFF')")
 public class RestaurantOperationsService {
-    private final RestaurantOperationsQuery query;
+    private final RestaurantOperationsReadModel query;
 
-    public RestaurantOperationsService(RestaurantOperationsQuery query) {
+    public RestaurantOperationsService(RestaurantOperationsReadModel query) {
         this.query = query;
     }
 
