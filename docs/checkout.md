@@ -79,6 +79,9 @@ works after address deletion or creation of a subsequent Cart. Successful receip
 insertion is the final write in the same transaction. A failure rolls back all writes
 and leaves no ambiguous pending idempotency record; the same key can be retried.
 Only successes bind keys. Different keys cannot consume the same Cart twice.
+The web checkout keeps the exact request and key in session storage for the signed-in
+customer. If the response is lost, reopening checkout in the same tab offers a retry
+even after a successful purchase has consumed the Cart.
 
 A receipt context trigger validates matching customer/restaurant/branch relationships,
 the consumed Cart version and initial CASH Order/Payment states. Receipts are immutable.

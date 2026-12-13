@@ -6,23 +6,20 @@ import { ApiError } from '../api/client'
 import { checkoutApi } from '../api/checkout'
 import { endSession } from '../api/sessionCache'
 import { cartApi } from '../api/cart'
-import type { CheckoutInput } from '../api/contracts'
+import type { Cart, CheckoutInput } from '../api/contracts'
 import { queryKeys } from '../api/queryKeys'
 import { AppHeader } from '../components/AppHeader'
 import { ErrorState } from '../components/States'
-import { useAddresses, useCart } from '../hooks/useCustomer'
+import { useAddresses, useCart, useCurrentUser } from '../hooks/useCustomer'
 import { formatMoney } from '../utils/money'
+import { readCheckoutAttempt, writeCheckoutAttempt, type CheckoutAttempt } from './checkoutAttempt'
 
-type Attempt = { key: string; input: CheckoutInput }
-
-function newIdempotencyKey() {
-  return crypto.randomUUID()
-}
+const recoveryMessage = 'We could not confirm whether your order was received. Retry below to safely check using the same order attempt.'
 
 function checkoutError(error: unknown) {
-  if (!(error instanceof ApiError)) return { message: 'We could not confirm whether your order was received. Retry below to safely check using the same order attempt.', uncertain: true }
+  if (!(error instanceof ApiError)) return { message: recoveryMessage, uncertain: true }
   const code = error.body?.code
-  if (error.status >= 500) return { message: 'We could not confirm whether your order was received. Retry below to safely check using the same order attempt.', uncertain: true }
+  if (error.status >= 500) return { message: recoveryMessage, uncertain: true }
   if (error.status === 429) {
     const wait = error.retryAfterSeconds ? ` Please wait about ${Math.ceil(error.retryAfterSeconds / 60)} minutes.` : ' Please wait before trying again.'
     return { message: `Too many checkout attempts.${wait}`, uncertain: false }
@@ -45,6 +42,11 @@ function checkoutError(error: unknown) {
 }
 
 export function CheckoutPage() {
+  const { data: user } = useCurrentUser()
+  return user ? <CustomerCheckout key={user.id} customer={user.id} /> : null
+}
+
+function CustomerCheckout({ customer }: { customer: string }) {
   const cartQuery = useCart()
   const addressesQuery = useAddresses()
   const cart = cartQuery.data
@@ -55,8 +57,7 @@ export function CheckoutPage() {
   })
   const [promotionCode, setPromotionCode] = useState('')
   const [message, setMessage] = useState('')
-  const [uncertain, setUncertain] = useState(false)
-  const attemptRef = useRef<Attempt | null>(null)
+  const [recovery, setRecovery] = useState(() => readCheckoutAttempt(customer))
   const submittingRef = useRef(false)
   const alertRef = useRef<HTMLDivElement>(null)
   const queryClient = useQueryClient()
@@ -67,21 +68,26 @@ export function CheckoutPage() {
     if (!selectedAddressId && addresses.length) setSelectedAddressId((addresses.find((address) => address.isDefault) ?? addresses[0]).id)
   }, [addresses, selectedAddressId])
 
-  useEffect(() => { if (message) alertRef.current?.focus() }, [message])
+  useEffect(() => { if (message || recovery) alertRef.current?.focus() }, [message, recovery])
 
   const checkout = useMutation({
-    mutationFn: ({ input, key }: Attempt) => checkoutApi.place(input, key),
-    onSuccess: (summary) => {
-      queryClient.setQueryData(queryKeys.cart, null)
+    mutationFn: ({ attempt }: { attempt: CheckoutAttempt; retry: boolean }) => checkoutApi.place(attempt.input, attempt.key),
+    onSuccess: (summary, { attempt }) => {
+      writeCheckoutAttempt(customer, null)
+      setRecovery(null)
+      queryClient.setQueryData<Cart | null>(queryKeys.cart, (current) =>
+        current?.id === attempt.input.cartId ? null : current)
       void queryClient.invalidateQueries({ queryKey: queryKeys.order(summary.orderId) })
-      attemptRef.current = null
       navigate(`/orders/${summary.orderId}/confirmation`, { replace: true, state: { checkoutSummary: summary } })
     },
-    onError: async (error) => {
+    onError: async (error, { attempt, retry }) => {
       const result = checkoutError(error)
+      const preReceiptFailure = error instanceof ApiError && ([401, 403, 429].includes(error.status)
+        || error.body?.code === 'CONCURRENT_CHANGE')
+      const pending = result.uncertain || (retry && preReceiptFailure)
       setMessage(result.message)
-      setUncertain(result.uncertain)
-      if (!result.uncertain) attemptRef.current = null
+      setRecovery(pending ? attempt : null)
+      if (!pending) writeCheckoutAttempt(customer, null)
       if (result.refresh) await cartQuery.refetch()
       if (result.sessionExpired) {
         endSession(queryClient)
@@ -105,13 +111,19 @@ export function CheckoutPage() {
 
   const priceChanged = cart?.items.some((item) => item.priceChanged) ?? false
   const unavailable = cart?.items.some((item) => !item.currentlyAvailable) ?? false
-  const canSubmit = Boolean(cart && selectedAddressId && !priceChanged && !unavailable && !checkout.isPending)
+  const canSubmit = Boolean(!recovery && cart && selectedAddressId && !priceChanged && !unavailable && !checkout.isPending)
+
+  function place(attempt: CheckoutAttempt, retry: boolean) {
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setMessage('')
+    writeCheckoutAttempt(customer, attempt)
+    checkout.mutate({ attempt, retry })
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!canSubmit || submittingRef.current || !cart) return
-    submittingRef.current = true
-    setMessage('')
+    if (!canSubmit || !cart) return
     const normalizedPromotion = promotionCode.trim()
     const input: CheckoutInput = {
       cartId: cart.id,
@@ -120,9 +132,7 @@ export function CheckoutPage() {
       paymentMethod: 'CASH',
       ...(normalizedPromotion ? { promotionCode: normalizedPromotion } : {}),
     }
-    const attempt = uncertain && attemptRef.current ? attemptRef.current : { key: newIdempotencyKey(), input }
-    attemptRef.current = attempt
-    checkout.mutate(attempt)
+    place({ key: crypto.randomUUID(), input }, false)
   }
 
   const loading = cartQuery.isPending || addressesQuery.isPending
@@ -130,20 +140,37 @@ export function CheckoutPage() {
 
   return <div className="page-shell checkout-page"><AppHeader /><main className="shell customer-page">
     <div className="customer-page__heading"><div><Link to="/cart" className="back-inline"><ArrowLeft size={16} /> Back to cart</Link><h1>Checkout</h1><p>Confirm delivery and payment. Final amounts are calculated by Tayyar.</p></div><span className="secure-checkout"><ShieldCheck size={16} /> Secure checkout</span></div>
-    {loading && <div className="session-loading" role="status"><span className="loader" /> Loading checkout…</div>}
-    {failed && <ErrorState title="We couldn’t load checkout" onRetry={() => { void cartQuery.refetch(); void addressesQuery.refetch() }} />}
-    {!loading && !failed && !cart && <div className="empty-cart"><span><ShoppingBag size={28} /></span><h2>Your cart is empty</h2><p>Add items from a restaurant before checking out.</p><Link className="primary-button" to="/">Explore restaurants</Link></div>}
-    {!loading && !failed && cart && <form id="checkout-form" className="checkout-layout" onSubmit={submit}>
+    {recovery ? (
+      <section className="checkout-section" aria-labelledby="checkout-recovery-title">
+        <div ref={alertRef} tabIndex={-1} className="checkout-notice checkout-notice--uncertain" role="alert">
+          <AlertCircle size={20} />
+          <div>
+            <strong id="checkout-recovery-title">Order result needs confirmation</strong>
+            <p>{message || recoveryMessage}</p>
+          </div>
+        </div>
+        <button className="primary-button" type="button" disabled={checkout.isPending} onClick={() => place(recovery, true)}>
+          {checkout.isPending ? 'Checking order…' : 'Retry same order attempt'}
+        </button>
+      </section>
+    ) : message && (
+      <div ref={alertRef} tabIndex={-1} className="checkout-notice" role="alert">
+        <AlertCircle size={20} /><div><strong>Checkout needs attention</strong><p>{message}</p></div>
+      </div>
+    )}
+    {!recovery && loading && <div className="session-loading" role="status"><span className="loader" /> Loading checkout…</div>}
+    {!recovery && failed && <ErrorState title="We couldn’t load checkout" onRetry={() => { void cartQuery.refetch(); void addressesQuery.refetch() }} />}
+    {!recovery && !loading && !failed && !cart && <div className="empty-cart"><span><ShoppingBag size={28} /></span><h2>Your cart is empty</h2><p>Add items from a restaurant before checking out.</p><Link className="primary-button" to="/">Explore restaurants</Link></div>}
+    {!recovery && !loading && !failed && cart && <form id="checkout-form" className="checkout-layout" onSubmit={submit}>
       <div className="checkout-content">
-        {message && <div ref={alertRef} tabIndex={-1} className={`checkout-notice ${uncertain ? 'checkout-notice--uncertain' : ''}`} role="alert"><AlertCircle size={20} /><div><strong>{uncertain ? 'Order result needs confirmation' : 'Checkout needs attention'}</strong><p>{message}</p></div></div>}
         <section className="checkout-section" aria-labelledby="delivery-heading"><header><span><MapPin size={18} /></span><div><small>Step 1</small><h2 id="delivery-heading">Delivery address</h2></div><Link to="/addresses">Manage addresses</Link></header>
-          {!addresses.length ? <div className="checkout-empty"><p>You don’t have a saved delivery address yet.</p><Link className="secondary-button" to="/addresses">Add an address</Link></div> : <fieldset className="address-options" disabled={checkout.isPending || uncertain}><legend className="sr-only">Choose a saved delivery address</legend>{addresses.map((address) => <label className={`address-option ${selectedAddressId === address.id ? 'is-selected' : ''}`} key={address.id}><input type="radio" name="savedAddress" value={address.id} checked={selectedAddressId === address.id} onChange={() => setSelectedAddressId(address.id)} /><span className="address-option__marker"><CheckCircle2 size={18} /></span><span><strong>{address.profile.label} {address.isDefault && <em>Default</em>}</strong><small>{address.profile.street}, building {address.profile.building}</small><small>{address.profile.city}{address.profile.region ? `, ${address.profile.region}` : ''}</small>{!address.deliveryZoneId && <b>Delivery zone needs attention</b>}</span></label>)}</fieldset>}
+          {!addresses.length ? <div className="checkout-empty"><p>You don’t have a saved delivery address yet.</p><Link className="secondary-button" to="/addresses">Add an address</Link></div> : <fieldset className="address-options" disabled={checkout.isPending}><legend className="sr-only">Choose a saved delivery address</legend>{addresses.map((address) => <label className={`address-option ${selectedAddressId === address.id ? 'is-selected' : ''}`} key={address.id}><input type="radio" name="savedAddress" value={address.id} checked={selectedAddressId === address.id} onChange={() => setSelectedAddressId(address.id)} /><span className="address-option__marker"><CheckCircle2 size={18} /></span><span><strong>{address.profile.label} {address.isDefault && <em>Default</em>}</strong><small>{address.profile.street}, building {address.profile.building}</small><small>{address.profile.city}{address.profile.region ? `, ${address.profile.region}` : ''}</small>{!address.deliveryZoneId && <b>Delivery zone needs attention</b>}</span></label>)}</fieldset>}
         </section>
         <section className="checkout-section" aria-labelledby="items-heading"><header><span><ShoppingBag size={18} /></span><div><small>Step 2</small><h2 id="items-heading">Order items</h2></div><Link to="/cart">Edit cart</Link></header><div className="checkout-items">{cart.items.map((item) => <div key={item.id}><span><b>{item.quantity}×</b> {item.name}</span><strong>{formatMoney(item.lineSubtotal, cart.currency)}</strong></div>)}</div>{priceChanged && <div className="inline-warning" role="alert"><AlertCircle size={17} /><span>Prices changed and must be confirmed before checkout.</span><button type="button" disabled={reconfirm.isPending || unavailable} onClick={() => reconfirm.mutate()}><RefreshCw size={15} /> {reconfirm.isPending ? 'Confirming…' : 'Confirm prices'}</button></div>}</section>
-        <section className="checkout-section" aria-labelledby="promotion-heading"><header><span><Tag size={18} /></span><div><small>Step 3</small><h2 id="promotion-heading">Promotion code</h2></div><em>Optional</em></header><label className="promotion-field"><span className="sr-only">Promotion code</span><input value={promotionCode} maxLength={64} disabled={checkout.isPending || uncertain} onChange={(event) => setPromotionCode(event.target.value.toUpperCase())} placeholder="Enter promotion code" aria-describedby="promotion-help" /></label><p id="promotion-help" className="field-help">Your code is not applied yet. Tayyar will validate it and confirm any discount when you place the order.</p></section>
+        <section className="checkout-section" aria-labelledby="promotion-heading"><header><span><Tag size={18} /></span><div><small>Step 3</small><h2 id="promotion-heading">Promotion code</h2></div><em>Optional</em></header><label className="promotion-field"><span className="sr-only">Promotion code</span><input value={promotionCode} maxLength={64} disabled={checkout.isPending} onChange={(event) => setPromotionCode(event.target.value.toUpperCase())} placeholder="Enter promotion code" aria-describedby="promotion-help" /></label><p id="promotion-help" className="field-help">Your code is not applied yet. Tayyar will validate it and confirm any discount when you place the order.</p></section>
         <section className="checkout-section" aria-labelledby="payment-heading"><header><span><Banknote size={18} /></span><div><small>Step 4</small><h2 id="payment-heading">Payment method</h2></div></header><fieldset className="payment-options"><legend className="sr-only">Choose a payment method</legend><label className="payment-option is-selected"><input type="radio" name="paymentMethod" value="CASH" checked readOnly /><Banknote size={20} /><span><strong>Cash on Delivery</strong><small>Pay in cash when your order arrives</small></span><CheckCircle2 size={18} /></label><div className="payment-option is-disabled" aria-disabled="true"><CreditCard size={20} /><span><strong>Card payment</strong><small>Coming soon — unavailable</small></span></div></fieldset></section>
       </div>
-      <aside className="checkout-summary"><h2>Order summary</h2><div><span>Subtotal</span><strong>{formatMoney(cart.merchandiseSubtotal, cart.currency)}</strong></div><div><span>Discount</span><span>Confirmed after order</span></div><div><span>Delivery</span><span>Confirmed after order</span></div><div className="checkout-summary__total"><span>Total</span><strong>Calculated by Tayyar</strong></div><p>No client-calculated fees or discounts are submitted.</p><button className="place-order-button" type="submit" disabled={!canSubmit}>{checkout.isPending ? <><span className="loader" /> Placing order…</> : uncertain ? 'Retry same order attempt' : 'Place order · Cash'}</button></aside>
+      <aside className="checkout-summary"><h2>Order summary</h2><div><span>Subtotal</span><strong>{formatMoney(cart.merchandiseSubtotal, cart.currency)}</strong></div><div><span>Discount</span><span>Confirmed after order</span></div><div><span>Delivery</span><span>Confirmed after order</span></div><div className="checkout-summary__total"><span>Total</span><strong>Calculated by Tayyar</strong></div><p>No client-calculated fees or discounts are submitted.</p><button className="place-order-button" type="submit" disabled={!canSubmit}>{checkout.isPending ? <><span className="loader" /> Placing order…</> : 'Place order · Cash'}</button></aside>
     </form>}
-  </main>{cart && <div className="mobile-checkout-action"><button type="submit" form="checkout-form" disabled={!canSubmit} aria-label={uncertain ? 'Retry same order attempt (mobile action)' : 'Place order · Cash (mobile action)'}>{checkout.isPending ? 'Placing order…' : uncertain ? 'Retry same order attempt' : 'Place order · Cash'}</button></div>}</div>
+  </main>{!recovery && cart && <div className="mobile-checkout-action"><button type="submit" form="checkout-form" disabled={!canSubmit} aria-label="Place order · Cash (mobile action)">{checkout.isPending ? 'Placing order…' : 'Place order · Cash'}</button></div>}</div>
 }

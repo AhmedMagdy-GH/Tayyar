@@ -23,7 +23,10 @@ function setup(activeCart: Cart | null = cart, savedAddresses = [address('a1', t
 }
 
 describe('CheckoutPage', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    sessionStorage.clear()
+    vi.restoreAllMocks()
+  })
 
   it('shows a safe empty-cart state without creating a cart', () => {
     const add = vi.spyOn(cartApi, 'add')
@@ -88,6 +91,28 @@ describe('CheckoutPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry same order attempt' }))
     await waitFor(() => expect(place).toHaveBeenCalledTimes(2))
     expect(place.mock.calls[0][1]).toBe(place.mock.calls[1][1])
+  })
+
+  it('recovers after a reload even when the committed order has consumed the cart', async () => {
+    const place = vi.spyOn(checkoutApi, 'place')
+      .mockRejectedValueOnce(new TypeError('network'))
+      .mockRejectedValueOnce(new ApiError('rate', 429, { code: 'RATE_LIMITED' }))
+      .mockResolvedValueOnce(summary)
+    const original = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
+    await screen.findByText('Order result needs confirmation')
+    original.unmount()
+
+    const reloaded = setup(null, [])
+    expect(screen.queryByText('Your cart is empty')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry same order attempt' }))
+    await screen.findByText(/Too many checkout attempts/)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry same order attempt' }))
+    await waitFor(() => expect(place).toHaveBeenCalledTimes(3))
+    expect(place.mock.calls[1]).toEqual(place.mock.calls[0])
+    expect(place.mock.calls[2]).toEqual(place.mock.calls[0])
+    await waitFor(() => expect(reloaded.client.getQueryData(queryKeys.cart)).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Order result needs confirmation')).not.toBeInTheDocument())
   })
 
   it.each([
