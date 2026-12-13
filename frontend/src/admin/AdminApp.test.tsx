@@ -5,6 +5,8 @@ import { adminApi } from '../api/admin'
 import { ApiError } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import { renderApp, testClient } from '../test/helpers'
+import { driversApi } from './drivers/api'
+import { DriverAssignmentForm } from './drivers/DriverAssignmentForm'
 
 const now = '2026-09-13T10:00:00Z'
 const admin = { id: '00000000-0000-4000-8000-000000000001', fullName: 'Admin User', email: 'admin@example.com', phone: null, status: 'ACTIVE', emailVerified: true, roles: ['ADMIN'] }
@@ -18,7 +20,7 @@ const page = <T,>(items: T[]) => ({ items, page: 0, size: 20, total: items.lengt
 
 beforeEach(() => {
   vi.spyOn(adminApi, 'users').mockResolvedValue(page([user])); vi.spyOn(adminApi, 'user').mockResolvedValue(user)
-  vi.spyOn(adminApi, 'restaurants').mockResolvedValue(page([restaurant])); vi.spyOn(adminApi, 'restaurant').mockResolvedValue(restaurantDetail); vi.spyOn(adminApi, 'restaurantHistory').mockResolvedValue(page([])); vi.spyOn(adminApi, 'applications').mockResolvedValue(page([application])); vi.spyOn(adminApi, 'orders').mockResolvedValue(page([order])); vi.spyOn(adminApi, 'drivers').mockResolvedValue(page([driver])); vi.spyOn(adminApi, 'audit').mockResolvedValue(page([]))
+  vi.spyOn(adminApi, 'restaurants').mockResolvedValue(page([restaurant])); vi.spyOn(adminApi, 'restaurant').mockResolvedValue(restaurantDetail); vi.spyOn(adminApi, 'restaurantHistory').mockResolvedValue(page([])); vi.spyOn(adminApi, 'applications').mockResolvedValue(page([application])); vi.spyOn(adminApi, 'orders').mockResolvedValue(page([order])); vi.spyOn(driversApi, 'list').mockResolvedValue(page([driver])); vi.spyOn(adminApi, 'audit').mockResolvedValue(page([]))
   vi.spyOn(adminApi, 'application').mockResolvedValue(application); vi.spyOn(adminApi, 'applicationSubmissions').mockResolvedValue(page([])); vi.spyOn(adminApi, 'applicationDecisions').mockResolvedValue(page([]))
   vi.spyOn(adminApi, 'order').mockResolvedValue({ order, items: [{ name: 'Kofta', unitPrice: 100, quantity: 1, lineSubtotal: 100 }], deliveryAddress: { label: 'Home', street: 'Street', building: '10', floor: null, apartment: null, landmark: null, instructions: null, city: 'Cairo', region: null, postalCode: null, countryCode: 'EG' }, history: [] })
   vi.spyOn(adminApi, 'branch').mockResolvedValue({ id: order.branchId, restaurantId: order.restaurantId, profile: { name: 'Maadi', addressLine1: 'Street', addressLine2: null, city: 'Cairo', region: null, postalCode: null, countryCode: 'EG', phone: null, latitude: null, longitude: null, timezone: 'Africa/Cairo', deliveryModel: 'TAYYAR_DELIVERY' }, status: 'ACTIVE', paused: false, version: 1, createdAt: now, updatedAt: now })
@@ -70,15 +72,35 @@ it('keeps Order support read-only and renders the authoritative version', async 
 })
 
 it('assigns an available Driver using the selected Admin Order version', async () => {
-  vi.spyOn(adminApi, 'assignDriver').mockResolvedValue({ assignmentId: 'a1', orderId: order.id, driverId: driver.driverId, status: 'ACTIVE', version: 0, assignedAt: now, completedAt: null }); renderApp(<App />, client(), ['/admin/drivers']); await screen.findByRole('option', { name: /Tayyar Grill/ }); fireEvent.change(screen.getByLabelText('Order'), { target: { value: order.id } }); expect(await screen.findByText('Platform delivery confirmed.')).toBeInTheDocument(); fireEvent.change(screen.getByLabelText('Available Driver'), { target: { value: driver.driverId } }); fireEvent.click(screen.getByRole('button', { name: 'Assign Driver' })); await waitFor(() => expect(adminApi.assignDriver).toHaveBeenCalledWith(order.id, driver.driverId, 7))
+  vi.spyOn(driversApi, 'assign').mockResolvedValue({ assignmentId: 'a1', orderId: order.id, driverId: driver.driverId, status: 'ACTIVE', version: 0, assignedAt: now, completedAt: null }); renderApp(<App />, client(), ['/admin/drivers']); await screen.findByRole('option', { name: /Tayyar Grill/ }); fireEvent.change(screen.getByLabelText('Order'), { target: { value: order.id } }); expect(await screen.findByText('Platform delivery confirmed.')).toBeInTheDocument(); fireEvent.change(screen.getByLabelText('Available Driver'), { target: { value: driver.driverId } }); fireEvent.click(screen.getByRole('button', { name: 'Assign Driver' })); await waitFor(() => expect(driversApi.assign).toHaveBeenCalledWith({ orderId: order.id, driverId: driver.driverId, orderVersion: 7 }))
 })
 
 it('provisions an eligible Driver and refetches without optimistic state', async () => {
-  vi.spyOn(adminApi, 'provisionDriver').mockResolvedValue({ driverId: driver.driverId, state: 'OFFLINE', version: 0, updatedAt: now }); renderApp(<App />, client(), ['/admin/drivers']); await screen.findByText(/Provision Driver/); fireEvent.change(screen.getByLabelText('User ID'), { target: { value: driver.driverId } }); fireEvent.click(screen.getByRole('button', { name: 'Provision profile' })); expect(await screen.findByText(/provisioned after server confirmation/i)).toBeInTheDocument(); expect(adminApi.provisionDriver).toHaveBeenCalledWith(driver.driverId)
+  vi.spyOn(driversApi, 'provision').mockResolvedValue({ driverId: driver.driverId, state: 'OFFLINE', version: 0, updatedAt: now }); renderApp(<App />, client(), ['/admin/drivers']); await screen.findByText(/Provision Driver/); fireEvent.change(screen.getByLabelText('User ID'), { target: { value: driver.driverId } }); fireEvent.click(screen.getByRole('button', { name: 'Provision profile' })); expect(await screen.findByText(/provisioned after server confirmation/i)).toBeInTheDocument(); expect(driversApi.provision).toHaveBeenCalledWith({ userId: driver.driverId })
 })
 
 it('shows a stale assignment conflict, refetches scoped state, and never retries', async () => {
-  const assign = vi.spyOn(adminApi, 'assignDriver').mockRejectedValue(new ApiError('Order version is stale', 409)); renderApp(<App />, client(), ['/admin/drivers']); await screen.findByRole('option', { name: /Tayyar Grill/ }); fireEvent.change(screen.getByLabelText('Order'), { target: { value: order.id } }); await screen.findByText('Platform delivery confirmed.'); fireEvent.change(screen.getByLabelText('Available Driver'), { target: { value: driver.driverId } }); fireEvent.click(screen.getByRole('button', { name: 'Assign Driver' })); expect(await screen.findByText('Order version is stale')).toBeInTheDocument(); expect(assign).toHaveBeenCalledTimes(1); expect(adminApi.orders).toHaveBeenCalled()
+  const assign = vi.spyOn(driversApi, 'assign').mockRejectedValue(new ApiError('Order version is stale', 409)); renderApp(<App />, client(), ['/admin/drivers']); await screen.findByRole('option', { name: /Tayyar Grill/ }); fireEvent.change(screen.getByLabelText('Order'), { target: { value: order.id } }); await screen.findByText('Platform delivery confirmed.'); fireEvent.change(screen.getByLabelText('Available Driver'), { target: { value: driver.driverId } }); fireEvent.click(screen.getByRole('button', { name: 'Assign Driver' })); expect(await screen.findByText('Order version is stale')).toBeInTheDocument(); expect(assign).toHaveBeenCalledTimes(1); expect(adminApi.orders).toHaveBeenCalled()
+})
+
+it('keeps the assignment conflict visible when the detail refresh fails', async () => {
+  const assign = vi.spyOn(driversApi, 'assign').mockRejectedValue(new ApiError('Order version is stale', 409))
+  vi.mocked(adminApi.order).mockRejectedValueOnce(new TypeError('Network unavailable'))
+  renderApp(<DriverAssignmentForm />, client())
+
+  await screen.findByRole('option', { name: /Tayyar Grill/ })
+  fireEvent.change(screen.getByLabelText('Order'), { target: { value: order.id } })
+  await screen.findByText('Platform delivery confirmed.')
+  fireEvent.change(screen.getByLabelText('Available Driver'), { target: { value: driver.driverId } })
+  fireEvent.click(screen.getByRole('button', { name: 'Assign Driver' }))
+
+  expect(await screen.findByText('Assignment choices could not be refreshed.')).toBeInTheDocument()
+  expect(screen.getByText('Order version is stale')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Assign Driver' })).toBeDisabled()
+  expect(screen.getByLabelText('Order')).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Reload assignment choices' }))
+  await waitFor(() => expect(screen.getByLabelText('Order')).toBeEnabled())
+  expect(assign).toHaveBeenCalledTimes(1)
 })
 
 it('pages assignment choices beyond the initial server page and excludes assigned Orders', async () => {

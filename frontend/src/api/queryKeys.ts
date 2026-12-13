@@ -1,3 +1,5 @@
+const adminOrderLists = ['admin', 'orders', 'list'] as const
+
 export const queryKeys = {
   currentUser: ['session', 'current-user'] as const,
   cart: ['customer', 'cart'] as const,
@@ -39,9 +41,8 @@ export const queryKeys = {
   adminApplication: (id: string) => ['admin', 'applications', 'detail', id] as const,
   adminApplicationSubmissions: (id: string, page: number) => ['admin', 'applications', 'detail', id, 'submissions', page] as const,
   adminApplicationDecisions: (id: string, page: number) => ['admin', 'applications', 'detail', id, 'decisions', page] as const,
-  adminOrders: (filters: object) => ['admin', 'orders', 'list', filters] as const,
+  adminOrderLists,
+  adminOrders: (filters: object) => [...adminOrderLists, filters] as const,
   adminOrder: (id: string) => ['admin', 'orders', 'detail', id] as const,
-  adminDrivers: (filters: object) => ['admin', 'drivers', 'list', filters] as const,
-  adminDriver: (id: string) => ['admin', 'drivers', 'detail', id] as const,
   adminAudit: (filters: object) => ['admin', 'audit', 'list', filters] as const,
 }

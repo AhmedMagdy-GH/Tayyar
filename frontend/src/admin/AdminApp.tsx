@@ -12,7 +12,7 @@ import { AdminUsersPage, AdminUserPage } from './UsersPages'
 import { AdminRestaurantsPage, AdminRestaurantPage } from './RestaurantsPages'
 import { AdminApplicationsPage, AdminApplicationPage } from './ApplicationsPages'
 import { AdminOrdersPage, AdminOrderPage } from './OrdersPages'
-import { AdminDriversPage } from './DriversPage'
+import { AdminDriversPage } from './drivers/DriversPage'
 import { AdminAuditPage } from './AuditPage'
 
 const links = [['Overview', '/admin', LayoutDashboard], ['Users', '/admin/users', Users], ['Restaurants', '/admin/restaurants', Store], ['Applications', '/admin/applications', ClipboardCheck], ['Orders', '/admin/orders', ClipboardList], ['Drivers', '/admin/drivers', Truck], ['Audit log', '/admin/audit', ShieldCheck]] as const
