@@ -19,7 +19,11 @@ public class BranchException extends RuntimeException {
     }
 
     public static BranchException conflict() {
-        return new BranchException(HttpStatus.CONFLICT, "Branch state changed; reload and retry");
+        return conflict("Branch state changed; reload and retry");
+    }
+
+    static BranchException conflict(String message) {
+        return new BranchException(HttpStatus.CONFLICT, message);
     }
 
     public static BranchException invalid(String message) {

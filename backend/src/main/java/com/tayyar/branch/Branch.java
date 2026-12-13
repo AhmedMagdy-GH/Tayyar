@@ -133,6 +133,10 @@ public class Branch {
         return timezone;
     }
 
+    DeliveryModel deliveryModel() {
+        return deliveryModel;
+    }
+
     public View view() {
         return new View(
                 id,

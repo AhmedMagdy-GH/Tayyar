@@ -3,6 +3,7 @@ package com.tayyar.branch;
 import static com.tayyar.branch.BranchDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
+import com.tayyar.order.OrderService;
 import com.tayyar.restaurant.RestaurantService;
 import com.tayyar.restaurant.RestaurantStatus;
 
@@ -24,18 +25,21 @@ public class BranchService {
     private final RestaurantService restaurants;
     private final Clock clock;
     private final BranchScheduleQuery schedules;
+    private final OrderService orders;
 
     public BranchService(
             BranchRepository branches,
             BranchJournal journal,
             RestaurantService restaurants,
             Clock clock,
-            BranchScheduleQuery schedules) {
+            BranchScheduleQuery schedules,
+            OrderService orders) {
         this.branches = branches;
         this.journal = journal;
         this.restaurants = restaurants;
         this.clock = clock;
         this.schedules = schedules;
+        this.orders = orders;
     }
 
     @Transactional
@@ -72,6 +76,11 @@ public class BranchService {
         BranchRules.profile(input.profile());
         journal.validateTimezone(input.profile().timezone());
         row.touch(input.version(), clock.instant());
+        if (row.deliveryModel() == DeliveryModel.TAYYAR_DELIVERY
+                && input.profile().deliveryModel() == DeliveryModel.RESTAURANT_DELIVERY
+                && orders.hasOpenOrdersAtBranch(branch)) {
+            throw BranchException.conflict("Complete active orders before switching to restaurant delivery");
+        }
         row.profile(input.profile());
         branches.flush();
         return row.view();

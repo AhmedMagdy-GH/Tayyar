@@ -37,6 +37,7 @@ function checkoutError(error: unknown) {
   if (code === 'NOT_SERVICEABLE') return { message: 'This restaurant cannot deliver to the selected address. Choose another saved address.', uncertain: false }
   if (code === 'MINIMUM_ORDER_NOT_MET') return { message: 'This order is below the delivery minimum. Add more items to continue.', uncertain: false, refresh: true }
   if (code === 'BRANCH_NOT_ACCEPTING') return { message: 'This branch is not accepting orders right now. Your cart is still saved.', uncertain: false }
+  if (code === 'DELIVERY_MODEL_UNAVAILABLE') return { message: 'This branch cannot fulfill orders through Tayyar yet. Your cart is still saved.', uncertain: false }
   if (code === 'ITEM_UNAVAILABLE') return { message: 'An item is no longer available. Review your cart before checkout.', uncertain: false, refresh: true }
   if (code === 'PAYMENT_METHOD_UNAVAILABLE') return { message: 'That payment method is unavailable. Select Cash on Delivery.', uncertain: false }
   if (code === 'IDEMPOTENCY_MISMATCH') return { message: 'This order attempt no longer matches your selections. Refresh checkout before trying again.', uncertain: false }

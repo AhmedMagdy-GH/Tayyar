@@ -19,6 +19,18 @@ public class OrderStore {
 
     record State(UUID id, OrderStatus status, long version) {}
 
+    boolean hasOpenOrdersAtBranch(UUID branch) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM orders WHERE branch_id=?
+                    AND status NOT IN ('DELIVERED','PAYMENT_FAILED','REJECTED','CANCELLED')
+                )
+                """,
+                Boolean.class,
+                branch));
+    }
+
     public void create(UUID id, Draft draft, Money money, Instant now) {
         jdbc.update(
                 "INSERT INTO orders(id,customer_id,restaurant_id,branch_id,status,currency,"

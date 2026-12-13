@@ -169,7 +169,7 @@ class CheckoutIT extends PostgresIntegrationTest {
         jdbc.update(
                 """
 INSERT INTO branches(id,restaurant_id,name,address_line1,city,country_code,timezone,delivery_model,status,created_at,updated_at)
-VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE',now(),now())
+VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',now(),now())
 """,
                 id,
                 restaurantId,
@@ -378,6 +378,35 @@ INSERT INTO promotions(id,restaurant_id,code,name,discount_type,percentage_value
                                 Integer.class,
                                 customer))
                 .isZero();
+    }
+
+    @Test
+    void rejectsAnUnsupportedDeliveryModelWithoutConsumingTheCartOrKey() throws Exception {
+        ready();
+        jdbc.update("UPDATE branches SET delivery_model='RESTAURANT_DELIVERY' WHERE id=?", branch);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("DELIVERY_MODEL_UNAVAILABLE");
+        intact();
+
+        jdbc.update("UPDATE branches SET delivery_model='TAYYAR_DELIVERY' WHERE id=?", branch);
+        checkout(201);
+    }
+
+    @Test
+    void branchCannotSwitchAwayFromTayyarDeliveryUntilItsOrderCloses() throws Exception {
+        ready();
+        var order = checkout(201);
+        var admin = login(accountRow("ADMIN"));
+        String path = "/restaurants/" + restaurant + "/branches/" + branch;
+        var current = body(admin.send("GET", path, null), 200);
+        var profile = (tools.jackson.databind.node.ObjectNode) current.get("profile");
+        profile.put("deliveryModel", "RESTAURANT_DELIVERY");
+        var edit = Map.of("profile", profile, "version", current.get("version").asLong());
+
+        body(admin.send("PUT", path, edit), 409);
+        body(browser.send("POST", "/orders/" + order.get("orderId").asText() + "/cancel",
+                Map.of("version", 0, "reason", "Cancelled by customer")), 200);
+        assertThat(body(admin.send("PUT", path, edit), 200).get("profile").get("deliveryModel").asText())
+                .isEqualTo("RESTAURANT_DELIVERY");
     }
 
     @Test

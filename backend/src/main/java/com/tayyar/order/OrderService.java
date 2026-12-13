@@ -22,6 +22,11 @@ public class OrderService {
         this.clock = clock;
     }
 
+    /** Branch configuration writers hold the branch lock while checking for active orders. */
+    public boolean hasOpenOrdersAtBranch(UUID branch) {
+        return store.hasOpenOrdersAtBranch(branch);
+    }
+
     @Transactional
     public Details create(Draft draft, TransitionActor actor) {
         require(draft != null && actor != null, "Order draft and actor are required");

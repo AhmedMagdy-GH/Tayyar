@@ -18,7 +18,7 @@ const branchSchema = z.object({
   timezone: z.string().trim().min(1).max(100), deliveryModel: z.enum(['RESTAURANT_DELIVERY', 'TAYYAR_DELIVERY']),
 })
 type BranchForm = z.infer<typeof branchSchema>
-const emptyBranch: BranchForm = { name: '', addressLine1: '', addressLine2: '', city: '', region: '', postalCode: '', countryCode: 'EG', phone: '', latitude: '', longitude: '', timezone: 'Africa/Cairo', deliveryModel: 'RESTAURANT_DELIVERY' }
+const emptyBranch: BranchForm = { name: '', addressLine1: '', addressLine2: '', city: '', region: '', postalCode: '', countryCode: 'EG', phone: '', latitude: '', longitude: '', timezone: 'Africa/Cairo', deliveryModel: 'TAYYAR_DELIVERY' }
 const toProfile = (value: BranchForm): BranchProfileInput => ({ ...value, addressLine2: value.addressLine2 || null, region: value.region || null, postalCode: value.postalCode || null, phone: value.phone || null, latitude: value.latitude || null, longitude: value.longitude || null })
 const decimalString = (value: string | number | null) => value == null ? '' : String(value)
 const toForm = (branch: ManagedBranch): BranchForm => ({ ...branch.profile, addressLine2: branch.profile.addressLine2 ?? '', region: branch.profile.region ?? '', postalCode: branch.profile.postalCode ?? '', phone: branch.profile.phone ?? '', latitude: decimalString(branch.profile.latitude), longitude: decimalString(branch.profile.longitude) })

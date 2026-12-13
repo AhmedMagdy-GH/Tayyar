@@ -97,6 +97,9 @@ state and effective availability without per-item reads. Unavailable lines or ch
 acknowledged prices fail the whole request; nothing is silently removed or repriced.
 
 The restaurant and branch must be ACTIVE, unpaused and open at the validation instant.
+New checkouts require a `TAYYAR_DELIVERY` branch. Restaurant-operated delivery does
+not yet have a completion and cash collection workflow. A branch can switch away
+from Tayyar delivery once all its active orders have closed.
 The existing timezone-aware weekly/special-hours expression is reused. There is no
 scheduled-order exception. The saved address must be owned and have an active zone
 in an active managed city. The branch-zone relationship must exist and be enabled.
@@ -153,7 +156,7 @@ Java synchronized block is used.
 requests; 403 covers role/CSRF denial and the existing suspended-account policy.
 Foreign/missing selected Cart or address identities use generic 404. Business and
 concurrency conflicts return 409 with actionable codes such as STALE_CART, EMPTY_CART,
-PRICE_RECONFIRMATION_REQUIRED, ITEM_UNAVAILABLE, BRANCH_NOT_ACCEPTING,
+PRICE_RECONFIRMATION_REQUIRED, ITEM_UNAVAILABLE, BRANCH_NOT_ACCEPTING, DELIVERY_MODEL_UNAVAILABLE,
 ADDRESS_ZONE_REQUIRED, NOT_SERVICEABLE, MINIMUM_ORDER_NOT_MET and IDEMPOTENCY_MISMATCH.
 Existing Cart mutation privacy semantics can return 404 after the Cart is consumed.
 Every unsuccessful transaction preserves its pre-request Cart and purchase state.

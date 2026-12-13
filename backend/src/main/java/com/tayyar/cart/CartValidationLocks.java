@@ -1,5 +1,7 @@
 package com.tayyar.cart;
 
+import com.tayyar.branch.DeliveryModel;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -17,9 +19,10 @@ public class CartValidationLocks {
         this.jdbc = jdbc;
     }
 
-    public void lock(CartStore.LockedCart cart) {
+    public DeliveryModel lock(CartStore.LockedCart cart) {
         rows("SELECT id FROM restaurants WHERE id=? FOR SHARE", cart.restaurant());
-        rows("SELECT id FROM branches WHERE id=? FOR SHARE", cart.branch());
+        String deliveryModel = jdbc.queryForObject(
+                "SELECT delivery_model FROM branches WHERE id=? FOR SHARE", String.class, cart.branch());
         rows(
                 "SELECT id FROM restaurant_menus WHERE restaurant_id=? ORDER BY id FOR SHARE",
                 cart.restaurant());
@@ -39,6 +42,7 @@ public class CartValidationLocks {
                 cart.id(),
                 cart.branch());
         rows("SELECT id FROM cart_items WHERE cart_id=? ORDER BY id FOR UPDATE", cart.id());
+        return DeliveryModel.valueOf(deliveryModel);
     }
 
     private void rows(String sql, Object... values) {
