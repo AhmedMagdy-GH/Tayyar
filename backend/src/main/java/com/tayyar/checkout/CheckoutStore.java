@@ -1,6 +1,5 @@
 package com.tayyar.checkout;
 
-import com.tayyar.cart.CartStore;
 import com.tayyar.order.OrderDtos;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -68,15 +67,6 @@ WHERE cr.customer_id=? AND cr.idempotency_key=?
                 .findFirst();
     }
 
-    public void checkCartOwner(UUID customer, UUID cart) {
-        if (jdbc.query(
-                        "SELECT id FROM carts WHERE id=? AND customer_id=?",
-                        (r, n) -> r.getObject(1, UUID.class),
-                        cart,
-                        customer)
-                .isEmpty()) throw CheckoutException.missing();
-    }
-
     public Delivery delivery(UUID customer, UUID address, UUID branch) {
         var addresses =
                 jdbc.query(
@@ -142,17 +132,6 @@ WHERE a.id=? AND a.user_id=? AND z.active AND c.active AND d.enabled
             throw CheckoutException.conflict(
                     "NOT_SERVICEABLE", "Branch cannot deliver to the selected address zone");
         return values.getFirst();
-    }
-
-    public void consume(CartStore.LockedCart cart, Instant now) {
-        if (jdbc.update(
-                        "UPDATE carts SET status='CHECKED_OUT',version=version+1,updated_at=? WHERE"
-                            + " id=? AND version=? AND status='ACTIVE'",
-                        Timestamp.from(now),
-                        cart.id(),
-                        cart.version())
-                != 1)
-            throw CheckoutException.conflict("STALE_CART", "Cart changed; reload and retry");
     }
 
     public void complete(

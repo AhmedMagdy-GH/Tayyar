@@ -95,6 +95,9 @@ Cart. It requires the exact UUID/version and 1–100 lines. The bounded joined C
 loads current names, effective branch override/base prices, menu/category/item active
 state and effective availability without per-item reads. Unavailable lines or changed
 acknowledged prices fail the whole request; nothing is silently removed or repriced.
+The Cart module owns purchase preparation and consumption through `CartCheckout`.
+Those operations require the caller's checkout transaction and keep the underlying
+cart store and configuration locks internal to Cart.
 
 The restaurant and branch must be ACTIVE, unpaused and open at the validation instant.
 New checkouts require a `TAYYAR_DELIVERY` branch. Restaurant-operated delivery does

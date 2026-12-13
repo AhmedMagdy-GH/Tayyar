@@ -12,7 +12,7 @@ import java.util.UUID;
  * insertion); schedule writers lock the branch parent.
  */
 @Repository
-public class CartValidationLocks {
+class CartValidationLocks {
     private final JdbcTemplate jdbc;
 
     public CartValidationLocks(JdbcTemplate jdbc) {

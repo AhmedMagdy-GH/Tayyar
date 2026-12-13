@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.*;
 
 @Repository
-public class CartStore {
+class CartStore {
     private final JdbcTemplate jdbc;
 
     public CartStore(JdbcTemplate jdbc) {
@@ -42,6 +42,12 @@ public class CartStore {
                         customer)
                 .stream()
                 .findFirst();
+    }
+
+    boolean owns(UUID customer, UUID cart) {
+        return !jdbc.query(
+                "SELECT id FROM carts WHERE id=? AND customer_id=?",
+                (row, number) -> row.getObject(1, UUID.class), cart, customer).isEmpty();
     }
 
     public UUID createCart(UUID customer, UUID branch, UUID restaurant, Instant now) {
@@ -197,13 +203,18 @@ public class CartStore {
     public void retire(LockedCart cart, String status, Instant now) {
         if (!Set.of("ABANDONED", "REPLACED").contains(status))
             throw new IllegalArgumentException("Unsupported cart retirement status");
-        if (jdbc.update(
-                        "UPDATE carts SET status=?,version=version+1,updated_at=? WHERE id=? AND"
-                                + " version=? AND status='ACTIVE'",
-                        status,
-                        Timestamp.from(now),
-                        cart.id(),
-                        cart.version())
-                != 1) throw CartException.conflict("Cart changed; reload and retry");
+        if (!close(cart.id(), cart.version(), status, now))
+            throw CartException.conflict("Cart changed; reload and retry");
+    }
+
+    boolean consume(UUID cart, long version, Instant now) {
+        return close(cart, version, "CHECKED_OUT", now);
+    }
+
+    private boolean close(UUID cart, long version, String status, Instant now) {
+        return jdbc.update(
+                "UPDATE carts SET status=?,version=version+1,updated_at=? WHERE id=? AND"
+                        + " version=? AND status='ACTIVE'",
+                status, Timestamp.from(now), cart, version) == 1;
     }
 }
