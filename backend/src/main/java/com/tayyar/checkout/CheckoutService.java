@@ -1,10 +1,14 @@
 package com.tayyar.checkout;
 
+import com.tayyar.address.AddressDtos;
+import com.tayyar.address.AddressService;
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.branch.DeliveryModel;
 import com.tayyar.cart.CartCheckout;
 import com.tayyar.cart.CartDtos;
 import com.tayyar.cart.CartException;
+import com.tayyar.delivery.DeliveryDtos;
+import com.tayyar.delivery.ServiceabilityService;
 import com.tayyar.order.MoneyRules;
 import com.tayyar.order.OrderDtos;
 import com.tayyar.order.OrderException;
@@ -31,6 +35,8 @@ import java.time.Instant;
 @PreAuthorize("hasRole('CUSTOMER')")
 public class CheckoutService {
     private final CartCheckout carts;
+    private final AddressService addresses;
+    private final ServiceabilityService serviceability;
     private final CheckoutStore store;
     private final OrderService orders;
     private final PaymentService payments;
@@ -39,12 +45,16 @@ public class CheckoutService {
 
     public CheckoutService(
             CartCheckout carts,
+            AddressService addresses,
+            ServiceabilityService serviceability,
             CheckoutStore store,
             OrderService orders,
             PaymentService payments,
             PromotionEvaluator promotions,
             Clock clock) {
         this.carts = carts;
+        this.addresses = addresses;
+        this.serviceability = serviceability;
         this.store = store;
         this.orders = orders;
         this.payments = payments;
@@ -113,16 +123,24 @@ public class CheckoutService {
             throw CheckoutException.conflict(
                     "PRICE_RECONFIRMATION_REQUIRED",
                     "Prices changed; review your cart and explicitly reconfirm prices");
-        var delivery = store.delivery(actor.id(), input.savedAddressId(), branch.id());
+        var address = addresses.lockForCheckout(actor, input.savedAddressId()).orElseThrow(CheckoutException::missing);
+        if (address.deliveryZoneId() == null)
+            throw CheckoutException.conflict("ADDRESS_ZONE_REQUIRED", "Select a managed delivery zone for the saved address");
+        var quote = serviceability.lockQuote(address.deliveryZoneId(), branch.id())
+                .filter(candidate -> candidate.eligibility().serviceable())
+                .orElseThrow(() -> CheckoutException.conflict(
+                        "NOT_SERVICEABLE", "Branch cannot deliver to the selected address zone"));
+        var eligibility = quote.eligibility();
+        var fee = eligibility.deliveryFee();
         BigDecimal subtotal;
         try {
             subtotal = MoneyRules.amount(view.merchandiseSubtotal(), "Merchandise subtotal");
-            MoneyRules.amount(subtotal.add(delivery.fee()), "Final total");
+            MoneyRules.amount(subtotal.add(fee), "Final total");
         } catch (OrderException ex) {
             throw CheckoutException.conflict(
                     "TOTAL_OUT_OF_RANGE", "Cart total exceeds supported amount; reduce quantities");
         }
-        if (subtotal.compareTo(delivery.minimum()) < 0)
+        if (subtotal.compareTo(eligibility.minimumOrder()) < 0)
             throw CheckoutException.conflict(
                     "MINIMUM_ORDER_NOT_MET",
                     "Merchandise subtotal is below the delivery minimum; add items");
@@ -149,8 +167,8 @@ public class CheckoutService {
                                                                         line.currentUnitPrice(),
                                                                         line.quantity()))
                                                 .toList(),
-                                        delivery.address(),
-                                        delivery.fee(),
+                                        addressSnapshot(address, quote),
+                                        fee,
                                         discount),
                                 actorIdentity)
                         .order();
@@ -185,5 +203,14 @@ public class CheckoutService {
             if (error.status() == HttpStatus.NOT_FOUND) throw CheckoutException.missing();
             throw error;
         }
+    }
+
+    private static OrderDtos.AddressSnapshot addressSnapshot(AddressDtos.View address, DeliveryDtos.CheckoutQuote quote) {
+        var profile = address.profile();
+        return new OrderDtos.AddressSnapshot(
+                profile.label(), profile.street(), profile.building(), profile.floor(), profile.apartment(),
+                profile.landmark(), profile.instructions(), profile.city(), profile.region(), profile.postalCode(),
+                profile.countryCode(), profile.latitude(), profile.longitude(), address.deliveryZoneId(),
+                quote.zoneName(), quote.cityName());
     }
 }

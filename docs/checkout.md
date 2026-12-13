@@ -107,6 +107,7 @@ The existing timezone-aware weekly/special-hours expression is reused. There is 
 scheduled-order exception. The saved address must be owned and have an active zone
 in an active managed city. The branch-zone relationship must exist and be enabled.
 Delivery fee and minimum come from that current row, not Discovery or prior Cart data.
+Checkout reads the quote under locks and uses the same eligibility rules as Discovery.
 
 Address-to-zone assignment remains customer-selected and is not geographically
 verified. Serviceability proves platform configuration compatibility, not physical

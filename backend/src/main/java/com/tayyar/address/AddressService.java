@@ -8,9 +8,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -31,6 +33,11 @@ public class AddressService {
         this.journal = journal;
         this.clock = clock;
         this.serviceability = serviceability;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<View> lockForCheckout(SessionPrincipal actor, UUID address) {
+        return addresses.lockOwnedForCheckout(address, actor.id()).map(CustomerAddress::view);
     }
 
     public Page list(SessionPrincipal actor, Window window) {

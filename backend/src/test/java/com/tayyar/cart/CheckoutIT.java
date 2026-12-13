@@ -673,7 +673,7 @@ VALUES (?,?,?,?,1,80,now(),now())
         address = own;
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=null WHERE id=?", address);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("ADDRESS_ZONE_REQUIRED");
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=? WHERE id=?", zone, address);
         jdbc.update("UPDATE cities SET active=false WHERE id=?", city);
@@ -685,7 +685,7 @@ VALUES (?,?,?,?,1,80,now(),now())
         intact();
         jdbc.update("UPDATE delivery_zones SET active=true WHERE id=?", zone);
         jdbc.update("UPDATE branch_delivery_zones SET enabled=false WHERE id=?", rule);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("DELETE FROM branch_delivery_zones WHERE id=?", rule);
         checkout(409);

@@ -76,4 +76,6 @@ public final class DeliveryDtos {
             BigDecimal minimumOrder,
             Integer etaMinMinutes,
             Integer etaMaxMinutes) {}
+
+    public record CheckoutQuote(Eligibility eligibility, String zoneName, String cityName) {}
 }

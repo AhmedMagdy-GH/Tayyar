@@ -13,6 +13,16 @@ import java.util.*;
 /** Scalar, joined reads: no lazy collections or one-query-per-branch evaluation. */
 @Repository
 public class ServiceabilityQuery {
+    private static final String FOR_ZONE = """
+            SELECT z.id AS delivery_zone_id,b.id AS branch_id,z.name AS zone_name,c.name AS city_name,
+                   d.delivery_fee,d.minimum_order,d.eta_min_minutes,d.eta_max_minutes,%s AS reason
+            FROM branches b JOIN restaurants r ON r.id=b.restaurant_id
+            JOIN delivery_zones z ON z.id=:zone
+            JOIN cities c ON c.id=z.city_id
+            LEFT JOIN branch_delivery_zones d ON d.branch_id=b.id AND d.delivery_zone_id=z.id
+            WHERE b.id IN (:branches)
+            """.formatted(DeliveryReadSql.REASON);
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
@@ -62,21 +72,23 @@ WHERE a.id=? AND a.user_id=? AND b.id=?
         if (zone == null || branches == null || branches.size() > 100)
             throw DeliveryException.invalid("A zone and at most 100 branches are required");
         if (branches.isEmpty()) return List.of();
-        return named.query(
-                """
-SELECT z.id AS delivery_zone_id, b.id AS branch_id, r.status AS restaurant_status,
-       b.status AS branch_status, b.paused, z.active AS zone_active,
-       c.active AS city_active, d.id AS rule_id, d.enabled,
-       d.delivery_fee, d.minimum_order, d.eta_min_minutes, d.eta_max_minutes, %s AS reason
-FROM branches b JOIN restaurants r ON r.id=b.restaurant_id
-JOIN delivery_zones z ON z.id=:zone
-JOIN cities c ON c.id=z.city_id
-LEFT JOIN branch_delivery_zones d ON d.branch_id=b.id AND d.delivery_zone_id=z.id
-WHERE b.id IN (:branches)
-"""
-                        .formatted(DeliveryReadSql.REASON),
-                Map.of("zone", zone, "branches", branches),
+        return named.query(FOR_ZONE, Map.of("zone", zone, "branches", branches),
                 (rs, n) -> map(rs));
+    }
+
+    /** Checkout already holds the branch and owned address locks. */
+    Optional<CheckoutQuote> lockQuote(UUID zone, UUID branch) {
+        jdbc.queryForList("""
+                SELECT c.id FROM cities c JOIN delivery_zones z ON z.city_id=c.id
+                WHERE z.id=? FOR SHARE OF c
+                """, UUID.class, zone);
+        jdbc.queryForList("SELECT id FROM delivery_zones WHERE id=? FOR SHARE", UUID.class, zone);
+        jdbc.queryForList("""
+                SELECT id FROM branch_delivery_zones WHERE branch_id=? AND delivery_zone_id=? FOR SHARE
+                """, UUID.class, branch, zone);
+        return named.query(FOR_ZONE, Map.of("zone", zone, "branches", List.of(branch)),
+                (rs, n) -> new CheckoutQuote(map(rs), rs.getString("zone_name"), rs.getString("city_name")))
+                .stream().findFirst();
     }
 
     private Eligibility map(ResultSet rs) throws SQLException {
