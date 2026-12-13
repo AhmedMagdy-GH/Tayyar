@@ -117,6 +117,16 @@ public class MenuService {
         return done(menu, category);
     }
 
+    @Transactional
+    public Mutation moveItem(
+            UUID restaurant, UUID category, UUID item, SessionPrincipal actor, MoveItem input) {
+        var menu = lock(restaurant, actor, input.version());
+        var current = journal.item(restaurant, item);
+        if (!current.categoryId().equals(category)) throw MenuException.missing();
+        journal.moveItem(current, input.direction(), clock.instant());
+        return done(menu, item);
+    }
+
     public Page<EffectiveItem> effective(
             UUID restaurant, UUID branch, SessionPrincipal actor, Window window) {
         branches.details(restaurant, branch, actor);

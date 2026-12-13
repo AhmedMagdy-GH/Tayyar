@@ -38,14 +38,17 @@ export const restaurantOperationsApi = {
   updateCategory: (restaurantId: string, categoryId: string, input: { name: string; description: string; active: boolean; version: number }) =>
     mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/${categoryId}`, { method: 'PUT', body: json(input) }),
   reorderCategories: (restaurantId: string, ids: string[], version: number) => mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/order`, { method: 'PUT', body: json({ ids, version }) }),
-  items: (restaurantId: string, categoryId: string) => request<VersionedPage<ManagedItem>>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items${page}`),
+  items: (restaurantId: string, categoryId: string, pageNumber = 0) =>
+    request<VersionedPage<ManagedItem>>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items?page=${pageNumber}&size=100`),
   createItem: (restaurantId: string, categoryId: string, input: { name: string; description: string; basePrice: string; available: boolean; version: number }) =>
     mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items`, { method: 'POST', body: json(input) }),
   item: (restaurantId: string, itemId: string) => request<Snapshot<ManagedItem>>(`/restaurants/${restaurantId}/menu/items/${itemId}`),
   updateItem: (restaurantId: string, itemId: string, input: { name: string; description: string; basePrice: string; available: boolean; active: boolean; version: number }) =>
     mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/items/${itemId}`, { method: 'PUT', body: json(input) }),
-  reorderItems: (restaurantId: string, categoryId: string, ids: string[], version: number) => mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items/order`, { method: 'PUT', body: json({ ids, version }) }),
-  effectiveItems: (restaurantId: string, branchId: string) => request<VersionedPage<EffectiveItem>>(`/restaurants/${restaurantId}/branches/${branchId}/menu/items${page}`),
+  moveItem: (restaurantId: string, categoryId: string, itemId: string, direction: 'UP' | 'DOWN', version: number) =>
+    mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items/${itemId}/position`, { method: 'PUT', body: json({ direction, version }) }),
+  effectiveItems: (restaurantId: string, branchId: string, pageNumber = 0) =>
+    request<VersionedPage<EffectiveItem>>(`/restaurants/${restaurantId}/branches/${branchId}/menu/items?page=${pageNumber}&size=100`),
   setOverride: (restaurantId: string, branchId: string, itemId: string, input: { available: boolean | null; price: string | null; version: number }) =>
     mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/branches/${branchId}/menu/items/${itemId}/override`, { method: 'PUT', body: json(input) }),
   removeOverride: (restaurantId: string, branchId: string, itemId: string, version: number) =>

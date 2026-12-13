@@ -85,12 +85,43 @@ it('renders categories, items, and unambiguous branch override values', async ()
   const value = client(owner, contexts.slice(0, 1))
   value.setQueryData(queryKeys.menu('r1'), { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 1, createdAt: '', updatedAt: '' })
   value.setQueryData(queryKeys.categories('r1'), { items: [{ id: 'c1', name: 'Mains', description: 'Lunch', active: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
-  value.setQueryData(queryKeys.items('r1', 'c1'), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: '100.00', active: true, available: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
-  value.setQueryData(queryKeys.branchOverrides('r1', 'b1'), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: '100.00', active: true, available: true, position: 0, priceOverride: '110.00', availabilityOverride: false, effectivePrice: '110.00', effectiveAvailable: false, currency: 'EGP' }], page: 0, size: 100, total: 1, version: 3 })
+  value.setQueryData(queryKeys.itemPage('r1', 'c1', 0), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: '100.00', active: true, available: true, position: 0 }], page: 0, size: 100, total: 1, version: 2 })
+  value.setQueryData(queryKeys.branchOverridePage('r1', 'b1', 0), { items: [{ id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: '100.00', active: true, available: true, position: 0, priceOverride: '110.00', availabilityOverride: false, effectivePrice: '110.00', effectiveAvailable: false, currency: 'EGP' }], page: 0, size: 100, total: 1, version: 3 })
   renderApp(<App />, value, ['/restaurant/menu'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Show items for Mains' }))
   expect(await screen.findAllByText('Kofta')).toHaveLength(2)
   expect(screen.getByText(/Restaurant default: 100 EGP · available/)).toBeInTheDocument()
   expect(screen.getByText(/Branch override: 110 EGP · unavailable/)).toBeInTheDocument()
+})
+
+it('loads only the opened category and moves an item across a page boundary', async () => {
+  const value = client(owner, contexts.slice(0, 1))
+  value.setQueryData(queryKeys.menu('r1'), { id: 'm1', name: 'Main menu', version: 7 })
+  value.setQueryData(queryKeys.categories('r1'), {
+    items: [
+      { id: 'c1', name: 'Mains', active: true, position: 0 },
+      { id: 'c2', name: 'Drinks', active: true, position: 1 },
+    ], version: 7,
+  })
+  vi.spyOn(restaurantOperationsApi, 'categories').mockResolvedValue(value.getQueryData(queryKeys.categories('r1'))!)
+  vi.spyOn(restaurantOperationsApi, 'effectiveItems').mockResolvedValue({ items: [], page: 0, size: 100, total: 0, version: 7 })
+  const items = vi.spyOn(restaurantOperationsApi, 'items').mockImplementation(async (_, categoryId, page = 0) => ({
+    items: Array.from({ length: page === 0 ? 100 : 1 }, (_, i) => {
+      const position = page * 100 + i
+      return { id: 'i' + position, categoryId, name: 'Item ' + position, description: null, basePrice: '100.00', active: true, available: true, position }
+    }), page, size: 100, total: 101, version: 7,
+  }))
+  const move = vi.spyOn(restaurantOperationsApi, 'moveItem').mockResolvedValue({ id: 'i100', version: 8 })
+  renderApp(<App />, value, ['/restaurant/menu'])
+  expect(await screen.findByRole('button', { name: 'Show items for Mains' })).toBeInTheDocument()
+  expect(items).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Show items for Mains' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Item 100 up' }))
+
+  await waitFor(() => expect(move).toHaveBeenCalledWith('r1', 'c1', 'i100', 'UP', 7))
+  expect(items).toHaveBeenCalledWith('r1', 'c1', 1)
+  expect(items.mock.calls.every(([, categoryId]) => categoryId === 'c1')).toBe(true)
 })
 
 it('disables item creation while its authoritative collection version is unavailable', async () => {

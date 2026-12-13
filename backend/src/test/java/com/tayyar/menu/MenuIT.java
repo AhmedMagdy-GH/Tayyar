@@ -608,6 +608,27 @@ class MenuIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void movesOneItemAcrossThePageBoundaryWithTheCurrentMenuVersion() throws Exception {
+        var c = catalog();
+        jdbc.update("""
+                INSERT INTO menu_items(id,category_id,restaurant_id,name,base_price,position,created_at,updated_at)
+                SELECT gen_random_uuid(),?,?,'Item ' || n,1,n,now(),now() FROM generate_series(1,100) n
+                """, c.category(), c.f().restaurant());
+        var browser = c.f().browser();
+        String items = menu(c.f()) + "/categories/" + c.category() + "/items";
+        UUID boundary = id(body(browser.send("GET", items + "?page=1&size=100", null), 200)
+                .get("items").get(0));
+        String move = items + "/" + boundary + "/position";
+        body(browser.send("PUT", move, Map.of("direction", "UP", "version", 2)), 200);
+        assertThat(id(body(browser.send("GET", items + "?size=100", null), 200)
+                .get("items").get(99))).isEqualTo(boundary);
+        body(browser.send("PUT", move, Map.of("direction", "DOWN", "version", 2)), 409);
+        body(browser.send("PUT", items + "/" + c.item() + "/position",
+                Map.of("direction", "UP", "version", 3)), 400);
+        assertThat(version(c)).isEqualTo(3);
+    }
+
+    @Test
     void failedReorderRollsBackPositionsAndVersion() throws Exception {
         var c = catalog();
         UUID item2 =

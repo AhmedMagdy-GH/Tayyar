@@ -206,6 +206,22 @@ public class MenuJournal {
         reorder("menu_items", ids, now);
     }
 
+    void moveItem(ItemView item, Direction direction, Instant now) {
+        String adjacent = direction == Direction.UP
+                ? "position < ? ORDER BY position DESC" : "position > ? ORDER BY position";
+        record Neighbor(UUID id, int position) {}
+        var neighbors = jdbc.query(
+                "SELECT id,position FROM menu_items WHERE category_id=? AND " + adjacent + " LIMIT 1",
+                (row, number) -> new Neighbor(row.getObject("id", UUID.class), row.getInt("position")),
+                item.categoryId(), item.position());
+        if (neighbors.isEmpty()) throw MenuException.invalid("Item is already at the end of that direction");
+        var neighbor = neighbors.getFirst();
+        Timestamp updatedAt = Timestamp.from(now);
+        jdbc.batchUpdate("UPDATE menu_items SET position=?,updated_at=? WHERE id=?", List.of(
+                new Object[] {neighbor.position(), updatedAt, item.id()},
+                new Object[] {item.position(), updatedAt, neighbor.id()}));
+    }
+
     private void reorder(String table, List<UUID> ids, Instant now) {
         // Table is selected only by the two internal methods above, never request input.
         List<Object[]> batch = new ArrayList<>();

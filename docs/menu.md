@@ -83,6 +83,7 @@ All routes are management-only, with existing session and CSRF requirements.
 | GET `/categories/{categoryId}/items` | Paginated items |
 | POST `/categories/{categoryId}/items` | `{name,description?,basePrice,available,version}`; 201 |
 | PUT `/categories/{categoryId}/items/order` | `{ids,version}`; complete ordered sibling IDs |
+| PUT `/categories/{categoryId}/items/{itemId}/position` | `{direction,version}` with `UP` or `DOWN`; swaps with the adjacent item across page boundaries |
 | GET `/items/{itemId}` | Item snapshot |
 | PUT `/items/{itemId}` | `{name,description?,basePrice,available,active,version}` |
 

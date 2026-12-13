@@ -117,6 +117,16 @@ public class MenuController {
         return service.reorderItems(restaurantId, categoryId, actor, input);
     }
 
+    @PutMapping("/menu/categories/{categoryId}/items/{itemId}/position")
+    public Mutation moveItem(
+            @PathVariable UUID restaurantId,
+            @PathVariable UUID categoryId,
+            @PathVariable UUID itemId,
+            @AuthenticationPrincipal SessionPrincipal actor,
+            @Valid @RequestBody MoveItem input) {
+        return service.moveItem(restaurantId, categoryId, itemId, actor, input);
+    }
+
     @GetMapping("/menu/items/{itemId}")
     public Snapshot<ItemView> item(
             @PathVariable UUID restaurantId,
