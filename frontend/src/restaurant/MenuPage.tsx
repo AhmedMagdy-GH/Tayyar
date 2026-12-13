@@ -227,7 +227,7 @@ function OverrideItems({ branchId }: { branchId: string }) {
           <article key={item.id}>
             <div>
               <h3>{item.name}</h3>
-              <p>Restaurant default: {formatMoney(item.basePrice)} · {item.available ? 'available' : 'unavailable'}</p>
+              <p>Restaurant default: {formatMoney(item.basePrice)} · {item.baseAvailable ? 'available' : 'unavailable'}</p>
               <p>Branch override: {item.priceOverride == null ? 'No price override' : formatMoney(item.priceOverride)} · {item.availabilityOverride == null ? 'No availability override' : item.availabilityOverride ? 'available' : 'unavailable'}</p>
             </div>
             <div>

@@ -289,7 +289,7 @@ public class MenuJournal {
                 + " m ON m.id=c.menu_id LEFT JOIN branch_menu_item_overrides o ON o.item_id=i.id"
                 + " AND o.branch_id=? WHERE i.restaurant_id=?";
     private static final String EFFECTIVE_SELECT =
-            "SELECT i.id,i.category_id,i.name,i.description,i.base_price,o.price AS"
+            "SELECT i.id,i.category_id,i.name,i.description,i.base_price,i.available AS base_available,o.price AS"
                     + " price_override,o.available AS"
                     + " availability_override,"
                     + MenuReadSql.PRICE
@@ -304,6 +304,7 @@ public class MenuJournal {
                             r.getString("name"),
                             r.getString("description"),
                             r.getBigDecimal("base_price"),
+                            r.getBoolean("base_available"),
                             r.getBigDecimal("price_override"),
                             r.getObject("availability_override", Boolean.class),
                             r.getBigDecimal("effective_price"),

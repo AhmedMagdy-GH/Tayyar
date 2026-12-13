@@ -457,6 +457,7 @@ class MenuIT extends PostgresIntegrationTest {
         var base = resolved(c);
         assertThat(base.get("effectivePrice").decimalValue()).isEqualByComparingTo("120.00");
         assertThat(base.get("effectiveAvailable").asBoolean()).isTrue();
+        assertThat(base.get("baseAvailable").asBoolean()).isTrue();
         String override = effective(c) + "/" + c.item() + "/override";
         body(
                 c.f().browser()

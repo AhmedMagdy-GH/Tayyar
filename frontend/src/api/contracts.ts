@@ -396,8 +396,15 @@ export type ManagedMenu = {
 }
 
 export type ManagedCategory = { id: string; name: string; description: string | null; active: boolean; position: number }
-export type ManagedItem = { id: string; categoryId: string; name: string; description: string | null; basePrice: string; active: boolean; available: boolean; position: number }
-export type EffectiveItem = ManagedItem & { priceOverride: string | null; availabilityOverride: boolean | null; effectivePrice: string; effectiveAvailable: boolean; currency: string }
+export type ManagedItem = { id: string; categoryId: string; name: string; description: string | null; basePrice: DecimalJson; active: boolean; available: boolean; position: number }
+export type EffectiveItem = Pick<ManagedItem, 'id' | 'categoryId' | 'name' | 'description' | 'basePrice'> & {
+  baseAvailable: boolean
+  priceOverride: DecimalJson | null
+  availabilityOverride: boolean | null
+  effectivePrice: DecimalJson
+  effectiveAvailable: boolean
+  currency: string
+}
 export type VersionedPage<T> = Page<T> & { version: number }
 export type Snapshot<T> = { data: T; version: number }
 
