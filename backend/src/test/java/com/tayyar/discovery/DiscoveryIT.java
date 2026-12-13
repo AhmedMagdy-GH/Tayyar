@@ -7,7 +7,7 @@ import static org.mockito.Mockito.*;
 
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.branch.*;
-import com.tayyar.delivery.ServiceabilityQuery;
+import com.tayyar.delivery.zone.ServiceabilityQuery;
 import com.tayyar.support.PostgresIntegrationTest;
 import com.tayyar.user.Role;
 

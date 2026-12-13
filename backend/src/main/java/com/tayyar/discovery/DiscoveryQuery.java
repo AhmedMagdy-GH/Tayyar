@@ -3,7 +3,7 @@ package com.tayyar.discovery;
 import static com.tayyar.discovery.DiscoveryDtos.*;
 
 import com.tayyar.branch.BranchReadSql;
-import com.tayyar.delivery.DeliveryReadSql;
+import com.tayyar.delivery.zone.DeliveryReadSql;
 import com.tayyar.menu.MenuReadSql;
 
 import org.springframework.jdbc.core.*;

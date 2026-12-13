@@ -172,7 +172,7 @@ reports contain suite details.
 
 V11, Driver/assignment enums, DTOs, exception handling, persistence/query components,
 profile/assignment/Order services and four explicit controllers were added under
-`com.tayyar.delivery`. Security routing, README, and the PostgreSQL integration suite
+`com.tayyar.delivery.dispatch`. Security routing, README, and the PostgreSQL integration suite
 were updated or added.
 
 Recommended Conventional Commit:

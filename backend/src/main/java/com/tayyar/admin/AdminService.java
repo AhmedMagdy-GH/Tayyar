@@ -4,7 +4,7 @@ import static com.tayyar.admin.AdminDtos.*;
 
 import com.tayyar.auth.EmailAddress;
 import com.tayyar.auth.SessionPrincipal;
-import com.tayyar.delivery.DriverState;
+import com.tayyar.delivery.dispatch.DriverState;
 import com.tayyar.order.OrderStatus;
 import com.tayyar.user.AccountStatus;
 import com.tayyar.user.Role;

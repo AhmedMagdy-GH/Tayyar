@@ -1,6 +1,6 @@
 package com.tayyar.admin;
 
-import com.tayyar.delivery.DriverState;
+import com.tayyar.delivery.dispatch.DriverState;
 import com.tayyar.order.OrderStatus;
 import com.tayyar.payment.PaymentStatus;
 import com.tayyar.restaurant.RestaurantStatus;

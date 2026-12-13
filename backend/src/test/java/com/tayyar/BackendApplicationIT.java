@@ -33,7 +33,7 @@ import javax.sql.DataSource;
             com.tayyar.branch.Branch.class,
             com.tayyar.menu.Menu.class,
             com.tayyar.address.CustomerAddress.class,
-            com.tayyar.delivery.City.class
+            com.tayyar.delivery.zone.City.class
         })
 class BackendApplicationIT extends PostgresIntegrationTest {
     @Autowired DataSource dataSource;
