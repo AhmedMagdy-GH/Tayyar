@@ -2,9 +2,9 @@
 
 Tayyar is a food-delivery marketplace being developed as a modular monolith.
 
-- `backend/`: Java 21, Spring Boot 4.1.1, Spring MVC, JDBC/JPA, Flyway, PostgreSQL 18 and HikariCP.
-- `frontend/`: reserved for React + TypeScript; not initialized. UI/UX will be designed separately in Figma and Google Stitch.
-- `docs/`: architecture, database inspection, and Foundation verification guidance.
+- `backend/` contains the Java 21 and Spring Boot API, with PostgreSQL 18, Flyway, JDBC, and JPA.
+- `frontend/` contains the React and TypeScript app for customers, restaurant teams, drivers, and platform admins.
+- `docs/` contains API contracts, architecture notes, and verification guides.
 
 ## Quick start with Docker
 
@@ -37,6 +37,22 @@ The Compose defaults are intentionally weak local-development credentials. They 
 production secrets and must never be reused outside this local stack. Copy `.env.example`
 to an ignored `.env` only when you need local overrides.
 
+## Run the frontend
+
+With the backend running, use Node.js 24 and run these commands from the repository root.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173/>. The Vite server forwards `/api` to the backend on port
+8080. See the [frontend guide](frontend/README.md) for proxy overrides, workspaces,
+and session configuration.
+
+## Implemented features
+
 Implemented API: `GET /api/v1/health` remains the compatibility service-status endpoint.
 Actuator supplies `GET /actuator/health/liveness` and `/actuator/health/readiness`;
 only those two infrastructure probes are anonymous. PostgreSQL
@@ -59,12 +75,12 @@ effective pricing/availability, totals, explicit replacement and concurrency che
 Order and Payment Foundation provides durable order/item/address snapshots, explicit
 order/payment state machines, immutable histories and transactional transition primitives.
 Checkout provides atomic CASH purchases, durable idempotency, authoritative revalidation
-and explicit Cart price reconfirmation.
+and explicit Cart price reconfirmation for Tayyar-operated delivery.
 Order Operations provides customer order history/details and safe cancellation plus
 OWNER/assigned-STAFF queues and explicit preparation transitions.
 Delivery and Driver Operations provides privileged Driver provisioning/assignment,
 Driver availability and assigned queues, pickup, delivery and atomic CASH collection.
-Card-provider integration and frontend remain unimplemented.
+Card-provider integration and restaurant-operated fulfillment are deferred.
 See [Delivery and Driver Operations API and checkpoint](docs/driver-operations.md).
 See [Order Operations API and checkpoint](docs/order-operations.md).
 See [Checkout API and checkpoint](docs/checkout.md).
@@ -99,7 +115,10 @@ cd backend
 `verify` additionally runs `*IT` integration tests against disposable PostgreSQL
 18 containers and builds the application. A running Docker Linux-container engine
 is required. Missing Docker fails the integration gate; tests are not silently skipped.
-Full regression means `verify`, not just `test`.
+Use `verify` for full backend regression coverage.
+
+Run `npm run lint`, `npm test`, and `npm run build` from `frontend/` after `npm ci`.
+[GitHub Actions](.github/workflows/ci.yml) runs both suites on pushes and pull requests.
 
 ## Run the backend
 
@@ -155,7 +174,8 @@ Reviews and Favorites adds `V12__create_reviews_and_favorites.sql`.
 Promotions adds `V13__create_promotions.sql`.
 Notifications adds `V14__create_notifications.sql`.
 Platform Admin Operations adds `V15__create_admin_operations.sql`.
-All fifteen must be applied before normal startup. The migration account needs
+Restaurant staff management adds `V16__support_restaurant_staff_memberships.sql`.
+Apply all committed migrations before normal startup. The migration account needs
 schema DDL privileges; the runtime account needs only reviewed application-table
 privileges, including the updates used by authentication-version triggers.
 
@@ -176,8 +196,7 @@ that switch uses the runtime datasource unless separate Flyway credentials are s
 Never use Hibernate `create`/`update`, Flyway `clean`, or automatic baselining as a shortcut.
 
 See [Identity notes](docs/identity.md) for API usage, security decisions, results,
-remaining prerequisites, and the changed-file manifest. No CI/CD or deployment
-configuration has been added.
+remaining prerequisites, and the changed-file manifest.
 
 ## Local Docker environment
 
