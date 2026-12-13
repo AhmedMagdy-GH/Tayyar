@@ -5,6 +5,7 @@ import static com.tayyar.admin.AdminDtos.*;
 import com.tayyar.auth.EmailAddress;
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.delivery.DriverState;
+import com.tayyar.order.OrderService;
 import com.tayyar.order.OrderStatus;
 import com.tayyar.user.AccountStatus;
 import com.tayyar.user.Role;
@@ -23,11 +24,13 @@ import java.util.UUID;
 class AdminService {
     private final JdbcTemplate jdbc;
     private final AdminQuery query;
+    private final OrderService orders;
     private final Clock clock;
 
-    AdminService(JdbcTemplate jdbc, AdminQuery query, Clock clock) {
+    AdminService(JdbcTemplate jdbc, AdminQuery query, OrderService orders, Clock clock) {
         this.jdbc = jdbc;
         this.query = query;
+        this.orders = orders;
         this.clock = clock;
     }
 
@@ -46,7 +49,8 @@ class AdminService {
         AccountStatus current = lockStatus(id);
         if (current != AccountStatus.ACTIVE) throw AdminException.conflict("Only an active account can be suspended");
         if (busyDriver(id)) throw AdminException.conflict("A BUSY Driver with an active assignment requires an explicit recovery workflow");
-        if (hasLiveOrder(id)) throw AdminException.conflict("A Customer with an active Order cannot be suspended by the simple account-state operation");
+        if (orders.hasOpenOrdersForCustomer(id))
+            throw AdminException.conflict("A Customer with an active Order cannot be suspended by the simple account-state operation");
         if (isSoleActiveOwner(id)) throw AdminException.conflict("A sole active Restaurant owner cannot be suspended without ownership recovery");
         change(id, actor.id(), current, AccountStatus.SUSPENDED, AdminAction.ACCOUNT_SUSPENDED, command.reason());
         return query.user(id);
@@ -82,11 +86,6 @@ class AdminService {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM driver_profiles d" +
                 " JOIN delivery_assignments a ON a.driver_id=d.user_id AND a.status='ACTIVE'" +
                 " WHERE d.user_id=? AND d.state='BUSY')", Boolean.class, id));
-    }
-
-    private boolean hasLiveOrder(UUID id) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM orders WHERE customer_id=?" +
-                " AND status NOT IN ('DELIVERED','PAYMENT_FAILED','REJECTED','CANCELLED'))", Boolean.class, id));
     }
 
     private boolean isSoleActiveOwner(UUID id) {

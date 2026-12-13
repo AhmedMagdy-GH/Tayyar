@@ -27,6 +27,10 @@ public class OrderService {
         return store.hasOpenOrdersAtBranch(branch);
     }
 
+    public boolean hasOpenOrdersForCustomer(UUID customer) {
+        return store.hasOpenOrdersForCustomer(customer);
+    }
+
     @Transactional
     public Details create(Draft draft, TransitionActor actor) {
         require(draft != null && actor != null, "Order draft and actor are required");
