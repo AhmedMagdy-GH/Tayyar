@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { restaurantOperationsApi } from '../api/restaurantOperations'
 import { queryKeys } from '../api/queryKeys'
-import type { BranchProfileInput, ManagedBranch, WeeklyHours } from '../api/contracts'
+import type { BranchProfileInput, ManagedBranch } from '../api/contracts'
 import { ErrorState } from '../components/States'
 import { useRestaurantContext } from './RestaurantContext'
 import { MutationMessage, PageHeader, Panel, Status } from './shared'
@@ -44,24 +44,5 @@ export function BranchesPage() {
       <MutationMessage error={save.error} success={save.isSuccess ? 'Branch saved.' : undefined} /><button className="primary-button form-wide" disabled={save.isPending || (Boolean(editing) && editing?.version == null)}>{save.isPending ? 'Saving…' : 'Save branch'}</button>
     </form></Panel>}
     {branches.isPending ? <Panel>Loading branches…</Panel> : branches.isError ? <ErrorState onRetry={() => void branches.refetch()} /> : <div className="ops-card-list">{branches.data.items.map((branch) => <Panel key={branch.id}><div className="branch-card-heading"><div><h2>{branch.profile.name}</h2><p>{branch.profile.addressLine1}, {branch.profile.city}</p></div><Status value={branch.paused ? 'PAUSED' : branch.status} /></div><dl className="compact-details"><div><dt>Delivery</dt><dd>{branch.profile.deliveryModel.replaceAll('_', ' ')}</dd></div><div><dt>Timezone</dt><dd>{branch.profile.timezone}</dd></div></dl><div className="ops-row-actions"><button onClick={() => { setEditing(branch); setShowForm(true) }}>Edit profile</button><button onClick={() => operation.mutate({ branch, status: branch.status, paused: !branch.paused })}>{branch.paused ? 'Resume' : 'Pause'}</button><button onClick={() => operation.mutate({ branch, status: branch.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE', paused: branch.paused })}>Set {branch.status === 'ACTIVE' ? 'inactive' : 'active'}</button></div></Panel>)}</div>}
-  </>
-}
-
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-export function HoursPage() {
-  const { selected } = useRestaurantContext()
-  const client = useQueryClient()
-  const branches = useQuery({ queryKey: queryKeys.branches(selected.restaurantId), queryFn: () => restaurantOperationsApi.branches(selected.restaurantId) })
-  const [branchId, setBranchId] = useState('')
-  const activeBranch = branchId || branches.data?.items[0]?.id || ''
-  const schedule = useQuery({ queryKey: queryKeys.branchHours(selected.restaurantId, activeBranch), queryFn: () => restaurantOperationsApi.hours(selected.restaurantId, activeBranch), enabled: Boolean(activeBranch) })
-  const [weekly, setWeekly] = useState<WeeklyHours[]>([])
-  useEffect(() => { if (schedule.data) setWeekly(schedule.data.weekly) }, [schedule.data])
-  useEffect(() => { setBranchId(''); setWeekly([]) }, [selected.restaurantId])
-  const save = useMutation({ mutationFn: () => restaurantOperationsApi.updateHours(selected.restaurantId, activeBranch, { weekly, special: schedule.data!.special, version: schedule.data!.version }), onSuccess: (data) => client.setQueryData(queryKeys.branchHours(selected.restaurantId, activeBranch), data), onError: (error) => { if ((error as { status?: number }).status === 409) void schedule.refetch() } })
-  const setDay = (weekday: number, enabled: boolean, field?: 'opensAt' | 'closesAt', value?: string) => setWeekly((current) => enabled ? current.some((row) => row.weekday === weekday) ? current.map((row) => row.weekday === weekday && field ? { ...row, [field]: value } : row) : [...current, { weekday, opensAt: '09:00', closesAt: '22:00' }] : current.filter((row) => row.weekday !== weekday))
-  return <><PageHeader eyebrow="Owner workspace" title="Opening hours" description="One same-day interval per weekday, matching the backend schedule model." />
-    <Panel><label className="compact-select">Branch<select value={activeBranch} onChange={(event) => setBranchId(event.target.value)}>{branches.data?.items.map((branch) => <option key={branch.id} value={branch.id}>{branch.profile.name}</option>)}</select></label></Panel>
-    <Panel title="Weekly schedule">{schedule.isPending ? <p>Loading schedule…</p> : schedule.isError ? <ErrorState onRetry={() => void schedule.refetch()} /> : <form className="hours-editor" onSubmit={(event) => { event.preventDefault(); save.mutate() }}>{days.map((day, index) => { const row = weekly.find((item) => item.weekday === index + 1); return <div className="hours-row" key={day}><label><input type="checkbox" checked={Boolean(row)} onChange={(event) => setDay(index + 1, event.target.checked)} /> {day}</label>{row ? <><label>Opens <input type="time" value={row.opensAt.slice(0, 5)} onChange={(event) => setDay(index + 1, true, 'opensAt', event.target.value)} /></label><label>Closes <input type="time" value={row.closesAt.slice(0, 5)} onChange={(event) => setDay(index + 1, true, 'closesAt', event.target.value)} /></label></> : <span>Closed</span>}</div>})}<MutationMessage error={save.error} success={save.isSuccess ? 'Hours updated.' : undefined} /><button className="primary-button" disabled={save.isPending || schedule.data?.version == null}>Save schedule</button></form>}</Panel>
   </>
 }
