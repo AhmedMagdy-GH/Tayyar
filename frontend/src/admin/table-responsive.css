@@ -1,0 +1,10 @@
+/* Keep the Admin support table tabular at the 768px breakpoint. The Restaurant
+   operations mobile table rule is intentionally broader loads earlier in the entry stylesheet. */
+@media (min-width: 601px) and (max-width: 768px) {
+  .admin-table { display: table; }
+  .admin-table thead { position: static; display: table-header-group; clip: auto; }
+  .admin-table tbody { display: table-row-group; }
+  .admin-table tr { display: table-row; margin: 0; padding: 0; border: 0; }
+  .admin-table th,.admin-table td { display: table-cell; width: auto; }
+  .admin-table td { padding: 12px 10px; }
+}

@@ -88,6 +88,7 @@ public final class MenuDtos {
             String name,
             String description,
             BigDecimal basePrice,
+            boolean baseAvailable,
             BigDecimal priceOverride,
             Boolean availabilityOverride,
             BigDecimal effectivePrice,

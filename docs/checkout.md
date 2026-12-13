@@ -98,6 +98,9 @@ Cart. It requires the exact UUID/version and 1–100 lines. The bounded joined C
 loads current names, effective branch override/base prices, menu/category/item active
 state and effective availability without per-item reads. Unavailable lines or changed
 acknowledged prices fail the whole request; nothing is silently removed or repriced.
+The Cart module owns purchase preparation and consumption through `CartCheckout`.
+Those operations require the caller's checkout transaction and keep the underlying
+cart store and configuration locks internal to Cart.
 
 The restaurant and branch must be ACTIVE, unpaused and open at the validation instant.
 New checkouts require a `TAYYAR_DELIVERY` branch. Restaurant-operated delivery does
@@ -107,6 +110,7 @@ The existing timezone-aware weekly/special-hours expression is reused. There is 
 scheduled-order exception. The saved address must be owned and have an active zone
 in an active managed city. The branch-zone relationship must exist and be enabled.
 Delivery fee and minimum come from that current row, not Discovery or prior Cart data.
+Checkout reads the quote under locks and uses the same eligibility rules as Discovery.
 
 Address-to-zone assignment remains customer-selected and is not geographically
 verified. Serviceability proves platform configuration compatibility, not physical

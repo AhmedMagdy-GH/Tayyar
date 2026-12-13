@@ -17,7 +17,7 @@ import java.util.*;
 
 /** Current cart state is loaded in two bounded, scalar statements. */
 @Repository
-public class CartQuery {
+class CartQuery {
     static final int MAX_LINES = 100;
     private final NamedParameterJdbcTemplate jdbc;
 

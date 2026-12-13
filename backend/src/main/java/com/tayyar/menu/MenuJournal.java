@@ -3,6 +3,7 @@ package com.tayyar.menu;
 import static com.tayyar.menu.MenuDtos.*;
 
 import org.springframework.jdbc.core.*;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.*;
@@ -12,9 +13,31 @@ import java.util.*;
 @Repository
 public class MenuJournal {
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate named;
 
     public MenuJournal(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.named = new NamedParameterJdbcTemplate(jdbc);
+    }
+
+    /** Lock the menu parent first so new overrides and changes serialize with validation. */
+    public void lockForPurchase(UUID restaurant, UUID branch, List<UUID> items) {
+        jdbc.queryForList(
+                "SELECT id FROM restaurant_menus WHERE restaurant_id=? ORDER BY id FOR SHARE",
+                UUID.class, restaurant);
+        if (items.isEmpty()) return;
+        var parameters = Map.of("items", items, "branch", branch);
+        named.queryForList("""
+                SELECT id FROM menu_categories WHERE id IN (
+                    SELECT category_id FROM menu_items WHERE id IN (:items)
+                ) ORDER BY id FOR SHARE
+                """, parameters, UUID.class);
+        named.queryForList("SELECT id FROM menu_items WHERE id IN (:items) ORDER BY id FOR SHARE",
+                parameters, UUID.class);
+        named.queryForList("""
+                SELECT item_id FROM branch_menu_item_overrides WHERE item_id IN (:items)
+                AND branch_id=:branch ORDER BY item_id FOR SHARE
+                """, parameters, UUID.class);
     }
 
     public void createMenu(UUID id, UUID restaurant, String name, Instant now) {
@@ -266,7 +289,7 @@ public class MenuJournal {
                 + " m ON m.id=c.menu_id LEFT JOIN branch_menu_item_overrides o ON o.item_id=i.id"
                 + " AND o.branch_id=? WHERE i.restaurant_id=?";
     private static final String EFFECTIVE_SELECT =
-            "SELECT i.id,i.category_id,i.name,i.description,i.base_price,o.price AS"
+            "SELECT i.id,i.category_id,i.name,i.description,i.base_price,i.available AS base_available,o.price AS"
                     + " price_override,o.available AS"
                     + " availability_override,"
                     + MenuReadSql.PRICE
@@ -281,6 +304,7 @@ public class MenuJournal {
                             r.getString("name"),
                             r.getString("description"),
                             r.getBigDecimal("base_price"),
+                            r.getBoolean("base_available"),
                             r.getBigDecimal("price_override"),
                             r.getObject("availability_override", Boolean.class),
                             r.getBigDecimal("effective_price"),

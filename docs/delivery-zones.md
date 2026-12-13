@@ -272,7 +272,7 @@ foreign keys, immutable references and database uniqueness/check constraints.
 
 ## Changed-file manifest
 
-New production package `backend/src/main/java/com/tayyar/delivery/`:
+Delivery zone package `backend/src/main/java/com/tayyar/delivery/zone/`:
 
 - BranchDeliveryZone.java, BranchDeliveryZoneRepository.java
 - City.java, CityRepository.java
@@ -285,8 +285,8 @@ New production package `backend/src/main/java/com/tayyar/delivery/`:
 Other new files:
 
 - backend/src/main/resources/db/migration/V7__create_delivery_zones.sql
-- backend/src/test/java/com/tayyar/delivery/DeliveryRulesTests.java
-- backend/src/test/java/com/tayyar/delivery/DeliveryZonesIT.java
+- backend/src/test/java/com/tayyar/delivery/zone/DeliveryRulesTests.java
+- backend/src/test/java/com/tayyar/delivery/zone/DeliveryZonesIT.java
 - docs/delivery-zones.md
 
 Modified:

@@ -17,6 +17,11 @@ public class BranchJournal {
         this.jdbc = jdbc;
     }
 
+    public DeliveryModel lockForPurchase(UUID branch) {
+        return DeliveryModel.valueOf(jdbc.queryForObject(
+                "SELECT delivery_model FROM branches WHERE id=? FOR SHARE", String.class, branch));
+    }
+
     public void validateTimezone(String zone) {
         if (!Boolean.TRUE.equals(
                 jdbc.queryForObject(

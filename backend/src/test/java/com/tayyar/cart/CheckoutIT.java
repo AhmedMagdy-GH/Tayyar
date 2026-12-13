@@ -40,10 +40,8 @@ class CheckoutIT extends PostgresIntegrationTest {
     @Autowired PasswordEncoder passwords;
     @Autowired PlatformTransactionManager transactions;
     @MockitoSpyBean CartStore store;
-    @MockitoSpyBean com.tayyar.checkout.CheckoutStore checkoutStore;
     @MockitoSpyBean com.tayyar.order.OrderStore orderStore;
     @MockitoSpyBean com.tayyar.payment.PaymentService paymentStore;
-    @MockitoSpyBean CartValidationLocks validationLocks;
     @Autowired com.tayyar.order.OrderService orders;
     @MockitoSpyBean java.time.Clock clock;
 
@@ -675,7 +673,7 @@ VALUES (?,?,?,?,1,80,now(),now())
         address = own;
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=null WHERE id=?", address);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("ADDRESS_ZONE_REQUIRED");
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=? WHERE id=?", zone, address);
         jdbc.update("UPDATE cities SET active=false WHERE id=?", city);
@@ -687,7 +685,7 @@ VALUES (?,?,?,?,1,80,now(),now())
         intact();
         jdbc.update("UPDATE delivery_zones SET active=true WHERE id=?", zone);
         jdbc.update("UPDATE branch_delivery_zones SET enabled=false WHERE id=?", rule);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("DELETE FROM branch_delivery_zones WHERE id=?", rule);
         checkout(409);
@@ -822,8 +820,8 @@ VALUES (?,?,?,?,1,80,now(),now())
                                     inv.callRealMethod();
                                     throw new IllegalStateException("injected");
                                 })
-                        .when(checkoutStore)
-                        .consume(any(), any());
+                        .when(store)
+                        .consume(any(), anyLong(), any());
             checkout(500);
             intact();
             assertThat(
@@ -833,7 +831,7 @@ VALUES (?,?,?,?,1,80,now(),now())
                                     Integer.class,
                                     customer))
                     .isZero();
-            reset(orderStore, paymentStore, checkoutStore);
+            reset(orderStore, paymentStore, store);
         }
         checkout(201);
     }
@@ -964,14 +962,14 @@ VALUES (?,?,?,?,1,80,now(),now())
         var release = new CountDownLatch(1);
         doAnswer(
                         inv -> {
-                            inv.callRealMethod();
+                            Object consumed = inv.callRealMethod();
                             locked.countDown();
                             if (!release.await(10, TimeUnit.SECONDS))
                                 throw new IllegalStateException("timeout");
-                            return null;
+                            return consumed;
                         })
-                .when(checkoutStore)
-                .consume(any(), any());
+                .when(store)
+                .consume(any(), anyLong(), any());
         var pool = Executors.newFixedThreadPool(4);
         try {
             var checkout = pool.submit(() -> browser.send("POST", "/checkout", request()));
@@ -1013,7 +1011,7 @@ VALUES (?,?,?,?,1,80,now(),now())
         } finally {
             release.countDown();
             pool.shutdownNow();
-            reset(checkoutStore);
+            reset(store);
         }
     }
 

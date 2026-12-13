@@ -1,15 +1,30 @@
 package com.tayyar.checkout;
 
+import com.tayyar.address.AddressDtos;
+import com.tayyar.address.AddressService;
 import com.tayyar.auth.SessionPrincipal;
-import com.tayyar.cart.*;
-import com.tayyar.order.*;
-import com.tayyar.payment.*;
-import com.tayyar.promotion.*;
+import com.tayyar.cart.CartCheckout;
+import com.tayyar.cart.CartDtos;
+import com.tayyar.cart.CartException;
+import com.tayyar.delivery.zone.DeliveryDtos;
+import com.tayyar.delivery.zone.ServiceabilityService;
+import com.tayyar.order.MoneyRules;
+import com.tayyar.order.OrderDtos;
+import com.tayyar.order.OrderException;
+import com.tayyar.order.OrderService;
+import com.tayyar.order.OrderStatus;
+import com.tayyar.order.TransitionActor;
+import com.tayyar.payment.PaymentDtos;
+import com.tayyar.payment.PaymentMethod;
+import com.tayyar.payment.PaymentService;
+import com.tayyar.promotion.PromotionEvaluator;
+import com.tayyar.promotion.PromotionRules;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -18,9 +33,9 @@ import java.time.Instant;
 @Service
 @PreAuthorize("hasRole('CUSTOMER')")
 public class CheckoutService {
-    private final CartStore carts;
-    private final CartQuery query;
-    private final CartValidationLocks locks;
+    private final CartCheckout carts;
+    private final AddressService addresses;
+    private final ServiceabilityService serviceability;
     private final CheckoutStore store;
     private final OrderService orders;
     private final PaymentService payments;
@@ -28,17 +43,17 @@ public class CheckoutService {
     private final Clock clock;
 
     public CheckoutService(
-            CartStore carts,
-            CartQuery query,
-            CartValidationLocks locks,
+            CartCheckout carts,
+            AddressService addresses,
+            ServiceabilityService serviceability,
             CheckoutStore store,
             OrderService orders,
             PaymentService payments,
             PromotionEvaluator promotions,
             Clock clock) {
         this.carts = carts;
-        this.query = query;
-        this.locks = locks;
+        this.addresses = addresses;
+        this.serviceability = serviceability;
         this.store = store;
         this.orders = orders;
         this.payments = payments;
@@ -89,21 +104,12 @@ public class CheckoutService {
         if (input.paymentMethod() != PaymentMethod.CASH)
             throw CheckoutException.conflict(
                     "PAYMENT_METHOD_UNAVAILABLE", "CARD checkout is not available; select CASH");
-        store.checkCartOwner(actor.id(), input.cartId());
-        var cart =
-                carts.lockActive(actor.id())
-                        .orElseThrow(
-                                () ->
-                                        CheckoutException.conflict(
-                                                "STALE_CART",
-                                                "Active cart no longer exists; reload and retry"));
-        if (!cart.id().equals(input.cartId()) || cart.version() != input.cartVersion())
-            throw CheckoutException.conflict("STALE_CART", "Cart changed; reload and retry");
-        if (!locks.lock(cart).supportsCheckout())
+        var purchase = prepareCart(actor, input);
+        if (!purchase.deliveryModel().supportsCheckout())
             throw CheckoutException.conflict(
                     "DELIVERY_MODEL_UNAVAILABLE", "This branch does not support Tayyar checkout");
-        var view =
-                query.active(actor.id(), clock.instant()).orElseThrow(CheckoutException::missing);
+        var view = purchase.view();
+        var branch = view.branch();
         if (view.items().isEmpty())
             throw CheckoutException.conflict("EMPTY_CART", "Add an item before checkout");
         if (!view.branch().openNow())
@@ -116,23 +122,31 @@ public class CheckoutService {
             throw CheckoutException.conflict(
                     "PRICE_RECONFIRMATION_REQUIRED",
                     "Prices changed; review your cart and explicitly reconfirm prices");
-        var delivery = store.delivery(actor.id(), input.savedAddressId(), cart.branch());
+        var address = addresses.lockForCheckout(actor, input.savedAddressId()).orElseThrow(CheckoutException::missing);
+        if (address.deliveryZoneId() == null)
+            throw CheckoutException.conflict("ADDRESS_ZONE_REQUIRED", "Select a managed delivery zone for the saved address");
+        var quote = serviceability.lockQuote(address.deliveryZoneId(), branch.id())
+                .filter(candidate -> candidate.eligibility().serviceable())
+                .orElseThrow(() -> CheckoutException.conflict(
+                        "NOT_SERVICEABLE", "Branch cannot deliver to the selected address zone"));
+        var eligibility = quote.eligibility();
+        var fee = eligibility.deliveryFee();
         BigDecimal subtotal;
         try {
             subtotal = MoneyRules.amount(view.merchandiseSubtotal(), "Merchandise subtotal");
-            MoneyRules.amount(subtotal.add(delivery.fee()), "Final total");
+            MoneyRules.amount(subtotal.add(fee), "Final total");
         } catch (OrderException ex) {
             throw CheckoutException.conflict(
                     "TOTAL_OUT_OF_RANGE", "Cart total exceeds supported amount; reduce quantities");
         }
-        if (subtotal.compareTo(delivery.minimum()) < 0)
+        if (subtotal.compareTo(eligibility.minimumOrder()) < 0)
             throw CheckoutException.conflict(
                     "MINIMUM_ORDER_NOT_MET",
                     "Merchandise subtotal is below the delivery minimum; add items");
         Instant checkoutTime = clock.instant();
         PromotionEvaluator.Applied applied = promotionCode == null
                 ? null
-                : promotions.evaluate(cart.restaurant(), actor.id(), promotionCode, subtotal, checkoutTime);
+                : promotions.evaluate(branch.restaurantId(), actor.id(), promotionCode, subtotal, checkoutTime);
         BigDecimal discount = applied == null
                 ? BigDecimal.ZERO.setScale(2) : applied.discount();
         var actorIdentity = TransitionActor.user(actor);
@@ -140,8 +154,8 @@ public class CheckoutService {
                 orders.create(
                                 new OrderDtos.Draft(
                                         actor.id(),
-                                        cart.restaurant(),
-                                        cart.branch(),
+                                        branch.restaurantId(),
+                                        branch.id(),
                                         OrderStatus.PLACED,
                                         view.items().stream()
                                                 .map(
@@ -152,8 +166,8 @@ public class CheckoutService {
                                                                         line.currentUnitPrice(),
                                                                         line.quantity()))
                                                 .toList(),
-                                        delivery.address(),
-                                        delivery.fee(),
+                                        addressSnapshot(address, quote),
+                                        fee,
                                         discount),
                                 actorIdentity)
                         .order();
@@ -162,7 +176,8 @@ public class CheckoutService {
                 payments.create(
                         new PaymentDtos.Create(order.id(), PaymentMethod.CASH, null, null),
                         actorIdentity);
-        store.consume(cart, checkoutTime);
+        if (!carts.consume(purchase, checkoutTime))
+            throw CheckoutException.conflict("STALE_CART", "Cart changed; reload and retry");
         store.complete(actor.id(), key, input, order.id(), payment.id(), promotionCode,
                 order.createdAt());
         var money = order.money();
@@ -177,5 +192,24 @@ public class CheckoutService {
                 money.finalTotal(),
                 money.currency(),
                 order.createdAt());
+    }
+
+    private CartCheckout.Purchase prepareCart(SessionPrincipal actor, CheckoutDtos.Request input) {
+        try {
+            return carts.prepare(actor.id(), input.cartId(), input.cartVersion())
+                    .orElseThrow(() -> CheckoutException.conflict("STALE_CART", "Cart changed; reload and retry"));
+        } catch (CartException error) {
+            if (error.status() == HttpStatus.NOT_FOUND) throw CheckoutException.missing();
+            throw error;
+        }
+    }
+
+    private static OrderDtos.AddressSnapshot addressSnapshot(AddressDtos.View address, DeliveryDtos.CheckoutQuote quote) {
+        var profile = address.profile();
+        return new OrderDtos.AddressSnapshot(
+                profile.label(), profile.street(), profile.building(), profile.floor(), profile.apartment(),
+                profile.landmark(), profile.instructions(), profile.city(), profile.region(), profile.postalCode(),
+                profile.countryCode(), profile.latitude(), profile.longitude(), address.deliveryZoneId(),
+                quote.zoneName(), quote.cityName());
     }
 }
