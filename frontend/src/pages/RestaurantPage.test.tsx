@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { cartApi } from '../api/cart'
+import { discoveryApi } from '../api/discovery'
 import type { Branch, Cart, CurrentUser, Menu, Restaurant } from '../api/contracts'
 import { queryKeys } from '../api/queryKeys'
 import { renderApp, testClient } from '../test/helpers'
@@ -14,14 +15,14 @@ const branch: Branch = { id: 'b2', name: 'Maadi', addressLine1: 'Road 9', city: 
 const menu: Menu = { id: 'm2', branchId: 'b2', name: 'Menu', currency: 'EGP', categories: { items: [{ id: 'cat', name: 'Popular', description: '', items: { items: [{ id: 'i2', name: 'New Burger', description: 'Fresh', effectivePrice: 120, effectiveAvailability: true }], page: 0, size: 100, total: 1 } }], page: 0, size: 100, total: 1 } }
 const oldCart: Cart = { id: 'c1', branch: { id: 'b1', restaurantId: 'r1', name: 'Zamalek', restaurantName: 'Old Place', state: 'ACTIVE', openNow: true }, items: [{ id: 'l1', menuItemId: 'i1', name: 'Old item', quantity: 1, acknowledgedUnitPrice: 90, currentUnitPrice: 90, priceChanged: false, currentlyAvailable: true, lineSubtotal: 90, version: 1 }], merchandiseSubtotal: 90, currency: 'EGP', version: 6 }
 
-function setup(branches: Branch[] = [branch]) {
+function setup(branches: Branch[] = [branch], menuPage: Menu = menu) {
   const client = testClient()
   client.setQueryData(queryKeys.currentUser, user)
   client.setQueryData(queryKeys.cart, oldCart)
   client.setQueryData(queryKeys.addresses, { items: [], page: 0, size: 100, total: 0 })
   client.setQueryData(['restaurant', 'r2'], restaurant)
-  client.setQueryData(['restaurant-branches', 'r2', undefined], { items: branches, page: 0, size: 100, total: branches.length })
-  client.setQueryData(['restaurant-menu', 'r2', 'b2'], menu)
+  client.setQueryData(['restaurant-branches', 'r2', undefined], { pages: [{ items: branches, page: 0, size: 100, total: branches.length }], pageParams: [0] })
+  client.setQueryData(['restaurant-menu', 'r2', 'b2'], { pages: [menuPage], pageParams: [0] })
   return renderApp(<Routes><Route path="/restaurants/:restaurantId" element={<RestaurantPage />} /></Routes>, client, ['/restaurants/r2'])
 }
 
@@ -42,4 +43,21 @@ it('shows a serviceable branch menu without order controls when fulfillment is u
   expect(screen.getByText(/cannot fulfill orders through Tayyar/i)).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'New Burger' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Add New Burger to cart' })).not.toBeInTheDocument()
+})
+
+it('loads additional menu items for the chosen category without replacing earlier items', async () => {
+  const category = menu.categories.items[0]
+  const first = { ...category, items: { ...category.items, size: 1, total: 2 } }
+  const second = {
+    ...first,
+    items: { page: 1, size: 1, total: 2, items: [{ ...first.items.items[0], id: 'i3', name: 'Next Burger' }] },
+  }
+  const load = vi.spyOn(discoveryApi, 'menu').mockResolvedValue({ ...menu, categories: { ...menu.categories, items: [second] } })
+  setup([branch], { ...menu, categories: { ...menu.categories, items: [first] } })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Load more items in Popular' }))
+  expect(await screen.findByRole('heading', { name: 'Next Burger' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'New Burger' })).toBeInTheDocument()
+  expect(load).toHaveBeenCalledExactlyOnceWith('r2', 'b2', { categoryId: 'cat', itemPage: 1 })
+  expect(screen.queryByRole('button', { name: 'Load more items in Popular' })).not.toBeInTheDocument()
 })

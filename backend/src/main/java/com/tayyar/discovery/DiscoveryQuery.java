@@ -229,7 +229,8 @@ AND EXISTS(SELECT 1 FROM branches b WHERE b.restaurant_id=r.id AND b.status='ACT
     record Counted<T>(T value, long total) {}
 
     public Menu menu(
-            UUID restaurant, UUID branch, Window categories, Window items, boolean availableOnly) {
+            UUID restaurant, UUID branch, Window categories, Window items,
+            UUID category, boolean availableOnly) {
         var p =
                 new MapSqlParameterSource()
                         .addValue("restaurant", restaurant)
@@ -254,10 +255,15 @@ AND r.status='ACTIVE' AND b.status='ACTIVE' AND m.active
         if (headers.isEmpty()) throw DiscoveryException.missing();
         var header = headers.getFirst();
         p.addValue("menu", header.id());
+        String categoryScope = " FROM menu_categories WHERE menu_id=:menu AND active";
+        if (category != null) {
+            categoryScope += " AND id=:category";
+            p.addValue("category", category);
+        }
         var countedCats =
                 jdbc.query(
-                        "SELECT id,name,description,count(*) OVER() AS total_count FROM menu_categories WHERE menu_id=:menu AND"
-                            + " active ORDER BY position,id LIMIT :limit OFFSET :offset",
+                        "SELECT id,name,description,count(*) OVER() AS total_count" + categoryScope
+                            + " ORDER BY position,id LIMIT :limit OFFSET :offset",
                         p,
                         (r, n) ->
                                 new Counted<>(new CategoryRow(
@@ -267,7 +273,7 @@ AND r.status='ACTIVE' AND b.status='ACTIVE' AND m.active
         var cats = countedCats.stream().map(Counted::value).toList();
         long total = countedCats.isEmpty() && categories.offset() > 0
                 ? jdbc.queryForObject(
-                        "SELECT count(*) FROM menu_categories WHERE menu_id=:menu AND active",
+                        "SELECT count(*)" + categoryScope,
                         p,
                         Long.class)
                 : countedCats.isEmpty() ? 0 : countedCats.getFirst().total();

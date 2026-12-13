@@ -25,19 +25,20 @@ export const discoveryApi = {
   restaurant(id: string) {
     return request<Restaurant>(`/discovery/restaurants/${id}`)
   },
-  branches(restaurantId: string, location: { zoneId?: string; addressId?: string } = {}) {
+  branches(restaurantId: string, location: { zoneId?: string; addressId?: string; page?: number } = {}) {
     return request<Page<Branch>>(
-      `/discovery/restaurants/${restaurantId}/branches?${params({ page: 0, size: 100, ...location })}`,
+      `/discovery/restaurants/${restaurantId}/branches?${params({ page: 0, size: 20, ...location })}`,
     )
   },
-  menu(restaurantId: string, branchId: string) {
+  menu(restaurantId: string, branchId: string, options: { page?: number; itemPage?: number; categoryId?: string } = {}) {
     return request<Menu>(
       `/discovery/restaurants/${restaurantId}/branches/${branchId}/menu?${params({
         page: 0,
-        size: 100,
+        size: 20,
         itemPage: 0,
-        itemSize: 100,
+        itemSize: 20,
         availableOnly: false,
+        ...options,
       })}`,
     )
   },

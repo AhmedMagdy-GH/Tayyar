@@ -50,8 +50,9 @@ public class DiscoveryService {
     }
 
     public Menu menu(
-            UUID restaurant, UUID branch, Window categories, Window items, boolean availableOnly) {
-        return query.menu(restaurant, branch, categories, items, availableOnly);
+            UUID restaurant, UUID branch, Window categories, Window items,
+            UUID category, boolean availableOnly) {
+        return query.menu(restaurant, branch, categories, items, category, availableOnly);
     }
 
     public Page<Zone> zones(UUID city, Window w) {

@@ -94,6 +94,7 @@ effectiveAvailability = menu active AND category active AND item active
 Header, category count, bounded category page and batched per-category item windows
 take at most four SQL statements. The item statement uses window ranking to avoid a
 query per category or item, including for empty and out-of-range pages.
+Pass `categoryId` with `itemPage` to page one category within the requested branch menu.
 
 ## Serviceability and privacy
 

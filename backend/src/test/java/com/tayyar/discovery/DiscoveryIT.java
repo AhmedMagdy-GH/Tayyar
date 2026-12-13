@@ -410,6 +410,13 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
                 .isZero();
         assertThat(r.get("categories").get("items").get(1).get("items").get("total").asLong())
                 .isZero();
+        var scoped = body(get(menuPath() + "?categoryId=" + category + "&itemSize=2&itemPage=2"), 200)
+                .get("categories");
+        assertThat(scoped.get("total").asLong()).isEqualTo(1);
+        assertThat(scoped.get("items").get(0).get("id").asText()).isEqualTo(category.toString());
+        assertThat(scoped.get("items").get(0).get("items").get("items").size()).isEqualTo(2);
+        assertThat(body(get(menuPath() + "?categoryId=" + UUID.randomUUID()), 200)
+                .get("categories").get("total").asLong()).isZero();
         body(get(menuPath() + "?itemSize=101"), 400);
         body(get(menuPath() + "?page=10001"), 400);
         body(get(list() + "/" + UUID.randomUUID() + "/branches/" + branch + "/menu"), 404);
@@ -624,7 +631,7 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
         assertQueries(counted, 1, plans, "search");
         query.restaurants(filter(zone), zone, new Window(0, 20), Instant.now(), null);
         assertQueries(counted, 1, plans, "zone listing");
-        query.menu(restaurant, branch, new Window(0, 20), new Window(0, 20), false);
+        query.menu(restaurant, branch, new Window(0, 20), new Window(0, 20), null, false);
         assertQueries(counted, 3, plans, "menu");
         Files.writeString(Path.of("target/discovery-explain.txt"), plans);
     }
