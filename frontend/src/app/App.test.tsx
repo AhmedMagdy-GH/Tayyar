@@ -43,7 +43,12 @@ it('navigates a successful checkout to confirmation and keeps the current user',
   client.setQueryData(queryKeys.cart, cart)
   client.setQueryData(queryKeys.addresses, { items: [address], page: 0, size: 100, total: 1 })
   renderApp(<App />, client, ['/checkout'])
-  fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
+  vi.spyOn(checkoutApi, 'quote').mockResolvedValue({
+    version: 'a'.repeat(64), merchandiseSubtotal: 100, deliveryFee: 20,
+    discountTotal: 0, finalTotal: 120, currency: 'EGP',
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Review total' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Place order · Cash' }))
   expect(await screen.findByText('Order confirmed')).toBeInTheDocument()
   expect(screen.getByText('o1')).toBeInTheDocument()
   await waitFor(() => expect(client.getQueryData(queryKeys.cart)).toBeNull())

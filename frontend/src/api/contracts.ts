@@ -223,6 +223,16 @@ export type CheckoutInput = {
   savedAddressId: string
   paymentMethod: 'CASH'
   promotionCode?: string
+  quoteVersion?: string
+}
+
+export type CheckoutQuote = {
+  version: string
+  merchandiseSubtotal: number
+  deliveryFee: number
+  discountTotal: number
+  finalTotal: number
+  currency: string
 }
 
 export type CheckoutSummary = {

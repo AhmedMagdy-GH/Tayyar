@@ -80,7 +80,10 @@ export function setup() {
   if (scenario === 'delivery') return { sessions: Array.from({length:10},(_,i)=>login(`load-driver-${i+1}@example.test`)) };
   if (scenario === 'ratelimit' || scenario === 'idempotency' || scenario === 'cart_checkout_race') {
     const session = login('load-customer-1@example.test');
-    return { sessions: [session], prepared: prepareCart(session, 1) };
+    const cart = prepareCart(session, 1);
+    const quote = requestQuote(session, checkoutSelections(cart));
+    if (quote.status !== 200) throw new Error('checkout quote setup failed: ' + quote.status + ' ' + quote.body);
+    return { sessions: [session], prepared: { ...cart, quoteVersion: quote.json('version') } };
   }
   return { sessions: Array.from({length:20},(_,i)=>login(`load-customer-${i+1}@example.test`)) };
 }
@@ -95,10 +98,27 @@ function prepareCart(session, customer) {
   const value = cart.json();
   return { cartId:value.id, cartVersion:value.version, savedAddressId:id('00000000',9000+customer), itemId:value.items[0].id, itemVersion:value.items[0].version };
 }
+function checkoutSelections(cart, promotionCode) {
+  const selection = { cartId:cart.cartId, cartVersion:cart.cartVersion, savedAddressId:cart.savedAddressId, paymentMethod:'CASH' };
+  if (promotionCode) selection.promotionCode = promotionCode;
+  return selection;
+}
+function requestQuote(session, selection) {
+  return http.post(API + '/checkout/quote', JSON.stringify(selection), params(session, 'checkout_quote'));
+}
 function doCheckout(session, customer, promotionCode, key, prepared) {
   const cart = prepared || prepareCart(session, customer);
-  const body = { cartId:cart.cartId, cartVersion:cart.cartVersion, savedAddressId:cart.savedAddressId, paymentMethod:'CASH' };
-  if (promotionCode) body.promotionCode = promotionCode;
+  const body = checkoutSelections(cart, promotionCode);
+  if (prepared) {
+    body.quoteVersion = prepared.quoteVersion;
+  } else {
+    const quote = requestQuote(session, body);
+    if (quote.status !== 200) {
+      classify(quote, [409,429]);
+      return quote;
+    }
+    body.quoteVersion = quote.json('version');
+  }
   const p = params(session, 'checkout');
   p.headers['Idempotency-Key'] = key;
   const r = http.post(`${API}/checkout`, JSON.stringify(body), p);

@@ -16,7 +16,8 @@ public final class CheckoutDtos {
             @NotNull @PositiveOrZero Long cartVersion,
             @NotNull UUID savedAddressId,
             @NotNull PaymentMethod paymentMethod,
-            @Size(max = 64) String promotionCode) {}
+            @Size(max = 64) String promotionCode,
+            @Pattern(regexp = "[0-9a-f]{64}") String quoteVersion) {}
 
     public record Quote(
             String version,

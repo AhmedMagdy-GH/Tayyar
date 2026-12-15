@@ -13,6 +13,13 @@ const address = (id: string, isDefault = false): Address => ({ id, profile: { la
 const cart: Cart = { id: 'c1', branch: { id: 'b1', restaurantId: 'r1', name: 'Zamalek', restaurantName: 'Tayyar Grill', state: 'ACTIVE', openNow: true }, items: [{ id: 'line1', menuItemId: 'i1', name: 'Kofta Bowl', quantity: 2, acknowledgedUnitPrice: 90, currentUnitPrice: 90, priceChanged: false, currentlyAvailable: true, lineSubtotal: 180, version: 2 }], merchandiseSubtotal: 180, currency: 'EGP', version: 7 }
 const summary: CheckoutSummary = { orderId: 'o1', orderStatus: 'PLACED', paymentMethod: 'CASH', paymentStatus: 'PENDING', merchandiseSubtotal: 180, deliveryFee: 20, discountTotal: 0, finalTotal: 200, currency: 'EGP', createdAt: '2026-09-12T10:00:00Z' }
 
+const quoteVersion = 'a'.repeat(64)
+
+async function reviewTotal() {
+  fireEvent.click(screen.getByRole('button', { name: 'Review total' }))
+  return screen.findByRole('button', { name: 'Place order · Cash' })
+}
+
 function setup(activeCart: Cart | null = cart, savedAddresses = [address('a1', true), address('a2')]) {
   const client = testClient()
   client.setQueryData(queryKeys.currentUser, user)
@@ -23,6 +30,11 @@ function setup(activeCart: Cart | null = cart, savedAddresses = [address('a1', t
 }
 
 describe('CheckoutPage', () => {
+  beforeEach(() => {
+    vi.spyOn(checkoutApi, 'quote').mockResolvedValue({ version: quoteVersion,
+      merchandiseSubtotal: 180, deliveryFee: 20, discountTotal: 0, finalTotal: 200, currency: 'EGP' })
+  })
+
   afterEach(() => {
     sessionStorage.clear()
     vi.restoreAllMocks()
@@ -55,8 +67,8 @@ describe('CheckoutPage', () => {
     const place = vi.spyOn(checkoutApi, 'place').mockResolvedValue(summary)
     setup()
     fireEvent.change(screen.getByPlaceholderText('Enter promotion code'), { target: { value: ' save20 ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
-    await waitFor(() => expect(place).toHaveBeenCalledWith({ cartId: 'c1', cartVersion: 7, savedAddressId: 'a1', paymentMethod: 'CASH', promotionCode: 'SAVE20' }, '11111111-1111-4111-8111-111111111111'))
+    fireEvent.click(await reviewTotal())
+    await waitFor(() => expect(place).toHaveBeenCalledWith({ cartId: 'c1', cartVersion: 7, savedAddressId: 'a1', paymentMethod: 'CASH', promotionCode: 'SAVE20', quoteVersion }, '11111111-1111-4111-8111-111111111111'))
   })
 
   it('blocks checkout until changed prices are explicitly reconfirmed and refetched', async () => {
@@ -64,17 +76,17 @@ describe('CheckoutPage', () => {
     vi.spyOn(cartApi, 'reconfirm').mockResolvedValue({ ...changed, items: [{ ...changed.items[0], priceChanged: false }], version: 8 })
     vi.spyOn(cartApi, 'get').mockResolvedValue({ ...changed, items: [{ ...changed.items[0], priceChanged: false }], version: 8 })
     setup(changed)
-    expect(screen.getByRole('button', { name: 'Place order · Cash' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Review total' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm prices' }))
     await waitFor(() => expect(cartApi.reconfirm).toHaveBeenCalledWith('c1', 7))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Place order · Cash' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Review total' })).toBeEnabled())
   })
 
   it('allows only one in-flight mutation across repeated submit events', async () => {
     let resolve!: (value: CheckoutSummary) => void
     const place = vi.spyOn(checkoutApi, 'place').mockReturnValue(new Promise((done) => { resolve = done }))
     setup()
-    const button = screen.getByRole('button', { name: 'Place order · Cash' })
+    const button = await reviewTotal()
     fireEvent.click(button)
     fireEvent.click(button)
     fireEvent.submit(document.getElementById('checkout-form')!)
@@ -86,7 +98,7 @@ describe('CheckoutPage', () => {
     vi.spyOn(crypto, 'randomUUID').mockReturnValue('22222222-2222-4222-8222-222222222222')
     const place = vi.spyOn(checkoutApi, 'place').mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(summary)
     setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
+    fireEvent.click(await reviewTotal())
     expect(await screen.findByText('Order result needs confirmation')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry same order attempt' }))
     await waitFor(() => expect(place).toHaveBeenCalledTimes(2))
@@ -99,7 +111,7 @@ describe('CheckoutPage', () => {
       .mockRejectedValueOnce(new ApiError('rate', 429, { code: 'RATE_LIMITED' }))
       .mockResolvedValueOnce(summary)
     const original = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
+    fireEvent.click(await reviewTotal())
     await screen.findByText('Order result needs confirmation')
     original.unmount()
 
@@ -122,15 +134,28 @@ describe('CheckoutPage', () => {
     vi.spyOn(checkoutApi, 'place').mockRejectedValue(new ApiError('internal detail', 409, { code }))
     vi.spyOn(cartApi, 'get').mockResolvedValue(cart)
     setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
+    fireEvent.click(await reviewTotal())
     expect(await screen.findByText(expected)).toBeInTheDocument()
     expect(screen.queryByText('internal detail')).not.toBeInTheDocument()
+  })
+
+  it('requires another review when the confirmed cash total changes', async () => {
+    const place = vi.spyOn(checkoutApi, 'place')
+      .mockRejectedValueOnce(new ApiError('stale quote', 409, { code: 'QUOTE_CONFIRMATION_REQUIRED' }))
+    setup()
+    const submit = await reviewTotal()
+    expect(place).not.toHaveBeenCalled()
+    fireEvent.click(submit)
+    expect(await screen.findByText(/Your checkout total changed/)).toBeInTheDocument()
+    expect(place).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Place order · Cash' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review total' })).toBeEnabled()
   })
 
   it('honors rate-limit retry information without automatically retrying', async () => {
     const place = vi.spyOn(checkoutApi, 'place').mockRejectedValue(new ApiError('rate', 429, { code: 'RATE_LIMITED' }, 900))
     setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
+    fireEvent.click(await reviewTotal())
     expect(await screen.findByText('Too many checkout attempts. Please wait about 15 minutes.')).toBeInTheDocument()
     expect(place).toHaveBeenCalledTimes(1)
   })
@@ -138,7 +163,7 @@ describe('CheckoutPage', () => {
   it('clears the active cart cache after successful checkout', async () => {
     vi.spyOn(checkoutApi, 'place').mockResolvedValue(summary)
     const { client } = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Place order · Cash' }))
+    fireEvent.click(await reviewTotal())
     await waitFor(() => expect(client.getQueryData(queryKeys.cart)).toBeNull())
   })
 })

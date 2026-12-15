@@ -95,13 +95,18 @@ public class CheckoutService {
                     || receipt.version() != input.cartVersion()
                     || !receipt.address().equals(input.savedAddressId())
                     || !receipt.method().equals(input.paymentMethod().name())
-                    || !Objects.equals(receipt.promotionCode(), promotionCode))
+                    || !Objects.equals(receipt.promotionCode(), promotionCode)
+                    || !Objects.equals(receipt.quoteVersion(), input.quoteVersion()))
                 throw CheckoutException.conflict(
                         "IDEMPOTENCY_MISMATCH",
                         "Idempotency key was already used for different checkout selections");
             return receipt.summary();
         }
         var prepared = prepare(actor, input, promotionCode);
+        if (!prepared.quote().version().equals(input.quoteVersion()))
+            throw CheckoutException.conflict(
+                    "QUOTE_CONFIRMATION_REQUIRED",
+                    "Review and confirm the current delivery fee, discount and total");
         var branch = prepared.purchase().view().branch();
         var actorIdentity = TransitionActor.user(actor);
         var order =

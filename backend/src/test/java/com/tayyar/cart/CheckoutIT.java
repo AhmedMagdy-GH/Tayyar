@@ -231,6 +231,7 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',no
     @Test
     void successfulCheckoutReadQueryCountDoesNotGrowWithCartLines() throws Exception {
         ready();
+        approvedRequest = approveQuote(browser, request());
         clearInvocations(jdbc);
         checkout(201);
         long single = readCalls();
@@ -247,6 +248,7 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',no
                             200);
         }
         browser.key = UUID.randomUUID().toString();
+        approvedRequest = approveQuote(browser, request());
         clearInvocations(jdbc);
         checkout(201);
         long multiple = readCalls();
@@ -286,8 +288,10 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',no
 
     UUID city, zone, address, rule;
     JsonNode cart;
+    Map<String, Object> approvedRequest;
 
     void ready() throws Exception {
+        approvedRequest = null;
         city = UUID.randomUUID();
         zone = UUID.randomUUID();
         address = UUID.randomUUID();
@@ -341,8 +345,16 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',no
         return UUID.fromString(cart.get("id").asText());
     }
 
+    Map<String, Object> approveQuote(Browser customerBrowser, Map<String, Object> input) throws Exception {
+        var quote = body(customerBrowser.send("POST", "/checkout/quote", input), 200);
+        input.put("quoteVersion", quote.get("version").asText());
+        return input;
+    }
+
     JsonNode checkout(int status) throws Exception {
-        return body(browser.send("POST", "/checkout", request()), status);
+        if ((status == 201 || status == 500) && approvedRequest == null)
+            approvedRequest = approveQuote(browser, request());
+        return body(browser.send("POST", "/checkout", approvedRequest == null ? request() : approvedRequest), status);
     }
 
     UUID promotion(String code, String type, String percentage, String fixed,
@@ -422,6 +434,33 @@ INSERT INTO promotions(id,restaurant_id,code,name,discount_type,percentage_value
                 .isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE customer_id=?",
                 Integer.class, customer)).isZero();
+    }
+
+    @Test
+    void checkoutRequiresTheReviewedFeeAndDiscountAndReplaysCommittedTerms() throws Exception {
+        ready();
+        var id = promotion("REVIEW", "FIXED_AMOUNT", null, "10", "0", null, null, null);
+        var input = request();
+        input.put("promotionCode", "REVIEW");
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("QUOTE_CONFIRMATION_REQUIRED");
+        approveQuote(browser, input);
+        jdbc.update("UPDATE branch_delivery_zones SET delivery_fee=25 WHERE id=?", rule);
+        jdbc.update("UPDATE promotions SET fixed_amount=15,version=version+1 WHERE id=?", id);
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("QUOTE_CONFIRMATION_REQUIRED");
+        intact();
+
+        input.remove("quoteVersion");
+        approveQuote(browser, input);
+        var committed = body(browser.send("POST", "/checkout", input), 201);
+        assertThat(committed.get("deliveryFee").decimalValue()).isEqualByComparingTo("25");
+        assertThat(committed.get("discountTotal").decimalValue()).isEqualByComparingTo("15");
+        assertThat(committed.get("finalTotal").decimalValue()).isEqualByComparingTo("90");
+        assertThat(body(browser.send("POST", "/checkout", input), 201)).isEqualTo(committed);
+        input.put("quoteVersion", "0".repeat(64));
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("IDEMPOTENCY_MISMATCH");
     }
 
     @Test
@@ -514,6 +553,7 @@ INSERT INTO promotions(id,restaurant_id,code,name,discount_type,percentage_value
         ready();
         UUID promotion = promotion("SAVE50", "FIXED_AMOUNT", null, "50", "60", null, 1L, 1L);
         var input = request(); input.put("promotionCode", "  save50  ");
+        approveQuote(browser, input);
         var result = body(browser.send("POST", "/checkout", input), 201);
         UUID order = UUID.fromString(result.get("orderId").asText());
         assertThat(result.get("merchandiseSubtotal").decimalValue()).isEqualByComparingTo("80");
@@ -573,6 +613,8 @@ VALUES (?,?,?,?,1,80,now(),now())
         secondInput.put("cartId", secondCart); secondInput.put("cartVersion", 0);
         secondInput.put("savedAddressId", secondAddress); secondInput.put("paymentMethod", "CASH");
         secondInput.put("promotionCode", "LASTSLOT");
+        approveQuote(browser, firstInput);
+        approveQuote(secondBrowser, secondInput);
         var responses = race(
                 () -> browser.send("POST", "/checkout", firstInput),
                 () -> secondBrowser.send("POST", "/checkout", secondInput));
@@ -856,14 +898,15 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void concurrentIdenticalKeysReturnSameOrder() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         var other = new Browser();
         other.cookie = browser.cookie;
         other.token = browser.token;
         other.key = browser.key;
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
-                        () -> other.send("POST", "/checkout", request()));
+                        () -> browser.send("POST", "/checkout", approved),
+                        () -> other.send("POST", "/checkout", approved));
         var first = body(results.get(0), 201);
         assertThat(body(results.get(1), 201)).isEqualTo(first);
         assertThat(
@@ -877,14 +920,15 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void concurrentDifferentKeysConsumeCartOnlyOnce() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         var other = new Browser();
         other.cookie = browser.cookie;
         other.token = browser.token;
         other.key = UUID.randomUUID().toString();
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
-                        () -> other.send("POST", "/checkout", request()));
+                        () -> browser.send("POST", "/checkout", approved),
+                        () -> other.send("POST", "/checkout", approved));
         assertThat(results.stream().map(HttpResponse::statusCode).toList())
                 .containsExactlyInAnyOrder(201, 409);
         assertThat(
@@ -898,11 +942,12 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void quantityMutationRacingCheckoutHasOneWinner() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         String line = cart.get("items").get(0).get("id").asText();
         var change = Map.of("quantity", 2, "cartId", cartId(), "cartVersion", 0, "itemVersion", 0);
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
+                        () -> browser.send("POST", "/checkout", approved),
                         () -> browser.send("PATCH", "/cart/items/" + line, change));
         if (results.get(0).statusCode() == 201)
             assertThat(results.get(1).statusCode()).isIn(404, 409);
@@ -916,6 +961,7 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void replacementRacingCheckoutHasOneWinner() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         UUID otherBranch = branch(restaurant, "Other");
         var replace =
                 Map.of(
@@ -931,7 +977,7 @@ VALUES (?,?,?,?,1,80,now(),now())
                         0);
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
+                        () -> browser.send("POST", "/checkout", approved),
                         () -> browser.send("POST", "/cart/replace", replace));
         if (results.get(0).statusCode() == 201)
             assertThat(results.get(1).statusCode()).isIn(404, 409);
@@ -975,6 +1021,7 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void concurrentConfigurationWritersCannotChangeLockedPurchaseInputs() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         var locked = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         doAnswer(
@@ -989,7 +1036,7 @@ VALUES (?,?,?,?,1,80,now(),now())
                 .consume(any(), anyLong(), any());
         var pool = Executors.newFixedThreadPool(4);
         try {
-            var checkout = pool.submit(() -> browser.send("POST", "/checkout", request()));
+            var checkout = pool.submit(() -> browser.send("POST", "/checkout", approved));
             assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
             var price =
                     pool.submit(

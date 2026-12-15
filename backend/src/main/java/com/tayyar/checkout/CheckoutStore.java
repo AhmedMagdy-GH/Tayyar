@@ -16,7 +16,7 @@ public class CheckoutStore {
     }
 
     public record Receipt(
-            UUID cart, long version, UUID address, String method, String promotionCode,
+            UUID cart, long version, UUID address, String method, String promotionCode, String quoteVersion,
             CheckoutDtos.Summary summary) {}
 
     public void requireActiveCustomer(UUID customer) {
@@ -33,7 +33,7 @@ public class CheckoutStore {
         return jdbc
                 .query(
                         """
-SELECT cr.cart_id,cr.cart_version,cr.saved_address_id,cr.payment_method,cr.promotion_code,
+SELECT cr.cart_id,cr.cart_version,cr.saved_address_id,cr.payment_method,cr.promotion_code,cr.quote_version,
        o.id,o.merchandise_subtotal,o.delivery_fee,o.discount_total,o.final_total,o.currency,o.created_at
 FROM checkout_receipts cr JOIN orders o ON o.id=cr.order_id
 WHERE cr.customer_id=? AND cr.idempotency_key=?
@@ -45,6 +45,7 @@ WHERE cr.customer_id=? AND cr.idempotency_key=?
                                         r.getObject("saved_address_id", UUID.class),
                                         r.getString("payment_method"),
                                         r.getString("promotion_code"),
+                                        r.getString("quote_version"),
                                         new CheckoutDtos.Summary(
                                                 r.getObject("id", UUID.class),
                                                 "PLACED",
@@ -72,8 +73,9 @@ WHERE cr.customer_id=? AND cr.idempotency_key=?
             Instant now) {
         jdbc.update(
                 """
-INSERT INTO checkout_receipts(customer_id,idempotency_key,cart_id,cart_version,saved_address_id,payment_method,promotion_code,order_id,payment_id,created_at)
-VALUES (?,?,?,?,?,'CASH',?,?,?,?)
+INSERT INTO checkout_receipts(customer_id,idempotency_key,cart_id,cart_version,saved_address_id,
+                              payment_method,promotion_code,quote_version,order_id,payment_id,created_at)
+VALUES (?,?,?,?,?,'CASH',?,?,?,?,?)
 """,
                 customer,
                 key,
@@ -81,6 +83,7 @@ VALUES (?,?,?,?,?,'CASH',?,?,?,?)
                 request.cartVersion(),
                 request.savedAddressId(),
                 promotionCode,
+                request.quoteVersion(),
                 order,
                 payment,
                 Timestamp.from(now));

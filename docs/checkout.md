@@ -7,6 +7,13 @@ durable receipt while marking the Cart CHECKED_OUT in one transaction.
 
 ## API contract
 
+`POST /api/v1/checkout/quote` accepts the checkout selections with session CSRF
+protection. It returns a version, merchandise subtotal, delivery fee, discount, cash
+total, and currency without claiming promotion usage or consuming the cart. After
+the customer reviews the amounts, send the version as `quoteVersion` with the same
+selections. A missing or stale version returns `QUOTE_CONFIRMATION_REQUIRED` (409)
+and leaves the cart available. Ask the customer to review a fresh quote.
+
 `POST /api/v1/checkout` requires an authenticated CUSTOMER, existing session CSRF
 token, and exactly one `Idempotency-Key` header. The key must contain 16–128 ASCII
 letters, digits, underscores or hyphens. UUID strings are suitable. It is scoped to
@@ -17,7 +24,8 @@ the customer and is not a credential. Missing, repeated or malformed keys return
   "cartId": "<current cart UUID>",
   "cartVersion": 0,
   "savedAddressId": "<owned saved address UUID>",
-  "paymentMethod": "CASH"
+  "paymentMethod": "CASH",
+  "quoteVersion": "<version from POST /api/v1/checkout/quote>"
 }
 ```
 

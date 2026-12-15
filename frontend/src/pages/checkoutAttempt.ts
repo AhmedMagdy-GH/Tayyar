@@ -9,6 +9,7 @@ const attemptSchema = z.object({
     savedAddressId: z.string().min(1).max(128),
     paymentMethod: z.literal('CASH'),
     promotionCode: z.string().max(64).optional(),
+    quoteVersion: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   }),
 })
 
