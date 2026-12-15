@@ -29,6 +29,14 @@ public class CheckoutController {
         this.metrics = metrics;
     }
 
+    @PostMapping("/quote")
+    public ResponseEntity<CheckoutDtos.Quote> quote(
+            @AuthenticationPrincipal SessionPrincipal actor,
+            @Valid @RequestBody CheckoutDtos.Request request) {
+        limiter.acquire("checkout-quote-user:" + actor.id(), properties.checkoutLimit());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.quote(actor, request));
+    }
+
     @PostMapping
     public ResponseEntity<CheckoutDtos.Summary> checkout(
             @AuthenticationPrincipal SessionPrincipal actor,

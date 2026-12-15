@@ -18,6 +18,14 @@ public final class CheckoutDtos {
             @NotNull PaymentMethod paymentMethod,
             @Size(max = 64) String promotionCode) {}
 
+    public record Quote(
+            String version,
+            BigDecimal merchandiseSubtotal,
+            BigDecimal deliveryFee,
+            BigDecimal discountTotal,
+            BigDecimal finalTotal,
+            String currency) {}
+
     public record Summary(
             UUID orderId,
             String orderStatus,

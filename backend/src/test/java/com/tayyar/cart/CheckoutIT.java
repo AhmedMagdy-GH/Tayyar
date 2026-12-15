@@ -408,6 +408,23 @@ INSERT INTO promotions(id,restaurant_id,code,name,discount_type,percentage_value
     }
 
     @Test
+    void quoteReturnsCurrentCashTermsWithoutConsumingTheCart() throws Exception {
+        ready();
+        var before = body(browser.send("POST", "/checkout/quote", request()), 200);
+        assertThat(before.get("merchandiseSubtotal").decimalValue()).isEqualByComparingTo("80");
+        assertThat(before.get("finalTotal").decimalValue()).isEqualByComparingTo("100");
+        assertThat(before.get("version").asText()).matches("[0-9a-f]{64}");
+        jdbc.update("UPDATE branch_delivery_zones SET delivery_fee=25 WHERE id=?", rule);
+        var after = body(browser.send("POST", "/checkout/quote", request()), 200);
+        assertThat(after.get("finalTotal").decimalValue()).isEqualByComparingTo("105");
+        assertThat(after.get("version").asText()).isNotEqualTo(before.get("version").asText());
+        assertThat(jdbc.queryForObject("SELECT status FROM carts WHERE id=?", String.class, cartId()))
+                .isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE customer_id=?",
+                Integer.class, customer)).isZero();
+    }
+
+    @Test
     void cashCreatesAllSnapshotsHistoriesAndConsumesCart() throws Exception {
         ready();
         jdbc.update("UPDATE branch_delivery_zones SET delivery_fee=25 WHERE id=?", rule);

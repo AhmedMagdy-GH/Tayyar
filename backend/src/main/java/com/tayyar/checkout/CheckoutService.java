@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 import java.time.Clock;
 import java.time.Instant;
 
@@ -61,6 +62,17 @@ public class CheckoutService {
         this.clock = clock;
     }
 
+    private record Prepared(
+            CartCheckout.Purchase purchase, OrderDtos.AddressSnapshot address,
+            PromotionEvaluator.Applied promotion, CheckoutDtos.Quote quote, Instant pricedAt) {}
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CheckoutDtos.Quote quote(SessionPrincipal actor, CheckoutDtos.Request input) {
+        String promotionCode = validateSelections(input);
+        lockCustomer(actor);
+        return prepare(actor, input, promotionCode).quote();
+    }
+
     public static void validateKey(String key) {
         if (key == null || !key.matches("[A-Za-z0-9_-]{16,128}"))
             throw new CheckoutException(
@@ -74,6 +86,70 @@ public class CheckoutService {
     public CheckoutDtos.Summary checkout(
             SessionPrincipal actor, String key, CheckoutDtos.Request input) {
         validateKey(key);
+        String promotionCode = validateSelections(input);
+        lockCustomer(actor);
+        var previous = store.receipt(actor.id(), key);
+        if (previous.isPresent()) {
+            var receipt = previous.get();
+            if (!receipt.cart().equals(input.cartId())
+                    || receipt.version() != input.cartVersion()
+                    || !receipt.address().equals(input.savedAddressId())
+                    || !receipt.method().equals(input.paymentMethod().name())
+                    || !Objects.equals(receipt.promotionCode(), promotionCode))
+                throw CheckoutException.conflict(
+                        "IDEMPOTENCY_MISMATCH",
+                        "Idempotency key was already used for different checkout selections");
+            return receipt.summary();
+        }
+        var prepared = prepare(actor, input, promotionCode);
+        var branch = prepared.purchase().view().branch();
+        var actorIdentity = TransitionActor.user(actor);
+        var order =
+                orders.create(
+                                new OrderDtos.Draft(
+                                        actor.id(),
+                                        branch.restaurantId(),
+                                        branch.id(),
+                                        OrderStatus.PLACED,
+                                        prepared.purchase().view().items().stream()
+                                                .map(
+                                                        line ->
+                                                                new OrderDtos.PurchaseItem(
+                                                                        line.menuItemId(),
+                                                                        line.name(),
+                                                                        line.currentUnitPrice(),
+                                                                        line.quantity()))
+                                                .toList(),
+                                        prepared.address(),
+                                        prepared.quote().deliveryFee(),
+                                        prepared.quote().discountTotal()),
+                                actorIdentity)
+                        .order();
+        if (prepared.promotion() != null)
+            promotions.redeem(prepared.promotion(), actor.id(), order.id(), prepared.pricedAt());
+        var payment =
+                payments.create(
+                        new PaymentDtos.Create(order.id(), PaymentMethod.CASH, null, null),
+                        actorIdentity);
+        if (!carts.consume(prepared.purchase(), prepared.pricedAt()))
+            throw CheckoutException.conflict("STALE_CART", "Cart changed; reload and retry");
+        store.complete(actor.id(), key, input, order.id(), payment.id(), promotionCode,
+                order.createdAt());
+        var money = order.money();
+        return new CheckoutDtos.Summary(
+                order.id(),
+                order.status().name(),
+                payment.method().name(),
+                payment.status().name(),
+                money.merchandiseSubtotal(),
+                money.deliveryFee(),
+                money.discountTotal(),
+                money.finalTotal(),
+                money.currency(),
+                order.createdAt());
+    }
+
+    private static String validateSelections(CheckoutDtos.Request input) {
         if (input == null
                 || input.cartId() == null
                 || input.cartVersion() == null
@@ -84,23 +160,15 @@ public class CheckoutService {
                     HttpStatus.BAD_REQUEST,
                     "INVALID_REQUEST",
                     "Checkout selections and current cart version are required");
-        String promotionCode = input.promotionCode() == null
-                ? null : PromotionRules.code(input.promotionCode());
+        return input.promotionCode() == null ? null : PromotionRules.code(input.promotionCode());
+    }
+
+    private void lockCustomer(SessionPrincipal actor) {
         carts.lockCustomer(actor.id());
         store.requireActiveCustomer(actor.id());
-        var previous = store.receipt(actor.id(), key);
-        if (previous.isPresent()) {
-            var receipt = previous.get();
-            if (!receipt.cart().equals(input.cartId())
-                    || receipt.version() != input.cartVersion()
-                    || !receipt.address().equals(input.savedAddressId())
-                    || !receipt.method().equals(input.paymentMethod().name())
-                    || !java.util.Objects.equals(receipt.promotionCode(), promotionCode))
-                throw CheckoutException.conflict(
-                        "IDEMPOTENCY_MISMATCH",
-                        "Idempotency key was already used for different checkout selections");
-            return receipt.summary();
-        }
+    }
+
+    private Prepared prepare(SessionPrincipal actor, CheckoutDtos.Request input, String promotionCode) {
         if (input.paymentMethod() != PaymentMethod.CASH)
             throw CheckoutException.conflict(
                     "PAYMENT_METHOD_UNAVAILABLE", "CARD checkout is not available; select CASH");
@@ -125,11 +193,11 @@ public class CheckoutService {
         var address = addresses.lockForCheckout(actor, input.savedAddressId()).orElseThrow(CheckoutException::missing);
         if (address.deliveryZoneId() == null)
             throw CheckoutException.conflict("ADDRESS_ZONE_REQUIRED", "Select a managed delivery zone for the saved address");
-        var quote = serviceability.lockQuote(address.deliveryZoneId(), branch.id())
+        var delivery = serviceability.lockQuote(address.deliveryZoneId(), branch.id())
                 .filter(candidate -> candidate.eligibility().serviceable())
                 .orElseThrow(() -> CheckoutException.conflict(
                         "NOT_SERVICEABLE", "Branch cannot deliver to the selected address zone"));
-        var eligibility = quote.eligibility();
+        var eligibility = delivery.eligibility();
         var fee = eligibility.deliveryFee();
         BigDecimal subtotal;
         try {
@@ -143,55 +211,15 @@ public class CheckoutService {
             throw CheckoutException.conflict(
                     "MINIMUM_ORDER_NOT_MET",
                     "Merchandise subtotal is below the delivery minimum; add items");
-        Instant checkoutTime = clock.instant();
+        Instant pricedAt = clock.instant();
         PromotionEvaluator.Applied applied = promotionCode == null
                 ? null
-                : promotions.evaluate(branch.restaurantId(), actor.id(), promotionCode, subtotal, checkoutTime);
+                : promotions.evaluate(branch.restaurantId(), actor.id(), promotionCode, subtotal, pricedAt);
         BigDecimal discount = applied == null
                 ? BigDecimal.ZERO.setScale(2) : applied.discount();
-        var actorIdentity = TransitionActor.user(actor);
-        var order =
-                orders.create(
-                                new OrderDtos.Draft(
-                                        actor.id(),
-                                        branch.restaurantId(),
-                                        branch.id(),
-                                        OrderStatus.PLACED,
-                                        view.items().stream()
-                                                .map(
-                                                        line ->
-                                                                new OrderDtos.PurchaseItem(
-                                                                        line.menuItemId(),
-                                                                        line.name(),
-                                                                        line.currentUnitPrice(),
-                                                                        line.quantity()))
-                                                .toList(),
-                                        addressSnapshot(address, quote),
-                                        fee,
-                                        discount),
-                                actorIdentity)
-                        .order();
-        if (applied != null) promotions.redeem(applied, actor.id(), order.id(), checkoutTime);
-        var payment =
-                payments.create(
-                        new PaymentDtos.Create(order.id(), PaymentMethod.CASH, null, null),
-                        actorIdentity);
-        if (!carts.consume(purchase, checkoutTime))
-            throw CheckoutException.conflict("STALE_CART", "Cart changed; reload and retry");
-        store.complete(actor.id(), key, input, order.id(), payment.id(), promotionCode,
-                order.createdAt());
-        var money = order.money();
-        return new CheckoutDtos.Summary(
-                order.id(),
-                order.status().name(),
-                payment.method().name(),
-                payment.status().name(),
-                money.merchandiseSubtotal(),
-                money.deliveryFee(),
-                money.discountTotal(),
-                money.finalTotal(),
-                money.currency(),
-                order.createdAt());
+        var terms = CheckoutQuoteTerms.quote(actor.id(), input, address.version(), promotionCode,
+                subtotal, fee, discount);
+        return new Prepared(purchase, addressSnapshot(address, delivery), applied, terms, pricedAt);
     }
 
     private CartCheckout.Purchase prepareCart(SessionPrincipal actor, CheckoutDtos.Request input) {

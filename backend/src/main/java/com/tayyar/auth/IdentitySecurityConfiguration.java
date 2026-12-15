@@ -112,7 +112,7 @@ public class IdentitySecurityConfiguration {
                                         .hasRole("CUSTOMER")
                                         .requestMatchers("/api/v1/cart", "/api/v1/cart/**")
                                         .hasRole("CUSTOMER")
-                                        .requestMatchers("/api/v1/checkout")
+                                        .requestMatchers("/api/v1/checkout", "/api/v1/checkout/quote")
                                         .hasRole("CUSTOMER")
                                         .requestMatchers("/api/v1/orders/**")
                                         .hasRole("CUSTOMER")
