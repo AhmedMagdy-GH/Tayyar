@@ -2,8 +2,6 @@ package com.tayyar.delivery.dispatch;
 
 import static com.tayyar.delivery.dispatch.DriverOperationsDtos.*;
 
-import com.tayyar.payment.*;
-
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -24,8 +22,6 @@ public class DriverOperationsStore {
 
     record AssignmentLock(
             UUID id, UUID orderId, UUID driverId, AssignmentStatus status, long version) {}
-
-    record PaymentLock(UUID id, PaymentMethod method, PaymentStatus status, long version) {}
 
     public void provision(UUID driver, UUID actor, Instant now) {
         try {
@@ -209,23 +205,6 @@ public class DriverOperationsStore {
                 actor,
                 reason,
                 now);
-    }
-
-    public PaymentLock lockPayment(UUID order) {
-        List<PaymentLock> payments =
-                jdbc.query(
-                        "SELECT id,method,status,version FROM payments WHERE order_id=?"
-                                + " ORDER BY created_at DESC,id DESC LIMIT 2 FOR UPDATE",
-                        (row, number) ->
-                                new PaymentLock(
-                                        row.getObject("id", UUID.class),
-                                        PaymentMethod.valueOf(row.getString("method")),
-                                        PaymentStatus.valueOf(row.getString("status")),
-                                        row.getLong("version")),
-                        order);
-        if (payments.size() != 1)
-            throw DriverOperationsException.conflict("Order payment is not operationally eligible");
-        return payments.getFirst();
     }
 
     public void driverHistory(

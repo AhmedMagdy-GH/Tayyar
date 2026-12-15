@@ -8,7 +8,7 @@ import com.tayyar.order.OrderFulfillment;
 import com.tayyar.order.OrderStatus;
 import com.tayyar.order.TransitionActor;
 import com.tayyar.payment.PaymentMethod;
-import com.tayyar.payment.PaymentService;
+import com.tayyar.payment.PaymentFulfillment;
 import com.tayyar.payment.PaymentStatus;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,12 +22,12 @@ import java.util.UUID;
 class DeliveryRecoveryService {
     private final DriverOperationsStore store;
     private final OrderFulfillment orders;
-    private final PaymentService payments;
+    private final PaymentFulfillment payments;
     private final NotificationService notifications;
     private final Clock clock;
 
     DeliveryRecoveryService(
-            DriverOperationsStore store, OrderFulfillment orders, PaymentService payments,
+            DriverOperationsStore store, OrderFulfillment orders, PaymentFulfillment payments,
             NotificationService notifications, Clock clock) {
         this.store = store;
         this.orders = orders;
@@ -62,7 +62,8 @@ class DeliveryRecoveryService {
         var driver = store.lockDriver(assignment.driverId());
         if (driver.state() != DriverState.BUSY)
             throw DriverOperationsException.conflict("Driver is not busy with this delivery");
-        var payment = store.lockPayment(orderId);
+        var payment = payments.lockSingleForFulfillment(orderId)
+                .orElseThrow(() -> DriverOperationsException.conflict("Order payment is not operationally eligible"));
         if (payment.method() != PaymentMethod.CASH || payment.status() != PaymentStatus.PENDING)
             throw DriverOperationsException.conflict("Delivery recovery requires uncollected cash");
 

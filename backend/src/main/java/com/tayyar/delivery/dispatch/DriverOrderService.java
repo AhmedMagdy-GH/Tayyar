@@ -20,7 +20,7 @@ public class DriverOrderService {
     private final DriverOperationsStore store;
     private final DriverOperationsQuery query;
     private final OrderFulfillment orders;
-    private final PaymentService payments;
+    private final PaymentFulfillment payments;
     private final Clock clock;
     private final NotificationService notifications;
 
@@ -28,7 +28,7 @@ public class DriverOrderService {
             DriverOperationsStore store,
             DriverOperationsQuery query,
             OrderFulfillment orders,
-            PaymentService payments,
+            PaymentFulfillment payments,
             Clock clock,
             NotificationService notifications) {
         this.store = store;
@@ -69,7 +69,8 @@ public class DriverOrderService {
     @Transactional
     public Completion deliver(SessionPrincipal actor, UUID orderId, Transition input) {
         var assignment = authorized(actor, orderId, input, OrderStatus.OUT_FOR_DELIVERY);
-        var payment = store.lockPayment(orderId);
+        var payment = payments.lockSingleForFulfillment(orderId)
+                .orElseThrow(() -> DriverOperationsException.conflict("Order payment is not operationally eligible"));
         if (payment.method() == PaymentMethod.CASH && payment.status() != PaymentStatus.PENDING)
             throw DriverOperationsException.conflict("Cash Payment is not awaiting collection");
         if (payment.method() == PaymentMethod.CARD && payment.status() != PaymentStatus.PAID)

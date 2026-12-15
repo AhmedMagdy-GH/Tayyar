@@ -14,7 +14,7 @@ import java.util.*;
 /** Internal persistence/state foundation; it performs no provider or card operation. */
 @Service
 @Transactional(readOnly = true)
-public class PaymentService {
+public class PaymentService implements PaymentFulfillment {
     private final PaymentStore store;
     private final Clock clock;
 
@@ -47,6 +47,13 @@ public class PaymentService {
         return store.details(id);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<State> lockSingleForFulfillment(UUID orderId) {
+        return store.lockSingleForFulfillment(orderId);
+    }
+
+    @Override
     @Transactional
     public View transition(
             UUID id,
