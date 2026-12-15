@@ -48,6 +48,7 @@ class OrderRulesTests {
         for (OrderStatus terminal :
                 Set.of(
                         OrderStatus.DELIVERED,
+                        OrderStatus.DELIVERY_FAILED,
                         OrderStatus.PAYMENT_FAILED,
                         OrderStatus.REJECTED,
                         OrderStatus.CANCELLED))
@@ -83,6 +84,23 @@ class OrderRulesTests {
                                         OrderStatus.PAYMENT_FAILED,
                                         "x".repeat(1001)))
                 .isInstanceOf(OrderException.class);
+    }
+
+    @Test
+    void deliveryFailureRequiresAReasonAndAnOrderReadyForFulfillment() {
+        assertThatCode(() -> OrderRules.transition(
+                OrderStatus.READY_FOR_PICKUP, OrderStatus.DELIVERY_FAILED, "Pickup failed"))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> OrderRules.transition(
+                OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, "Delivery failed"))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> OrderRules.transition(
+                OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, null))
+                .isInstanceOf(OrderException.class);
+        assertThatThrownBy(() -> OrderRules.transition(
+                OrderStatus.PREPARING, OrderStatus.DELIVERY_FAILED, "Delivery failed"))
+                .isInstanceOf(OrderException.class);
+        assertThat(OrderStatus.DELIVERY_FAILED.isTerminal()).isTrue();
     }
 
     @Test

@@ -19,8 +19,10 @@ public final class OrderRules {
                                     OrderStatus.CANCELLED),
                     OrderStatus.ACCEPTED, Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED),
                     OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP),
-                    OrderStatus.READY_FOR_PICKUP, Set.of(OrderStatus.OUT_FOR_DELIVERY),
-                    OrderStatus.OUT_FOR_DELIVERY, Set.of(OrderStatus.DELIVERED));
+                    OrderStatus.READY_FOR_PICKUP,
+                            Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED),
+                    OrderStatus.OUT_FOR_DELIVERY,
+                            Set.of(OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED));
 
     public static void initial(OrderStatus status) {
         if (status != OrderStatus.PENDING_PAYMENT && status != OrderStatus.PLACED)
@@ -30,7 +32,8 @@ public final class OrderRules {
     public static void transition(OrderStatus from, OrderStatus to, String reason) {
         if (!TRANSITIONS.getOrDefault(from, Set.of()).contains(to))
             throw OrderException.invalid("Invalid order status transition");
-        if (Set.of(OrderStatus.PAYMENT_FAILED, OrderStatus.REJECTED, OrderStatus.CANCELLED)
+        if (Set.of(OrderStatus.PAYMENT_FAILED, OrderStatus.DELIVERY_FAILED,
+                        OrderStatus.REJECTED, OrderStatus.CANCELLED)
                 .contains(to)) reason(reason);
         optionalReason(reason);
     }
