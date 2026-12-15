@@ -108,6 +108,14 @@ public class OrderStore {
                 Timestamp.from(now));
     }
 
+    Optional<OrderFulfillment.LockedOrder> lockForFulfillment(UUID orderId) {
+        return jdbc.query("SELECT id,branch_id,status,version FROM orders WHERE id=? FOR UPDATE",
+                (row, number) -> new OrderFulfillment.LockedOrder(
+                        row.getObject("id", UUID.class), row.getObject("branch_id", UUID.class),
+                        OrderStatus.valueOf(row.getString("status")), row.getLong("version")),
+                orderId).stream().findFirst();
+    }
+
     public State state(UUID id) {
         return jdbc
                 .query(

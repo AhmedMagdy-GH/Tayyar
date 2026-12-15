@@ -2,7 +2,6 @@ package com.tayyar.delivery.dispatch;
 
 import static com.tayyar.delivery.dispatch.DriverOperationsDtos.*;
 
-import com.tayyar.order.OrderStatus;
 import com.tayyar.payment.*;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,8 +19,6 @@ public class DriverOperationsStore {
     public DriverOperationsStore(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
-
-    record OrderLock(UUID id, UUID branchId, OrderStatus status, long version) {}
 
     record DriverLock(UUID id, DriverState state, long version) {}
 
@@ -60,22 +57,6 @@ public class DriverOperationsStore {
                                         row.getLong("version"),
                                         row.getTimestamp("updated_at").toInstant()),
                         driver)
-                .stream()
-                .findFirst()
-                .orElseThrow(DriverOperationsException::missing);
-    }
-
-    public OrderLock lockOrder(UUID order) {
-        return jdbc
-                .query(
-                        "SELECT id,branch_id,status,version FROM orders WHERE id=? FOR UPDATE",
-                        (row, number) ->
-                                new OrderLock(
-                                        row.getObject("id", UUID.class),
-                                        row.getObject("branch_id", UUID.class),
-                                        OrderStatus.valueOf(row.getString("status")),
-                                        row.getLong("version")),
-                        order)
                 .stream()
                 .findFirst()
                 .orElseThrow(DriverOperationsException::missing);

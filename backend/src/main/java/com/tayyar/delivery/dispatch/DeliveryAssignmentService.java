@@ -3,6 +3,7 @@ package com.tayyar.delivery.dispatch;
 import static com.tayyar.delivery.dispatch.DriverOperationsDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
+import com.tayyar.order.OrderFulfillment;
 import com.tayyar.order.OrderStatus;
 import com.tayyar.notification.NotificationService;
 
@@ -15,12 +16,15 @@ import java.time.*;
 @Service
 public class DeliveryAssignmentService {
     private final DriverOperationsStore store;
+    private final OrderFulfillment orders;
     private final Clock clock;
     private final NotificationService notifications;
 
     public DeliveryAssignmentService(
-            DriverOperationsStore store, Clock clock, NotificationService notifications) {
+            DriverOperationsStore store, OrderFulfillment orders, Clock clock,
+            NotificationService notifications) {
         this.store = store;
+        this.orders = orders;
         this.clock = clock;
         this.notifications = notifications;
     }
@@ -28,7 +32,8 @@ public class DeliveryAssignmentService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Assignment assign(SessionPrincipal actor, AssignmentRequest input) {
-        var order = store.lockOrder(input.orderId());
+        var order = orders.lockForFulfillment(input.orderId())
+                .orElseThrow(DriverOperationsException::missing);
         if (order.version() != input.orderVersion())
             throw DriverOperationsException.conflict("Order changed; reload and retry");
         if (order.status() != OrderStatus.READY_FOR_PICKUP)

@@ -13,7 +13,7 @@ import java.util.*;
 /** Internal foundation for a later Checkout and actor-authorized operations layer. */
 @Service
 @Transactional(readOnly = true)
-public class OrderService {
+public class OrderService implements OrderFulfillment {
     private final OrderStore store;
     private final Clock clock;
 
@@ -87,6 +87,13 @@ public class OrderService {
         return store.details(id);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<LockedOrder> lockForFulfillment(UUID orderId) {
+        return store.lockForFulfillment(orderId);
+    }
+
+    @Override
     @Transactional
     public View transition(
             UUID id,

@@ -19,7 +19,7 @@ import java.util.UUID;
 public class DriverOrderService {
     private final DriverOperationsStore store;
     private final DriverOperationsQuery query;
-    private final OrderService orders;
+    private final OrderFulfillment orders;
     private final PaymentService payments;
     private final Clock clock;
     private final NotificationService notifications;
@@ -27,7 +27,7 @@ public class DriverOrderService {
     public DriverOrderService(
             DriverOperationsStore store,
             DriverOperationsQuery query,
-            OrderService orders,
+            OrderFulfillment orders,
             PaymentService payments,
             Clock clock,
             NotificationService notifications) {
@@ -124,7 +124,8 @@ public class DriverOrderService {
 
     private DriverOperationsStore.AssignmentLock authorized(
             SessionPrincipal actor, UUID orderId, Transition input, OrderStatus expected) {
-        var order = store.lockOrder(orderId);
+        var order = orders.lockForFulfillment(orderId)
+                .orElseThrow(DriverOperationsException::missing);
         var assignment =
                 store.findActiveAssignment(orderId, true)
                         .orElseThrow(

@@ -4,7 +4,7 @@ import static com.tayyar.delivery.dispatch.DriverOperationsDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.notification.NotificationService;
-import com.tayyar.order.OrderService;
+import com.tayyar.order.OrderFulfillment;
 import com.tayyar.order.OrderStatus;
 import com.tayyar.order.TransitionActor;
 import com.tayyar.payment.PaymentMethod;
@@ -21,13 +21,13 @@ import java.util.UUID;
 @Service
 class DeliveryRecoveryService {
     private final DriverOperationsStore store;
-    private final OrderService orders;
+    private final OrderFulfillment orders;
     private final PaymentService payments;
     private final NotificationService notifications;
     private final Clock clock;
 
     DeliveryRecoveryService(
-            DriverOperationsStore store, OrderService orders, PaymentService payments,
+            DriverOperationsStore store, OrderFulfillment orders, PaymentService payments,
             NotificationService notifications, Clock clock) {
         this.store = store;
         this.orders = orders;
@@ -42,7 +42,8 @@ class DeliveryRecoveryService {
         if (!Boolean.TRUE.equals(input.noCashCollected()))
             throw DriverOperationsException.invalid("Confirm that no cash was collected");
         String reason = input.reason().strip();
-        var order = store.lockOrder(orderId);
+        var order = orders.lockForFulfillment(orderId)
+                .orElseThrow(DriverOperationsException::missing);
         if (order.status() == OrderStatus.DELIVERY_FAILED
                 && order.version() - 1 == input.orderVersion()) {
             var previous = store.failedAssignment(
