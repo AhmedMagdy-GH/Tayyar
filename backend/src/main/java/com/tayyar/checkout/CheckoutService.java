@@ -207,10 +207,8 @@ public class CheckoutService {
         BigDecimal subtotal;
         try {
             subtotal = MoneyRules.amount(view.merchandiseSubtotal(), "Merchandise subtotal");
-            MoneyRules.amount(subtotal.add(fee), "Final total");
-        } catch (OrderException ex) {
-            throw CheckoutException.conflict(
-                    "TOTAL_OUT_OF_RANGE", "Cart total exceeds supported amount; reduce quantities");
+        } catch (OrderException exception) {
+            throw totalOutOfRange();
         }
         if (subtotal.compareTo(eligibility.minimumOrder()) < 0)
             throw CheckoutException.conflict(
@@ -222,9 +220,18 @@ public class CheckoutService {
                 : promotions.evaluate(branch.restaurantId(), actor.id(), promotionCode, subtotal, pricedAt);
         BigDecimal discount = applied == null
                 ? BigDecimal.ZERO.setScale(2) : applied.discount();
-        var terms = CheckoutQuoteTerms.quote(actor.id(), input, address.version(), promotionCode,
-                subtotal, fee, discount);
-        return new Prepared(purchase, addressSnapshot(address, delivery), applied, terms, pricedAt);
+        try {
+            var terms = CheckoutQuoteTerms.quote(actor.id(), input, address.version(), promotionCode,
+                    subtotal, fee, discount);
+            return new Prepared(purchase, addressSnapshot(address, delivery), applied, terms, pricedAt);
+        } catch (OrderException exception) {
+            throw totalOutOfRange();
+        }
+    }
+
+    private static CheckoutException totalOutOfRange() {
+        return CheckoutException.conflict(
+                "TOTAL_OUT_OF_RANGE", "Cart total exceeds supported amount; reduce quantities");
     }
 
     private CartCheckout.Purchase prepareCart(SessionPrincipal actor, CheckoutDtos.Request input) {

@@ -464,6 +464,21 @@ INSERT INTO promotions(id,restaurant_id,code,name,discount_type,percentage_value
     }
 
     @Test
+    void validatesTheFinalAmountAfterDiscount() throws Exception {
+        ready();
+        jdbc.update("UPDATE menu_items SET base_price=9999999990.00 WHERE id=?", item);
+        jdbc.update("UPDATE cart_items SET acknowledged_unit_price=9999999990.00 WHERE cart_id=?", cartId());
+        promotion("CAP", "FIXED_AMOUNT", null, "20", "0", null, null, null);
+        assertThat(body(browser.send("POST", "/checkout/quote", request()), 409).get("code").asText())
+                .isEqualTo("TOTAL_OUT_OF_RANGE");
+        var input = request();
+        input.put("promotionCode", "CAP");
+        approveQuote(browser, input);
+        var placed = body(browser.send("POST", "/checkout", input), 201);
+        assertThat(placed.get("finalTotal").decimalValue()).isEqualByComparingTo("9999999990.00");
+    }
+
+    @Test
     void cashCreatesAllSnapshotsHistoriesAndConsumesCart() throws Exception {
         ready();
         jdbc.update("UPDATE branch_delivery_zones SET delivery_fee=25 WHERE id=?", rule);

@@ -21,7 +21,7 @@ final class CheckoutQuoteTerms {
                 promotionCode == null ? "" : promotionCode, MoneyRules.CURRENCY,
                 subtotal.toPlainString(), delivery.toPlainString(), discount.toPlainString());
         return new CheckoutDtos.Quote(version(terms), subtotal, delivery, discount,
-                subtotal.add(delivery).subtract(discount), MoneyRules.CURRENCY);
+                MoneyRules.orderTotal(subtotal, delivery, discount), MoneyRules.CURRENCY);
     }
 
     private static String version(String terms) {
