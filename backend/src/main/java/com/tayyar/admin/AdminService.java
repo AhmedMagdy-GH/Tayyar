@@ -12,6 +12,7 @@ import com.tayyar.user.Role;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -68,6 +69,7 @@ class AdminService {
     Page<OrderSummary> orders(OrderStatus status, UUID restaurant, UUID branch, UUID customer, Window window) {
         return query.orders(status, restaurant, branch, customer, window);
     }
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     OrderDetails order(UUID id) { return query.order(id); }
     Page<DriverSummary> drivers(AccountStatus accountStatus, DriverState state, Window window) {
         return query.drivers(accountStatus, state, window);

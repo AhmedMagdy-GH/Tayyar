@@ -6,6 +6,7 @@ import com.tayyar.auth.SessionPrincipal;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -29,6 +30,7 @@ public class CustomerOrderOperationsService {
         return query.customer(actor.id(), status, window);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Details details(SessionPrincipal actor, UUID order) {
         access.customer(actor.id(), order);
         return query.details(order);

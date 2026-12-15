@@ -44,6 +44,7 @@ class DriverOperationsIT extends PostgresIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
     @MockitoSpyBean DriverOperationsStore deliveryStore;
     @MockitoSpyBean OrderStore orderStore;
+    @MockitoSpyBean OrderOperationsQuery orderQuery;
     @MockitoSpyBean PaymentStore paymentStore;
     @MockitoSpyBean NotificationStore notificationStore;
 
@@ -461,6 +462,45 @@ class DriverOperationsIT extends PostgresIntegrationTest {
                 .isEqualTo(2);
         assertThat(body(driverBrowser.send("GET", "/driver/orders", null), 200).get("total").asLong())
                 .isZero();
+    }
+
+    @Test
+    void customerDetailReadsOneSnapshotWhileDeliveryCommits() throws Exception {
+        provisionAndAvailable(driverBrowser, driver);
+        var order = ready(tayyarBranch);
+        UUID orderId = order.order().id();
+        assign(order, driver);
+        String driverPath = "/driver/orders/" + orderId;
+        String customerPath = "/orders/" + orderId;
+        body(driverBrowser.send("POST", driverPath + "/pickup", transition(3, 0)), 200);
+
+        var summaryRead = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        doAnswer(call -> {
+            var summary = call.callRealMethod();
+            summaryRead.countDown();
+            if (!release.await(10, TimeUnit.SECONDS))
+                throw new IllegalStateException("Timed out waiting for the delivery transaction");
+            return summary;
+        }).when(orderQuery).summary(orderId);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var response = executor.submit(() -> customerBrowser.send("GET", customerPath, null));
+            try {
+                assertThat(summaryRead.await(10, TimeUnit.SECONDS)).isTrue();
+                body(driverBrowser.send("POST", driverPath + "/deliver", transition(4, 0)), 200);
+            } finally {
+                release.countDown();
+            }
+            var before = body(response.get(10, TimeUnit.SECONDS), 200);
+            assertThat(before.get("order").get("status").asText()).isEqualTo("OUT_FOR_DELIVERY");
+            assertThat(before.get("payment").get("status").asText()).isEqualTo("PENDING");
+            assertThat(before.get("history").toString()).doesNotContain("DELIVERED");
+        }
+        var after = body(customerBrowser.send("GET", customerPath, null), 200);
+        assertThat(after.get("order").get("status").asText()).isEqualTo("DELIVERED");
+        assertThat(after.get("payment").get("status").asText()).isEqualTo("PAID");
+        assertThat(after.get("history").toString()).contains("DELIVERED");
     }
 
     @Test

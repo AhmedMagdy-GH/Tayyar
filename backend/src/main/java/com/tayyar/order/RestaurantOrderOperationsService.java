@@ -7,6 +7,7 @@ import com.tayyar.notification.NotificationService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -39,6 +40,7 @@ public class RestaurantOrderOperationsService {
         return query.queue(actor.id(), owner, restaurant, branch, status, window);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Details details(SessionPrincipal actor, UUID order) {
         access.order(actor, order, false);
         return query.details(order);
