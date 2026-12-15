@@ -129,7 +129,7 @@ review rather than penetration-test certification.
 An administrator can close an assigned order that could not be picked up or delivered
 using `POST /api/v1/admin/delivery-assignments/orders/{orderId}/fail`. Submit the current
 `orderVersion` and `assignmentVersion`, a `reason`, and `noCashCollected: true`.
-The admin order detail returns both versions.
+The admin order detail returns both versions and keeps the assignment visible after it closes.
 The command records the failed delivery, voids the uncollected Cash Payment, closes the
 assignment, makes the Driver available, and notifies the customer in one transaction.
 The same administrator can retry the same command and receive its original result.

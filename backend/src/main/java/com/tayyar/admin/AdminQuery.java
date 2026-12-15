@@ -144,7 +144,8 @@ class AdminQuery {
                 "p.currency payment_currency,da.id assignment_id,da.driver_id,da.status assignment_status,da.version assignment_version,da.assigned_at " +
                 "FROM orders o JOIN restaurants r ON r.id=o.restaurant_id JOIN branches b ON b.id=o.branch_id " +
                 "LEFT JOIN LATERAL (SELECT method,status,amount,currency FROM payments WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) p ON true " +
-                "LEFT JOIN delivery_assignments da ON da.order_id=o.id AND da.status='ACTIVE'";
+                "LEFT JOIN LATERAL (SELECT id,driver_id,status,version,assigned_at FROM delivery_assignments" +
+                " WHERE order_id=o.id ORDER BY (status='ACTIVE') DESC,assigned_at DESC,id DESC LIMIT 1) da ON true";
     }
 
     private OrderSummary mapOrder(ResultSet r, int n) throws SQLException {

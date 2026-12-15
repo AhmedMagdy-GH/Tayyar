@@ -523,6 +523,13 @@ class DriverOperationsIT extends PostgresIntegrationTest {
         assertThat(result.get("assignmentStatus").asText()).isEqualTo("FAILED");
         assertThat(result.get("assignmentId").asText()).isEqualTo(assignment.toString());
         assertThat(body(adminBrowser.send("POST", path, input), 200)).isEqualTo(result);
+
+        var support = body(adminBrowser.send("GET", "/admin/orders/" + order.id(), null), 200).get("order");
+        assertThat(support.get("assignment").get("assignmentId").asText()).isEqualTo(assignment.toString());
+        assertThat(support.get("assignment").get("status").asText()).isEqualTo("FAILED");
+        assertThat(support.get("assignment").get("version").asLong()).isEqualTo(1);
+        assertThat(support.get("payment").get("status").asText()).isEqualTo("VOIDED");
+
         body(adminBrowser.send("POST", path, Map.of("orderVersion", 4, "assignmentVersion", 0,
                 "noCashCollected", true, "reason", "Different incident")), 409);
 
