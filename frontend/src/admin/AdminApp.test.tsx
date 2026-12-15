@@ -103,6 +103,15 @@ it('keeps the assignment conflict visible when the detail refresh fails', async 
   expect(assign).toHaveBeenCalledTimes(1)
 })
 
+it('links to the assigned order from the driver directory', async () => {
+  vi.mocked(driversApi.list).mockResolvedValue(page([{
+    ...driver, state: 'BUSY', activeAssignment: { assignmentId: 'a-existing', orderId: order.id, status: 'ACTIVE', assignedAt: now },
+  }]))
+  renderApp(<App />, client(), ['/admin/drivers'])
+  const activeOrder = await screen.findByRole('link', { name: /Active order/ })
+  expect(activeOrder).toHaveAttribute('href', `/admin/orders/${order.id}`)
+})
+
 it('pages assignment choices beyond the initial server page and excludes assigned Orders', async () => {
   const laterOrder = { ...order, id: '00000000-0000-4000-8000-000000000099', version: 11 }
   const assignedOrder = { ...order, id: '00000000-0000-4000-8000-000000000098', assignment: { assignmentId: 'a-existing', driverId: driver.driverId, status: 'ACTIVE', assignedAt: now } }

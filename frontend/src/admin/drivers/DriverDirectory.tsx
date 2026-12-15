@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { conflictMessage, Empty, formatDateTime, Loading, Message, Pager, shortId, Status } from '../shared'
 import { driversApi } from './api'
 import { driverKeys } from './queryKeys'
@@ -35,7 +36,11 @@ export function DriverDirectory() {
                 <div>
                   <Status value={driver.state} /> <Status value={driver.accountStatus} />
                   <h2>Driver {shortId(driver.driverId)}</h2>
-                  <p>{driver.activeAssignment ? `Active assignment ${shortId(driver.activeAssignment.assignmentId)}` : 'No active assignment'}</p>
+                  <p>{driver.activeAssignment ? (
+                    <Link to={`/admin/orders/${driver.activeAssignment.orderId}`}>
+                      Active order {shortId(driver.activeAssignment.orderId)}
+                    </Link>
+                  ) : 'No active assignment'}</p>
                   <small>Updated {formatDateTime(driver.updatedAt)} · version {driver.version}</small>
                 </div>
               </article>

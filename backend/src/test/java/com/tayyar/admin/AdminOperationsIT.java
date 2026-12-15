@@ -170,7 +170,12 @@ class AdminOperationsIT extends PostgresIntegrationTest {
         assertThat(orderPage.at("/items/0/version").asLong()).isZero();
 
         JsonNode drivers = body(adminBrowser.send("GET", "/admin/drivers?state=BUSY", null), 200);
-        assertThat(drivers.get("items").toString()).contains(order.toString(), driver.toString());
+        JsonNode busyDriver = java.util.stream.StreamSupport.stream(drivers.get("items").spliterator(), false)
+                .filter(item -> item.get("driverId").asText().equals(driver.toString()))
+                .findFirst().orElseThrow();
+        assertThat(busyDriver.at("/activeAssignment/assignmentId").asText()).isEqualTo(assignment.toString());
+        assertThat(busyDriver.at("/activeAssignment/orderId").asText()).isEqualTo(order.toString());
+        assertThat(busyDriver.at("/activeAssignment/driverId").asText()).isEqualTo(order.toString());
         body(customerBrowser.send("GET", "/admin/orders", null), 403);
         body(customerBrowser.send("GET", "/admin/drivers", null), 403);
     }

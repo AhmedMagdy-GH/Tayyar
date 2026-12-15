@@ -12,7 +12,7 @@ export type AdminDriver = {
   accountStatus: 'ACTIVE' | 'SUSPENDED'
   state: DriverState
   version: number
-  activeAssignment: { assignmentId: string; driverId: string; status: string; assignedAt: string } | null
+  activeAssignment: { assignmentId: string; orderId: string; status: string; assignedAt: string } | null
   createdAt: string
   updatedAt: string
 }

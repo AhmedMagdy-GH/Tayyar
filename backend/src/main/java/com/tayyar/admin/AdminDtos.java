@@ -7,6 +7,7 @@ import com.tayyar.restaurant.RestaurantStatus;
 import com.tayyar.user.AccountStatus;
 import com.tayyar.user.Role;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -44,11 +45,11 @@ public final class AdminDtos {
             Instant createdAt, Instant updatedAt, List<BranchSummary> branches) {}
 
     public record PaymentSummary(String method, PaymentStatus status, BigDecimal amount, String currency) {}
-    public record AssignmentSummary(UUID assignmentId, UUID driverId, String status, Instant assignedAt) {}
+    public record OrderAssignmentSummary(UUID assignmentId, UUID driverId, String status, Instant assignedAt) {}
     public record OrderSummary(
             UUID id, UUID customerId, UUID restaurantId, String restaurantName, UUID branchId,
             String branchName, OrderStatus status, long version, BigDecimal finalTotal, String currency,
-            PaymentSummary payment, AssignmentSummary assignment, Instant createdAt) {}
+            PaymentSummary payment, OrderAssignmentSummary assignment, Instant createdAt) {}
     public record PurchasedItem(String name, BigDecimal unitPrice, int quantity, BigDecimal lineSubtotal) {}
     public record AddressSnapshot(
             String label, String street, String building, String floor, String apartment,
@@ -59,9 +60,15 @@ public final class AdminDtos {
     public record OrderDetails(OrderSummary order, List<PurchasedItem> items,
                                AddressSnapshot deliveryAddress, List<StatusHistory> history) {}
 
+    public record DriverAssignmentSummary(UUID assignmentId, UUID orderId, String status, Instant assignedAt) {
+        // Older directory clients read the order ID from this wire field.
+        @JsonProperty("driverId")
+        public UUID legacyOrderId() { return orderId; }
+    }
+
     public record DriverSummary(
             UUID driverId, AccountStatus accountStatus, DriverState state, long version,
-            AssignmentSummary activeAssignment, Instant createdAt, Instant updatedAt) {}
+            DriverAssignmentSummary activeAssignment, Instant createdAt, Instant updatedAt) {}
 
     public enum AdminAction { ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED }
     public enum AdminTarget { USER }

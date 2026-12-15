@@ -32,7 +32,7 @@ All routes are under `/api/v1/admin` and require an active authenticated ADMIN s
 | GET | `/restaurants/{id}` | Restaurant operational overview with at most 100 branches |
 | GET | `/orders` | Recent support search by status/restaurant/branch/customer |
 | GET | `/orders/{id}` | Safe support detail, address snapshot, payment/assignment summary, and history |
-| GET | `/drivers` | Driver/account state and active assignment projection |
+| GET | `/drivers` | Driver/account state and active assignment with an explicit `orderId` |
 | GET | `/audit-log` | Deterministic audit read filtered by action/target/actor |
 
 Every collection uses page 0–10000 and size 1–100. Results use deterministic timestamp/UUID

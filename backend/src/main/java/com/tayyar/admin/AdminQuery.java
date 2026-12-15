@@ -107,7 +107,7 @@ class AdminQuery {
                         where + " ORDER BY d.created_at DESC,d.user_id DESC LIMIT ? OFFSET ?",
                 (r,n) -> new DriverSummary(r.getObject("user_id",UUID.class),AccountStatus.valueOf(r.getString("account_status")),
                         DriverState.valueOf(r.getString("state")),r.getLong("version"),
-                        r.getObject("assignment_id",UUID.class)==null?null:new AssignmentSummary(r.getObject("assignment_id",UUID.class),
+                        r.getObject("assignment_id",UUID.class)==null?null:new DriverAssignmentSummary(r.getObject("assignment_id",UUID.class),
                                 r.getObject("order_id",UUID.class),r.getString("assignment_status"),r.getTimestamp("assigned_at").toInstant()),
                         r.getTimestamp("created_at").toInstant(),r.getTimestamp("updated_at").toInstant()), args.toArray());
         return new Page<>(rows, window.page(), window.size(), total);
@@ -150,7 +150,7 @@ class AdminQuery {
     private OrderSummary mapOrder(ResultSet r, int n) throws SQLException {
         PaymentSummary payment = r.getString("payment_method") == null ? null : new PaymentSummary(r.getString("payment_method"),
                 PaymentStatus.valueOf(r.getString("payment_status")),r.getBigDecimal("payment_amount"),r.getString("payment_currency"));
-        AssignmentSummary assignment = r.getObject("assignment_id",UUID.class) == null ? null : new AssignmentSummary(
+        OrderAssignmentSummary assignment = r.getObject("assignment_id",UUID.class) == null ? null : new OrderAssignmentSummary(
                 r.getObject("assignment_id",UUID.class),r.getObject("driver_id",UUID.class),r.getString("assignment_status"),
                 r.getTimestamp("assigned_at").toInstant());
         return new OrderSummary(r.getObject("id",UUID.class),r.getObject("customer_id",UUID.class),
