@@ -134,9 +134,12 @@ public class BranchService {
     @Transactional
     public View assign(
             UUID restaurant, UUID branch, UUID user, SessionPrincipal actor, Version input) {
-        var row = lock(restaurant, branch, actor);
+        restaurants.requireStatus(restaurant, actor);
+        // Checkout also locks the customer before the branch.
+        boolean activeStaff = journal.activeUserForAssignment(actor.id(), user);
+        var row = branches.lock(restaurant, branch).orElseThrow(BranchException::missing);
         row.touch(input.version(), clock.instant());
-        if (!journal.activeUser(user) || !journal.member(restaurant, user))
+        if (!activeStaff || !journal.member(restaurant, user))
             throw BranchException.invalid("Staff must be an active member of this restaurant");
         journal.assign(branch, restaurant, user, actor.id(), clock.instant());
         branches.flush();

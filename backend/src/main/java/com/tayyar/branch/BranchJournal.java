@@ -82,11 +82,12 @@ public class BranchJournal {
                             .toList());
     }
 
-    public boolean activeUser(UUID user) {
-        var result =
-                jdbc.queryForList(
-                        "SELECT status FROM users WHERE id=? FOR UPDATE", String.class, user);
-        return result.size() == 1 && result.getFirst().equals("ACTIVE");
+    boolean activeUserForAssignment(UUID actor, UUID user) {
+        return jdbc.query("""
+                SELECT id,status FROM users WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE
+                """, (row, number) -> user.equals(row.getObject("id", UUID.class))
+                        && "ACTIVE".equals(row.getString("status")), actor, user)
+                .contains(true);
     }
 
     public boolean member(UUID restaurant, UUID user) {
