@@ -58,6 +58,11 @@ public class NotificationService {
             case READY_FOR_PICKUP -> { type = NotificationType.ORDER_READY_FOR_PICKUP; title = "Order is ready"; action = "ready for pickup"; }
             case OUT_FOR_DELIVERY -> { type = NotificationType.ORDER_OUT_FOR_DELIVERY; title = "Order is on the way"; action = "out for delivery"; }
             case DELIVERED -> { type = NotificationType.ORDER_DELIVERED; title = "Order delivered"; action = "delivered"; }
+            case DELIVERY_FAILED -> {
+                type = NotificationType.ORDER_DELIVERY_FAILED;
+                title = "Delivery could not be completed";
+                action = "undeliverable";
+            }
             default -> throw new IllegalArgumentException("Unsupported notification transition");
         }
         var context = store.orderContext(orderId);

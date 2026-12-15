@@ -464,6 +464,61 @@ class DriverOperationsIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void adminCanCloseAnUndeliverableOrderAndReplayTheCommand() throws Exception {
+        provisionAndAvailable(driverBrowser, driver);
+        var order = ready(tayyarBranch).order();
+        UUID assignment = UUID.fromString(assign(orders.details(order.id()), driver)
+                .get("assignmentId").asText());
+        body(driverBrowser.send("POST", "/driver/orders/" + order.id() + "/pickup", transition(3, 0)), 200);
+        String path = "/admin/delivery-assignments/orders/" + order.id() + "/fail";
+        var input = Map.of("orderVersion", 4, "assignmentVersion", 0,
+                "noCashCollected", true, "reason", "Customer declined the delivery");
+        body(driverBrowser.send("POST", path, input), 403);
+        body(adminBrowser.send("POST", path, Map.of("orderVersion", 4, "assignmentVersion", 0,
+                "noCashCollected", false, "reason", "Cash outcome needs reconciliation")), 400);
+
+        var result = body(adminBrowser.send("POST", path, input), 200);
+        assertThat(result.get("orderStatus").asText()).isEqualTo("DELIVERY_FAILED");
+        assertThat(result.get("paymentStatus").asText()).isEqualTo("VOIDED");
+        assertThat(result.get("assignmentStatus").asText()).isEqualTo("FAILED");
+        assertThat(result.get("assignmentId").asText()).isEqualTo(assignment.toString());
+        assertThat(body(adminBrowser.send("POST", path, input), 200)).isEqualTo(result);
+        body(adminBrowser.send("POST", path, Map.of("orderVersion", 4, "assignmentVersion", 0,
+                "noCashCollected", true, "reason", "Different incident")), 409);
+
+        assertThat(body(driverBrowser.send("GET", "/driver/profile", null), 200)
+                .get("state").asText()).isEqualTo("AVAILABLE");
+        assertThat(body(driverBrowser.send("GET", "/driver/orders", null), 200)
+                .get("total").asLong()).isZero();
+        assertThat(orders.history(order.id())).hasSize(6);
+        assertThat(jdbc.queryForObject("SELECT status FROM payments WHERE order_id=?",
+                String.class, order.id())).isEqualTo("VOIDED");
+        assertThat(jdbc.queryForList("SELECT reason FROM delivery_assignment_history"
+                + " WHERE assignment_id=? AND new_status='FAILED'", String.class, assignment))
+                .containsExactly("Customer declined the delivery");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE recipient_user_id=?"
+                + " AND related_entity_id=? AND type='ORDER_DELIVERY_FAILED'",
+                Integer.class, customer, order.id())).isEqualTo(1);
+    }
+
+    @Test
+    void recoveryRollsBackWhenTheDriverCannotBeReleased() throws Exception {
+        provisionAndAvailable(driverBrowser, driver);
+        var order = ready(tayyarBranch);
+        UUID orderId = order.order().id();
+        UUID assignment = UUID.fromString(assign(order, driver).get("assignmentId").asText());
+        body(driverBrowser.send("POST", "/driver/orders/" + orderId + "/pickup", transition(3, 0)), 200);
+        doThrow(new IllegalStateException("injected recovery release failure"))
+                .when(deliveryStore).changeDriverState(any(), eq(DriverState.AVAILABLE), eq(admin), anyString(), any());
+
+        body(adminBrowser.send("POST", "/admin/delivery-assignments/orders/" + orderId + "/fail",
+                Map.of("orderVersion", 4, "assignmentVersion", 0,
+                        "noCashCollected", true, "reason", "Delivery could not be completed")), 500);
+
+        assertRollback(orderId, assignment);
+    }
+
+    @Test
     void invalidStaleDuplicateAndPaymentInjectionOperationsConflict() throws Exception {
         provisionAndAvailable(driverBrowser, driver);
         var order = ready(tayyarBranch);

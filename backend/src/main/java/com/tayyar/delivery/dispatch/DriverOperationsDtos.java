@@ -27,6 +27,21 @@ public final class DriverOperationsDtos {
             @NotNull @PositiveOrZero Long orderVersion,
             @NotNull @PositiveOrZero Long assignmentVersion) {}
 
+    public record RecoveryRequest(
+            @NotNull @PositiveOrZero Long orderVersion,
+            @NotNull @PositiveOrZero Long assignmentVersion,
+            @NotNull @AssertTrue Boolean noCashCollected,
+            @NotBlank @Size(max = 1000) String reason) {}
+
+    public record Recovery(
+            UUID orderId,
+            OrderStatus orderStatus,
+            long orderVersion,
+            UUID assignmentId,
+            AssignmentStatus assignmentStatus,
+            long assignmentVersion,
+            com.tayyar.payment.PaymentStatus paymentStatus) {}
+
     public record Assignment(
             UUID assignmentId,
             UUID orderId,

@@ -192,10 +192,31 @@ public class DriverOperationsStore {
     }
 
     public void completeAssignment(AssignmentLock assignment, UUID actor, Instant now) {
+        closeAssignment(assignment, AssignmentStatus.COMPLETED, actor, "Delivery completed", now);
+    }
+
+    void failAssignment(AssignmentLock assignment, UUID actor, String reason, Instant now) {
+        closeAssignment(assignment, AssignmentStatus.FAILED, actor, reason, now);
+    }
+
+    Optional<AssignmentLock> failedAssignment(UUID order, UUID actor, String reason, long version) {
+        return jdbc.query("""
+                SELECT a.id, a.order_id, a.driver_id, a.status, a.version
+                FROM delivery_assignments a
+                JOIN delivery_assignment_history h ON h.assignment_id = a.id
+                WHERE a.order_id = ? AND a.status = 'FAILED' AND a.version = ?
+                  AND h.new_status = 'FAILED' AND h.actor_id = ? AND h.reason = ?
+                """, (row, number) -> assignmentLock(row), order, version, actor, reason)
+                .stream().findFirst();
+    }
+
+    private void closeAssignment(
+            AssignmentLock assignment, AssignmentStatus target, UUID actor, String reason, Instant now) {
         int updated =
                 jdbc.update(
-                        "UPDATE delivery_assignments SET status='COMPLETED',version=version+1,"
+                        "UPDATE delivery_assignments SET status=?,version=version+1,"
                                 + "completed_at=? WHERE id=? AND version=? AND status='ACTIVE'",
+                        target.name(),
                         Timestamp.from(now),
                         assignment.id(),
                         assignment.version());
@@ -203,9 +224,9 @@ public class DriverOperationsStore {
         assignmentHistory(
                 assignment.id(),
                 AssignmentStatus.ACTIVE,
-                AssignmentStatus.COMPLETED,
+                target,
                 actor,
-                "Delivery completed",
+                reason,
                 now);
     }
 

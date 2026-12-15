@@ -126,10 +126,17 @@ versions, unknown JSON/query fields, pagination abuse, Payment amount/status inj
 duplicate cash collection and suspended sessions. This is a scoped code and integration
 review rather than penetration-test certification.
 
-Failed delivery, customer refusal, cash discrepancy, returns, partial delivery,
-reattempts, post-pickup reassignment, restaurant-operated delivery, live location,
-routing, notifications, refunds and card-provider processing remain deferred pending
-approved product rules.
+An administrator can close an assigned order that could not be picked up or delivered
+using `POST /api/v1/admin/delivery-assignments/orders/{orderId}/fail`. Submit the current
+`orderVersion` and `assignmentVersion`, a `reason`, and `noCashCollected: true`.
+The admin order detail returns both versions.
+The command records the failed delivery, voids the uncollected Cash Payment, closes the
+assignment, makes the Driver available, and notifies the customer in one transaction.
+The same administrator can retry the same command and receive its original result.
+
+Cash discrepancies, returns, partial delivery, reattempts, post-pickup reassignment,
+restaurant-operated delivery, live location, routing, refunds and card-provider
+processing remain deferred pending approved product rules.
 
 ## Query/performance review
 

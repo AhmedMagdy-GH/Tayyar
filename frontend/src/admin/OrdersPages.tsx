@@ -6,7 +6,7 @@ import { queryKeys } from '../api/queryKeys'
 import { formatMoney } from '../utils/money'
 import { Empty, Loading, Message, PageHeader, Pager, Status, conflictMessage, formatDateTime, shortId } from './shared'
 
-const statuses = ['', 'PENDING_PAYMENT', 'PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'PAYMENT_FAILED', 'REJECTED', 'CANCELLED']
+const statuses = ['', 'PENDING_PAYMENT', 'PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'DELIVERY_FAILED', 'PAYMENT_FAILED', 'REJECTED', 'CANCELLED']
 export function AdminOrdersPage() {
   const [draft, setDraft] = useState({ status: '', restaurantId: '', branchId: '', customerId: '' }); const [filters, setFilters] = useState({ ...draft, page: 0 })
   const query = useQuery({ queryKey: queryKeys.adminOrders(filters), queryFn: () => adminApi.orders(filters), retry: false })
