@@ -55,6 +55,7 @@ export type Menu = {
   branchId: string
   name: string
   currency: string
+  version: number
   categories: Page<MenuCategory>
 }
 

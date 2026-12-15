@@ -398,7 +398,9 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
                 menu,
                 restaurant);
         for (int n = 1; n < 6; n++) addItem(UUID.randomUUID(), category, "Item " + n, n);
+        jdbc.update("UPDATE restaurant_menus SET version=7 WHERE id=?", menu);
         var r = body(get(menuPath() + "?size=1&itemSize=2&itemPage=2"), 200);
+        assertThat(r.get("version").asLong()).isEqualTo(7);
         assertThat(r.get("categories").get("total").asLong()).isEqualTo(2);
         var items = r.get("categories").get("items").get(0).get("items");
         assertThat(items.get("total").asLong()).isEqualTo(6);
@@ -410,8 +412,9 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
                 .isZero();
         assertThat(r.get("categories").get("items").get(1).get("items").get("total").asLong())
                 .isZero();
-        var scoped = body(get(menuPath() + "?categoryId=" + category + "&itemSize=2&itemPage=2"), 200)
-                .get("categories");
+        var scopedMenu = body(get(menuPath() + "?categoryId=" + category + "&itemSize=2&itemPage=2"), 200);
+        assertThat(scopedMenu.get("version").asLong()).isEqualTo(7);
+        var scoped = scopedMenu.get("categories");
         assertThat(scoped.get("total").asLong()).isEqualTo(1);
         assertThat(scoped.get("items").get(0).get("id").asText()).isEqualTo(category.toString());
         assertThat(scoped.get("items").get(0).get("items").get("items").size()).isEqualTo(2);

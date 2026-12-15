@@ -4,7 +4,7 @@ import { ArrowLeft, Check, ChevronDown, Clock3, Info, MapPin, Minus, Plus, Share
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { cartApi, type AddCartItemInput } from '../api/cart'
-import { discoveryApi } from '../api/discovery'
+import { discoveryApi, MenuVersionChanged } from '../api/discovery'
 import type { Branch, Cart, Menu, MenuItem, Restaurant } from '../api/contracts'
 import { safeErrorMessage } from '../api/errors'
 import { queryKeys } from '../api/queryKeys'
@@ -19,6 +19,8 @@ import { useAddresses, useCart, useCurrentUser } from '../hooks/useCustomer'
 import { formatMoney } from '../utils/money'
 import { nextPage } from '../utils/pagination'
 import { BrowseMenuCategory } from './BrowseMenuCategory'
+
+const initialMenuPage: { page: number; version?: number } = { page: 0 }
 
 function QuantityControl({ name, quantity, available, pending, demo, supportsCheckout, onChange }: { name: string; quantity: number; available: boolean; pending: boolean; demo: boolean; supportsCheckout: boolean; onChange: (value: number) => void }) {
   if (!available) return <span className="sold-out">Sold out</span>
@@ -71,18 +73,30 @@ export function RestaurantPage() {
     ?? branches.find((entry) => entry.supportsCheckout)
     ?? branches[0]
   const branchId = branch?.id ?? ''
+  const menuKey = ['restaurant-menu', restaurantId, branchId] as const
   const menuQuery = useInfiniteQuery({
-    queryKey: ['restaurant-menu', restaurantId, branchId],
-    queryFn: ({ pageParam }) => discoveryApi.menu(restaurantId, branchId, { page: pageParam }),
-    initialPageParam: 0,
-    getNextPageParam: (page) => nextPage(page.categories),
+    queryKey: menuKey,
+    queryFn: ({ pageParam }) => discoveryApi.menu(restaurantId, branchId, {
+      page: pageParam.page, expectedVersion: pageParam.version,
+    }),
+    initialPageParam: initialMenuPage,
+    getNextPageParam: (menu) => {
+      const page = nextPage(menu.categories)
+      return page === undefined ? undefined : { page, version: menu.version }
+    },
     enabled: !demo && Boolean(branchId),
+    retry: false,
   })
+  const menuChanged = menuQuery.error instanceof MenuVersionChanged
   const menu: Menu | undefined = demo ? demoMenu : menuQuery.data?.pages[0]
   const visibleCategories = demo ? demoMenu.categories.items
     : Array.from(new Map(menuQuery.data?.pages.flatMap((page) => page.categories.items.map((category) => [category.id, category] as const))).values())
   const reviewsQuery = useQuery({ queryKey: queryKeys.publicReviews(restaurantId, 0), queryFn: () => reviewApi.publicForRestaurant(restaurantId), enabled: !demo && Boolean(restaurantId), retry: false })
   const presentation = demo ? demoPresentation[restaurant?.id ?? ''] : undefined
+
+  function reloadMenu() {
+    void queryClient.resetQueries({ queryKey: menuKey, exact: true })
+  }
 
   function storeCart(next: Cart | null) {
     queryClient.setQueryData(queryKeys.cart, next)
@@ -148,19 +162,25 @@ export function RestaurantPage() {
         {branchesQuery.isFetchNextPageError && <p role="alert">More branches could not be loaded. Try again.</p>}
         {menu && visibleCategories.map((category, categoryIndex) => (
           <BrowseMenuCategory key={`${branchId}:${category.id}`} restaurantId={restaurantId} branchId={branchId}
-            category={category} index={categoryIndex} demo={demo} renderItem={(item, itemIndex) => {
+            category={category} menuVersion={menu.version} index={categoryIndex} demo={demo} reloadMenu={reloadMenu}
+            renderItem={(item, itemIndex) => {
               const line = cart?.branch.id === branchId ? cart.items.find((entry) => entry.menuItemId === item.id) : undefined
               return <MenuCard key={item.id} item={item} currency={menu.currency} index={itemIndex + categoryIndex}
                 quantity={line?.quantity ?? 0} pending={add.isPending || update.isPending || replace.isPending}
                 demo={demo} supportsCheckout={Boolean(branch?.supportsCheckout)} onChange={(value) => changeItem(item, value)} />
             }} />
         ))}
-        {!demo && menuQuery.hasNextPage && (
+        {!demo && !menuChanged && menuQuery.hasNextPage && (
           <button className="secondary-button" disabled={menuQuery.isFetching} onClick={() => void menuQuery.fetchNextPage()}>
             {menuQuery.isFetchingNextPage ? 'Loading categories…' : 'Load more categories'}
           </button>
         )}
-        {menuQuery.isFetchNextPageError && <p role="alert">More categories could not be loaded. Try again.</p>}
+        {menuChanged ? (
+          <div role="alert">
+            <p>The restaurant updated this menu.</p>
+            <button className="secondary-button" onClick={reloadMenu}>Reload menu</button>
+          </div>
+        ) : menuQuery.isFetchNextPageError && <p role="alert">More categories could not be loaded. Try again.</p>}
       </div><OrderPreview cart={session.data ? cart ?? undefined : undefined} currentBranchId={branchId} authenticated={Boolean(session.data)} /></div>
       {!demo && reviewsQuery.data && <section className="shell public-reviews" aria-labelledby="reviews-heading"><header><div><span className="eyebrow">Verified orders</span><h2 id="reviews-heading">What customers say</h2></div><div className="review-summary"><Star size={18} fill="currentColor" /><strong>{reviewsQuery.data.ratingSummary.averageRating?.toFixed(1) ?? '—'}</strong><span>{reviewsQuery.data.ratingSummary.reviewCount} review{reviewsQuery.data.ratingSummary.reviewCount === 1 ? '' : 's'}</span></div></header>{reviewsQuery.data.items.length ? <div className="public-review-grid">{reviewsQuery.data.items.map((review) => <article key={review.id}><div aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill={index < review.rating ? 'currentColor' : 'none'} />)}</div><p>{review.comment || 'Rated without a written comment.'}</p><small>Verified Tayyar customer · {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(review.createdAt))}</small></article>)}</div> : <p className="public-reviews__empty">No public reviews yet.</p>}</section>}
     </main>

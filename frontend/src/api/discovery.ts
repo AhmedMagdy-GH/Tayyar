@@ -18,6 +18,8 @@ export type RestaurantFilters = {
   openNow?: boolean
 }
 
+export class MenuVersionChanged extends Error {}
+
 export const discoveryApi = {
   restaurants(filters: RestaurantFilters = {}) {
     return request<Page<Restaurant>>(`/discovery/restaurants?${params({ page: 0, size: 20, ...filters })}`)
@@ -30,17 +32,22 @@ export const discoveryApi = {
       `/discovery/restaurants/${restaurantId}/branches?${params({ page: 0, size: 20, ...location })}`,
     )
   },
-  menu(restaurantId: string, branchId: string, options: { page?: number; itemPage?: number; categoryId?: string } = {}) {
-    return request<Menu>(
+  async menu(restaurantId: string, branchId: string, options: {
+    page?: number; itemPage?: number; categoryId?: string; expectedVersion?: number
+  } = {}) {
+    const { expectedVersion, ...paging } = options
+    const menu = await request<Menu>(
       `/discovery/restaurants/${restaurantId}/branches/${branchId}/menu?${params({
         page: 0,
         size: 20,
         itemPage: 0,
         itemSize: 20,
         availableOnly: false,
-        ...options,
+        ...paging,
       })}`,
     )
+    if (expectedVersion !== undefined && menu.version !== expectedVersion) throw new MenuVersionChanged()
+    return menu
   },
   zones() {
     return request<Page<Zone>>('/discovery/delivery-zones?page=0&size=100')

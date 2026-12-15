@@ -41,6 +41,7 @@ const page = <T,>(items: T[]) => ({ items, page: 0, size: 100, total: items.leng
 export const demoMenu: Menu = {
   id: 'menu-butchers-zamalek',
   branchId: demoBranch.id,
+  version: 0,
   name: 'All day menu',
   currency: 'EGP',
   categories: page([

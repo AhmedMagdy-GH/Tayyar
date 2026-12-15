@@ -222,7 +222,7 @@ AND EXISTS(SELECT 1 FROM branches b WHERE b.restaurant_id=r.id AND b.status='ACT
         return new Page<>(counted.stream().map(Counted::value).toList(), w.page(), w.size(), total);
     }
 
-    record Header(UUID id, String name, String currency) {}
+    record Header(UUID id, String name, String currency, long version) {}
 
     record CategoryRow(UUID id, String name, String description) {}
 
@@ -242,7 +242,7 @@ AND EXISTS(SELECT 1 FROM branches b WHERE b.restaurant_id=r.id AND b.status='ACT
         var headers =
                 jdbc.query(
                         """
-SELECT m.id,m.name,m.currency FROM restaurant_menus m JOIN restaurants r ON r.id=m.restaurant_id
+SELECT m.id,m.name,m.currency,m.version FROM restaurant_menus m JOIN restaurants r ON r.id=m.restaurant_id
 JOIN branches b ON b.restaurant_id=r.id WHERE r.id=:restaurant AND b.id=:branch
 AND r.status='ACTIVE' AND b.status='ACTIVE' AND m.active
 """,
@@ -251,7 +251,8 @@ AND r.status='ACTIVE' AND b.status='ACTIVE' AND m.active
                                 new Header(
                                         r.getObject("id", UUID.class),
                                         r.getString("name"),
-                                        r.getString("currency")));
+                                        r.getString("currency"),
+                                        r.getLong("version")));
         if (headers.isEmpty()) throw DiscoveryException.missing();
         var header = headers.getFirst();
         p.addValue("menu", header.id());
@@ -337,6 +338,7 @@ ORDER BY totals.category_id,r.rn
                 branch,
                 header.name(),
                 header.currency(),
+                header.version(),
                 new Page<>(rows, categories.page(), categories.size(), total));
     }
 

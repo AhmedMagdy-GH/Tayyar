@@ -95,6 +95,8 @@ Header, category count, bounded category page and batched per-category item wind
 take at most four SQL statements. The item statement uses window ranking to avoid a
 query per category or item, including for empty and out-of-range pages.
 Pass `categoryId` with `itemPage` to page one category within the requested branch menu.
+The response includes the menu `version`. The storefront uses it to keep category
+and item pages from the same version together.
 
 ## Serviceability and privacy
 
