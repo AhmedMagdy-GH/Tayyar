@@ -55,3 +55,25 @@ it('uses the inbox unread total when the displayed page is already read', async 
   expect(mark).toHaveBeenCalledOnce()
   await waitFor(() => expect(button).toBeDisabled())
 })
+
+it('returns to the first unread page when the last item on page two is marked read', async () => {
+  let marked = false
+  const tail = { ...item, id: 'older', title: 'Older unread notification' }
+  const list = vi.spyOn(notificationApi, 'list').mockImplementation(async ({ page = 0, size = 10, read } = {}) => ({
+    items: page === 0 ? [item] : marked && read === false ? [] : [tail],
+    page, size, total: marked && read === false ? 10 : 11,
+  }))
+  vi.spyOn(notificationApi, 'markRead').mockImplementation(async () => {
+    marked = true
+    return { ...tail, read: true, readAt: '2026-09-12T11:00:00Z' }
+  })
+  renderApp(<NotificationsPage />, client(), ['/notifications'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Unread' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+  await screen.findByRole('heading', { name: tail.title })
+  fireEvent.click(screen.getByRole('button', { name: 'Mark as read' }))
+  expect(await screen.findByRole('heading', { name: item.title })).toBeInTheDocument()
+  expect(screen.queryByText('No unread notifications')).not.toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Notification pages' })).not.toBeInTheDocument()
+  expect(list).toHaveBeenCalledWith({ page: 0, size: 10, read: false })
+})

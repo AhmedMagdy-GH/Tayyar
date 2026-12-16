@@ -36,3 +36,21 @@ it('renders an honest empty favorites state', async () => {
   expect(await screen.findByRole('heading', { name: 'No favorites yet' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Browse restaurants' })).toHaveAttribute('href', '/')
 })
+
+it('returns to the last populated page when removing the only favorite on page two', async () => {
+  let removed = false
+  const tail = { ...favorite, restaurantId: 'older', name: 'Older saved restaurant' }
+  const list = vi.spyOn(favoriteApi, 'list').mockImplementation(async ({ page = 0 } = {}) => ({
+    items: page === 0 ? [favorite] : removed ? [] : [tail],
+    page, size: 12, total: removed ? 12 : 13,
+  }))
+  vi.spyOn(favoriteApi, 'remove').mockImplementation(async () => { removed = true })
+  renderApp(<FavoritesPage />, client(), ['/favorites'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+  await screen.findByRole('heading', { name: tail.name })
+  fireEvent.click(screen.getByRole('button', { name: `Remove ${tail.name} from favorites` }))
+  expect(await screen.findByRole('heading', { name: favorite.name })).toBeInTheDocument()
+  expect(screen.queryByText('No favorites yet')).not.toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Favorite pages' })).not.toBeInTheDocument()
+  expect(list).toHaveBeenLastCalledWith({ page: 0, size: 12 })
+})
