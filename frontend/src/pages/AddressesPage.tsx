@@ -69,12 +69,14 @@ export function AddressesPage() {
   const [notice, setNotice] = useState('')
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.addresses })
   const save = useMutation({
-    mutationFn: async (draft: AddressDraft) => {
+    mutationFn: (draft: AddressDraft) => {
       const current = editing === 'new' ? undefined : editing ?? undefined
-      let saved = current ? await addressApi.edit(current.id, profileFrom(draft, current), current.version) : await addressApi.create(profileFrom(draft))
+      const profile = profileFrom(draft, current)
       const desiredZone = draft.deliveryZoneId || null
-      if (saved.deliveryZoneId !== desiredZone) saved = await addressApi.setZone(saved.id, desiredZone, saved.version)
-      return saved
+      if (!current) return desiredZone ? addressApi.createWithZone(profile, desiredZone) : addressApi.create(profile)
+      return current.deliveryZoneId === desiredZone
+        ? addressApi.edit(current.id, profile, current.version)
+        : addressApi.editWithZone(current.id, profile, current.version, desiredZone)
     },
     onSuccess: async () => { await refresh(); setEditing(null); setNotice('Address saved successfully.') },
   })

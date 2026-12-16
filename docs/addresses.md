@@ -79,6 +79,14 @@ Base: `/api/v1/users/me/addresses`. Existing secure session cookies and CSRF app
 | PUT `/{id}` | `{profile,version}`; full profile replacement |
 | DELETE `/{id}` | `{version}` JSON body; 204 |
 | PUT `/{id}/default` | `{version}`; selected address view |
+| PUT `/{id}/delivery-zone` | `{deliveryZoneId,version}`; zone-only update |
+| POST `/with-zone` | `{profile,zone:{deliveryZoneId}}`. Creates an address and zone in one transaction and returns 201 with Location. |
+| PUT `/{id}/with-zone` | `{profile,version,zone:{deliveryZoneId}}`. Updates profile and zone together and returns the new address version. |
+
+Send an explicit null `deliveryZoneId` in the zoned write to clear the selection. The
+profile-only PUT preserves the existing zone. Invalid zoned writes leave the profile,
+selected zone and version unchanged. These endpoints use the same owner, role and
+version checks as the existing address commands.
 
 Profile example:
 

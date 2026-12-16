@@ -165,6 +165,58 @@ class AddressesIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void savesProfileAndZoneInOneVersionedWriteAndRollsBackInvalidZoneChanges() throws Exception {
+        var account = account("CUSTOMER");
+        var browser = account.browser();
+        UUID city = UUID.randomUUID();
+        UUID activeZone = UUID.randomUUID();
+        UUID inactiveZone = UUID.randomUUID();
+        jdbc.update("INSERT INTO cities(id,name,active,created_at,updated_at) VALUES (?,?,true,now(),now())",
+                city, "Address Test " + city);
+        jdbc.update("""
+                INSERT INTO delivery_zones(id,city_id,name,active,created_at,updated_at)
+                VALUES (?,?,'Available',true,now(),now()), (?,?,'Inactive',false,now(),now())
+                """, activeZone, city, inactiveZone, city);
+
+        var rejected = Map.of("profile", profile(), "zone", Map.of("deliveryZoneId", inactiveZone));
+        body(browser.send("POST", BASE + "/with-zone", rejected), 400);
+        assertThat(body(browser.send("GET", BASE, null), 200).get("total").asLong()).isZero();
+
+        var create = Map.of("profile", profile(), "zone", Map.of("deliveryZoneId", activeZone));
+        var saved = body(browser.send("POST", BASE + "/with-zone", create), 201);
+        String url = BASE + "/" + id(saved);
+        assertThat(saved.get("deliveryZoneId").asText()).isEqualTo(activeZone.toString());
+        assertThat(saved.get("isDefault").asBoolean()).isTrue();
+
+        var newProfile = profile();
+        newProfile.put("label", "Edited");
+        long version = saved.get("version").asLong();
+        body(browser.send("PUT", url + "/with-zone",
+                Map.of("profile", newProfile, "version", version, "zone", Map.of("deliveryZoneId", inactiveZone))), 400);
+        body(browser.send("PUT", url + "/with-zone",
+                Map.of("profile", newProfile, "version", version, "zone", Map.of())), 400);
+        var afterFailure = body(browser.send("GET", url, null), 200);
+        assertThat(afterFailure.get("profile").get("label").asText()).isEqualTo(profile().get("label"));
+        assertThat(afterFailure.get("version").asLong()).isEqualTo(version);
+        assertThat(afterFailure.get("deliveryZoneId").asText()).isEqualTo(activeZone.toString());
+
+        // Legacy profile updates preserve zone selection.
+        var legacy = body(browser.send("PUT", url, Map.of("profile", newProfile, "version", version)), 200);
+        assertThat(legacy.get("deliveryZoneId").asText()).isEqualTo(activeZone.toString());
+        version = legacy.get("version").asLong();
+
+        var clear = new HashMap<String, Object>();
+        clear.put("deliveryZoneId", null);
+        var edit = Map.of("profile", newProfile, "version", version, "zone", clear);
+        body(account("CUSTOMER").browser().send("PUT", url + "/with-zone", edit), 404);
+        var edited = body(browser.send("PUT", url + "/with-zone", edit), 200);
+        assertThat(edited.get("profile").get("label").asText()).isEqualTo("Edited");
+        assertThat(edited.get("deliveryZoneId").isNull()).isTrue();
+        assertThat(edited.get("version").asLong()).isEqualTo(version + 1);
+        body(browser.send("PUT", url + "/with-zone", edit), 409);
+    }
+
+    @Test
     void customerCreatesMultipleAddressesAndListsOnlyOwn() throws Exception {
         var customer = account("CUSTOMER");
         var other = account("CUSTOMER");
