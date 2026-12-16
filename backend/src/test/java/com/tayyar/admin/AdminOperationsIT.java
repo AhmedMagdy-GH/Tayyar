@@ -171,6 +171,23 @@ class AdminOperationsIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void suspendedDriverIsNotProvisionedAgainOrAddedToHistory() throws Exception {
+        UUID candidate = account("DRIVER");
+        var request = Map.of("userId", candidate);
+        body(adminBrowser.send("POST", "/admin/drivers", request), 200);
+        body(adminBrowser.send("POST", "/admin/drivers", request), 409);
+        body(adminBrowser.send("POST", "/admin/drivers", Map.of("userId", customer)), 404);
+        body(adminBrowser.send("POST", "/admin/users/" + candidate + "/suspension",
+                Map.of("reason", "Driver account was suspended during support review")), 200);
+
+        assertThat(body(adminBrowser.send("POST", "/admin/drivers", request), 404)
+                .at("/code").asText()).isEqualTo("DELIVERY_NOT_FOUND");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM driver_state_history WHERE driver_id=? AND reason='Driver profile provisioned'
+                """, Integer.class, candidate)).isEqualTo(1);
+    }
+
+    @Test
     void supportAndOversightReadsUseSafeJoinedProjections() throws Exception {
         JsonNode restaurantView = body(adminBrowser.send("GET", "/admin/restaurants/" + restaurant, null), 200);
         assertThat(restaurantView.get("branches").size()).isEqualTo(1);

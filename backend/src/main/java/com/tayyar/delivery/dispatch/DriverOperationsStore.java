@@ -3,6 +3,7 @@ package com.tayyar.delivery.dispatch;
 import static com.tayyar.delivery.dispatch.DriverOperationsDtos.*;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -24,22 +25,20 @@ public class DriverOperationsStore {
             UUID id, UUID orderId, UUID driverId, AssignmentStatus status, long version) {}
 
     public void provision(UUID driver, UUID actor, Instant now) {
+        int inserted;
         try {
-            jdbc.update(
-                    "INSERT INTO driver_profiles(user_id,state,created_at,updated_at)"
-                            + " SELECT u.id,'OFFLINE',?,? FROM users u JOIN user_roles ur"
-                            + " ON ur.user_id=u.id AND ur.role_name='DRIVER'"
-                            + " WHERE u.id=? AND u.status='ACTIVE'",
-                    Timestamp.from(now),
-                    Timestamp.from(now),
-                    driver);
-            if (jdbc.queryForObject(
-                            "SELECT count(*) FROM driver_profiles WHERE user_id=?", Long.class, driver)
-                    != 1L) throw DriverOperationsException.missing();
-            driverHistory(driver, null, DriverState.OFFLINE, actor, "Driver profile provisioned", now);
-        } catch (DataIntegrityViolationException exception) {
+            inserted = jdbc.update("""
+                    INSERT INTO driver_profiles(user_id,state,created_at,updated_at)
+                    SELECT u.id,'OFFLINE',?,? FROM users u JOIN user_roles ur
+                        ON ur.user_id=u.id AND ur.role_name='DRIVER'
+                    WHERE u.id=? AND u.status='ACTIVE'
+                    FOR SHARE OF u
+                    """, Timestamp.from(now), Timestamp.from(now), driver);
+        } catch (DuplicateKeyException exception) {
             throw DriverOperationsException.conflict("Driver profile already exists");
         }
+        if (inserted == 0) throw DriverOperationsException.missing();
+        driverHistory(driver, null, DriverState.OFFLINE, actor, "Driver profile provisioned", now);
     }
 
     public Profile profile(UUID driver) {
