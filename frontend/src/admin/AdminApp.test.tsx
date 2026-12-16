@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { App } from '../app/App'
 import { adminApi } from '../api/admin'
@@ -67,8 +67,68 @@ it('applies bounded Order filters through the server query', async () => {
   renderApp(<App />, client(), ['/admin/orders']); await screen.findByText('Tayyar Grill'); fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'READY_FOR_PICKUP' } }); fireEvent.change(screen.getByLabelText('Restaurant ID'), { target: { value: restaurant.id } }); fireEvent.click(screen.getByRole('button', { name: 'Search orders' })); await waitFor(() => expect(adminApi.orders).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'READY_FOR_PICKUP', restaurantId: restaurant.id, page: 0 })))
 })
 
-it('keeps Order support read-only and renders the authoritative version', async () => {
-  renderApp(<App />, client(), [`/admin/orders/${order.id}`]); expect(await screen.findByText('Kofta')).toBeInTheDocument(); expect(screen.getByText('7')).toBeInTheDocument(); expect(screen.queryByRole('button', { name: /cancel|refund|paid|force/i })).not.toBeInTheDocument()
+it('renders the authoritative version without offering recovery for an unassigned order', async () => {
+  renderApp(<App />, client(), [`/admin/orders/${order.id}`]); expect(await screen.findByText('Kofta')).toBeInTheDocument(); expect(screen.getByText('7')).toBeInTheDocument(); expect(screen.queryByRole('button', { name: /cancel|refund|paid|force/i })).not.toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Report failed delivery' })).not.toBeInTheDocument()
+})
+
+const activeAssignment = { assignmentId: 'a-recovery', driverId: driver.driverId, status: 'ACTIVE', version: 4, assignedAt: now }
+const activeRecovery = { order: { ...order, assignment: activeAssignment }, items: [], deliveryAddress: null, history: [] }
+const failedRecovery = {
+  ...activeRecovery,
+  order: {
+    ...activeRecovery.order, version: 8, status: 'DELIVERY_FAILED' as const,
+    assignment: { ...activeAssignment, version: 5, status: 'FAILED' },
+    payment: { ...order.payment, status: 'VOIDED' },
+  },
+}
+
+async function confirmFailedDelivery() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Report failed delivery' }))
+  const dialog = within(screen.getByRole('alertdialog'))
+  const submit = dialog.getByRole('button', { name: 'Mark delivery failed' })
+  expect(submit).toBeDisabled()
+  fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'Customer unavailable' } })
+  expect(submit).toBeDisabled()
+  fireEvent.click(dialog.getByRole('checkbox', { name: /collected no cash/i }))
+  fireEvent.click(submit)
+}
+
+it('reports an assigned failure only after no-cash confirmation and refreshes the order', async () => {
+  vi.mocked(adminApi.order).mockResolvedValueOnce(activeRecovery).mockResolvedValue(failedRecovery)
+  const fail = vi.spyOn(driversApi, 'reportFailure').mockResolvedValue({
+    orderId: order.id, orderVersion: 8, orderStatus: 'DELIVERY_FAILED', assignmentId: activeAssignment.assignmentId,
+    assignmentStatus: 'FAILED', assignmentVersion: 5, paymentStatus: 'VOIDED',
+  })
+  renderApp(<App />, client(), ['/admin/orders/' + order.id])
+  await confirmFailedDelivery()
+  expect(await screen.findByText('Delivery marked failed and uncollected cash voided.')).toBeInTheDocument()
+  expect(fail).toHaveBeenCalledExactlyOnceWith(order.id, {
+    orderVersion: 7, assignmentVersion: 4, reason: 'Customer unavailable', noCashCollected: true,
+  })
+  expect(await screen.findByText('DELIVERY FAILED')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Report failed delivery' })).not.toBeInTheDocument()
+})
+
+it('reconciles a committed failure when its response is lost', async () => {
+  vi.mocked(adminApi.order).mockResolvedValueOnce(activeRecovery).mockResolvedValue(failedRecovery)
+  const fail = vi.spyOn(driversApi, 'reportFailure').mockRejectedValue(new TypeError('Connection lost'))
+  renderApp(<App />, client(), ['/admin/orders/' + order.id])
+  await confirmFailedDelivery()
+  expect(await screen.findByText('The latest order shows delivery failed and uncollected cash voided.')).toBeInTheDocument()
+  expect(fail).toHaveBeenCalledTimes(1)
+})
+
+it('requires an explicit refresh before retrying when the order cannot be reconciled', async () => {
+  vi.mocked(adminApi.order).mockResolvedValueOnce(activeRecovery).mockRejectedValueOnce(new TypeError('Connection lost'))
+    .mockResolvedValue(activeRecovery)
+  const fail = vi.spyOn(driversApi, 'reportFailure').mockRejectedValue(new ApiError('Order changed; reload and retry', 409))
+  renderApp(<App />, client(), ['/admin/orders/' + order.id])
+  await confirmFailedDelivery()
+  expect(await screen.findByText('Order changed; reload and retry')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Report failed delivery' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Reload order before retrying' }))
+  expect(await screen.findByRole('button', { name: 'Report failed delivery' })).toBeEnabled()
+  expect(fail).toHaveBeenCalledTimes(1)
 })
 
 it('assigns an available Driver using the selected Admin Order version', async () => {

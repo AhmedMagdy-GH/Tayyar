@@ -1,6 +1,6 @@
 import { mutate, request } from '../../api/client'
 import type { Page } from '../../api/contracts'
-import type { AdminDriver, AssignDriver, DriverAssignment, DriverFilters, DriverProfile, ProvisionDriver } from './contracts'
+import type { AdminDriver, AssignDriver, DeliveryFailureInput, DeliveryFailureReceipt, DriverAssignment, DriverFilters, DriverProfile, ProvisionDriver } from './contracts'
 
 export const driversApi = {
   list({ page, size = 20, accountStatus, state }: DriverFilters) {
@@ -12,6 +12,12 @@ export const driversApi = {
 
   provision(input: ProvisionDriver) {
     return mutate<DriverProfile>('/admin/drivers', { method: 'POST', body: JSON.stringify(input) })
+  },
+
+  reportFailure(orderId: string, input: DeliveryFailureInput) {
+    return mutate<DeliveryFailureReceipt>('/admin/delivery-assignments/orders/' + orderId + '/fail', {
+      method: 'POST', body: JSON.stringify(input),
+    })
   },
 
   assign(input: AssignDriver) {

@@ -20,6 +20,23 @@ export type AdminDriver = {
 export type ProvisionDriver = { userId: string }
 export type AssignDriver = { orderId: string; driverId: string; orderVersion: number }
 
+export type DeliveryFailureInput = {
+  orderVersion: number
+  assignmentVersion: number
+  reason: string
+  noCashCollected: true
+}
+
+export type DeliveryFailureReceipt = {
+  orderId: string
+  orderVersion: number
+  orderStatus: 'DELIVERY_FAILED'
+  assignmentId: string
+  assignmentStatus: 'FAILED'
+  assignmentVersion: number
+  paymentStatus: 'VOIDED'
+}
+
 export type DriverProfile = { driverId: string; state: DriverState; version: number; updatedAt: string }
 
 export type DriverAssignment = {
