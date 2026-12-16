@@ -13,13 +13,16 @@ locals {
     DB_USERNAME = "${var.runtime_secret_arn}:DB_USERNAME::"
     DB_PASSWORD = "${var.runtime_secret_arn}:DB_PASSWORD::"
   }
+  staff_email_secrets = {
+    RESEND_API_KEY = "${var.staff_email_secret_arn}:RESEND_API_KEY::"
+  }
   flyway_secrets = {
     DB_MIGRATION_USERNAME = "${var.migration_secret_arn}:DB_USERNAME::"
     DB_MIGRATION_PASSWORD = "${var.migration_secret_arn}:DB_PASSWORD::"
   }
   secret_arns = {
     frontend  = []
-    backend   = [var.runtime_secret_arn]
+    backend   = [var.runtime_secret_arn, var.staff_email_secret_arn]
     migration = [var.runtime_secret_arn, var.migration_secret_arn]
   }
 }
@@ -110,14 +113,17 @@ resource "aws_ecs_task_definition" "workload" {
         each.key == "frontend" ? tomap({}) :
         merge(local.backend_env, {
           SPRING_PROFILES_ACTIVE = each.key == "migration" ? "migrate,container-migrate" : "production"
-        })
+          }, each.key == "backend" ? {
+          STAFF_EMAIL_FROM   = var.staff_email_from
+          STAFF_EMAIL_ORIGIN = var.staff_email_origin
+        } : {})
       ) : { name = key, value = value }
     ]
     secrets = [
       for key, reference in(
         each.key == "frontend" ? tomap({}) :
         each.key == "migration" ? merge(local.runtime_secrets, local.flyway_secrets) :
-        local.runtime_secrets
+        merge(local.runtime_secrets, local.staff_email_secrets)
       ) : { name = key, valueFrom = reference }
     ]
     portMappings = each.key == "migration" ? [] : [{ containerPort = 8080, protocol = "tcp" }]
@@ -134,8 +140,8 @@ resource "aws_ecs_task_definition" "workload" {
 
   lifecycle {
     precondition {
-      condition     = var.runtime_secret_arn != var.migration_secret_arn
-      error_message = "Flyway and application runtime must use different Secrets Manager entries."
+      condition     = length(distinct([var.runtime_secret_arn, var.migration_secret_arn, var.staff_email_secret_arn])) == 3
+      error_message = "Flyway, the application database role, and transactional email require separate Secrets Manager entries."
     }
   }
 }

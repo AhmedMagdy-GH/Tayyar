@@ -53,6 +53,29 @@ variable "migration_secret_arn" {
   description = "Secrets Manager JSON with DB_USERNAME and DB_PASSWORD for the separate Flyway owner."
 }
 
+variable "staff_email_secret_arn" {
+  type        = string
+  description = "Dedicated Secrets Manager JSON with RESEND_API_KEY, readable only by the backend execution role."
+}
+
+variable "staff_email_origin" {
+  type        = string
+  description = "Approved HTTPS application origin for links sent to staff."
+  validation {
+    condition     = can(regex("^https://[a-zA-Z0-9.-]+$", var.staff_email_origin))
+    error_message = "Supply an HTTPS staff invitation origin without a path."
+  }
+}
+
+variable "staff_email_from" {
+  type        = string
+  description = "Staff invitation sender on the verified Resend sending domain."
+  validation {
+    condition     = can(regex("^[^@[:space:]]+@[^@[:space:]]+$", var.staff_email_from))
+    error_message = "Supply an email address on the verified sender domain."
+  }
+}
+
 variable "database_instance_class" {
   type        = string
   description = "Operator-sized supported RDS PostgreSQL instance class."

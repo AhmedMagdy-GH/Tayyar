@@ -11,6 +11,10 @@ public record UserResponse(
         boolean emailVerified,
         Set<Role> roles) {
     public static UserResponse from(User user) {
+        return from(user, user.getRoles());
+    }
+
+    public static UserResponse from(User user, Set<Role> effectiveRoles) {
         return new UserResponse(
                 user.getId(),
                 user.getFullName(),
@@ -18,6 +22,6 @@ public record UserResponse(
                 user.getPhone(),
                 user.getStatus(),
                 user.getEmailVerifiedAt() != null,
-                user.getRoles());
+                effectiveRoles);
     }
 }

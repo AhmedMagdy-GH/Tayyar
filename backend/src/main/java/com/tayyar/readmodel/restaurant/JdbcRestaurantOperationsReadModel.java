@@ -67,7 +67,9 @@ SELECT r.id AS restaurant_id,r.name AS restaurant_name,r.status AS restaurant_st
                         + """
                 WHERE m.user_id=:actor AND
                   ((m.membership_type='OWNER' AND :owner) OR
-                   (m.membership_type='STAFF' AND :staff))
+                   (m.membership_type='STAFF' AND :staff AND EXISTS (
+                    SELECT 1 FROM verified_restaurant_staff v
+                    WHERE v.restaurant_id=m.restaurant_id AND v.user_id=m.user_id)))
                 ORDER BY r.name,r.id,b.name,b.id
                 """,
                 parameters,

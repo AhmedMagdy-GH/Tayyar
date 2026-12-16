@@ -10,7 +10,7 @@ import { queryKeys } from '../api/queryKeys'
 import { BrandLogo } from '../components/BrandLogo'
 import { FoodArt } from '../components/FoodArt'
 
-type AuthLocationState = { from?: string; email?: string; registered?: boolean }
+type AuthLocationState = { from?: string; email?: string; registered?: boolean; staffInvitationAccepted?: boolean }
 
 function intendedPath(value: unknown) {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/'
@@ -74,6 +74,7 @@ export function LoginPage() {
       <div className="auth-card">
         <span className="auth-icon"><LockKeyhole size={22} /></span>
         <h1>Welcome back</h1><p>{driverReturn ? 'Sign in to continue to Driver operations.' : 'Sign in to manage your cart, saved addresses, and orders.'}</p>
+        {state.staffInvitationAccepted && <div className="success-banner" role="status">Invitation accepted. Sign in to open the restaurant workspace.</div>}
         {state.registered && <div className="success-banner" role="status">Account created. Sign in to continue.</div>}
         {login.isError && <div className="form-error" role="alert">{safeErrorMessage(login.error, 'Sign in failed. Please try again.')}</div>}
         <form onSubmit={submit} noValidate>

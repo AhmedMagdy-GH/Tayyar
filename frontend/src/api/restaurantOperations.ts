@@ -37,7 +37,6 @@ export const restaurantOperationsApi = {
     mutate<DeliveryRule>(`/restaurants/${restaurantId}/branches/${branchId}/delivery-zones/${zoneId}`, { method: 'PUT', body: json({ rule, version }) }),
 
   staff: (restaurantId: string) => request<Page<RestaurantStaff>>(`/restaurants/${restaurantId}/staff${page}`),
-  addStaff: (restaurantId: string, email: string) => mutate<RestaurantStaff>(`/restaurants/${restaurantId}/staff`, { method: 'POST', body: json({ email }) }),
   removeStaff: (restaurantId: string, userId: string) => mutate<void>(`/restaurants/${restaurantId}/staff/${userId}`, { method: 'DELETE' }),
   assignStaff: (restaurantId: string, branchId: string, userId: string, version: number) =>
     mutate<ManagedBranch>(`/restaurants/${restaurantId}/branches/${branchId}/staff/${userId}`, { method: 'PUT', body: json({ version }) }),

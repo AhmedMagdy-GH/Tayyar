@@ -141,6 +141,8 @@ public class IdentitySecurityConfiguration {
                                         .hasRole("CUSTOMER")
                                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me")
                                         .authenticated()
+                                        .requestMatchers(HttpMethod.POST, "/api/v1/staff-invitations/acceptance")
+                                        .authenticated()
                                         .requestMatchers("/api/v1/notifications/**")
                                         .authenticated()
                                         .requestMatchers("/api/v1/admin/**")

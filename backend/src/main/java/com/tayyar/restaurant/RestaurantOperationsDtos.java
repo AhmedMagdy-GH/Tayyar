@@ -39,6 +39,7 @@ public final class RestaurantOperationsDtos {
             String fullName,
             String email,
             Instant createdAt,
+            boolean accessVerified,
             List<StaffBranch> branches) {}
 
     public record StaffPage(List<StaffView> items, int page, int size, long total) {}

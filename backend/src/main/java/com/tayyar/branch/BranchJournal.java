@@ -92,8 +92,13 @@ public class BranchJournal {
 
     public boolean member(UUID restaurant, UUID user) {
         return !jdbc.queryForList(
-                        "SELECT user_id FROM restaurant_memberships WHERE restaurant_id=? AND"
-                                + " user_id=? FOR KEY SHARE",
+                        """
+                        SELECT m.user_id FROM restaurant_memberships m WHERE m.restaurant_id=? AND m.user_id=?
+                        AND (m.membership_type='OWNER' OR EXISTS (
+                            SELECT 1 FROM verified_restaurant_staff v
+                            WHERE v.restaurant_id=m.restaurant_id AND v.user_id=m.user_id
+                        )) FOR KEY SHARE OF m
+                        """,
                         UUID.class,
                         restaurant,
                         user)

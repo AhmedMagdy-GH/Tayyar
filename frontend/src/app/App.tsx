@@ -4,6 +4,7 @@ import { HomePage } from '../pages/HomePage'
 import { RestaurantPage } from '../pages/RestaurantPage'
 import { LoginPage, RegisterPage } from '../pages/AuthPage'
 import { CartPage } from '../pages/CartPage'
+import { StaffInvitationPage } from '../pages/StaffInvitationPage'
 import { AddressesPage } from '../pages/AddressesPage'
 import { ProtectedRoute } from '../components/ProtectedRoute'
 import { CheckoutPage } from '../pages/CheckoutPage'
@@ -40,6 +41,7 @@ export function App() {
       <Route path="/restaurants/:restaurantId" element={<RestaurantPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/staff-invitation" element={<StaffInvitationPage />} />
       <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
       <Route path="/addresses" element={<ProtectedRoute><AddressesPage /></ProtectedRoute>} />
       <Route path="/checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />

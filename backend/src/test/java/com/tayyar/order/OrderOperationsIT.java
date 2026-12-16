@@ -99,7 +99,7 @@ class OrderOperationsIT extends PostgresIntegrationTest {
         restaurant = restaurant(owner, "Operations Kitchen");
         branch = branch(restaurant, "Primary");
         secondBranch = branch(restaurant, "Secondary");
-        member(restaurant, staff);
+        verifiedStaff(restaurant, staff);
         jdbc.update(
                 "INSERT INTO branch_staff_assignments VALUES (?,?,?,?,now())",
                 branch,
@@ -138,7 +138,7 @@ class OrderOperationsIT extends PostgresIntegrationTest {
         UUID mixed = account("RESTAURANT_OWNER", "RESTAURANT_STAFF");
         UUID owned = restaurant(mixed, "Mixed user's owned kitchen");
         UUID ownedBranch = branch(owned, "Owned branch");
-        jdbc.update("INSERT INTO restaurant_memberships VALUES (?,?,'STAFF',now())", restaurant, mixed);
+        verifiedStaff(restaurant, mixed);
         jdbc.update("INSERT INTO branch_staff_assignments VALUES (?,?,?,?,now())", branch, restaurant, mixed, owner);
         var assigned = create(customer, restaurant, branch, OrderStatus.PLACED);
         var unassigned = create(customer, restaurant, secondBranch, OrderStatus.PLACED);
@@ -202,6 +202,14 @@ class OrderOperationsIT extends PostgresIntegrationTest {
                 "INSERT INTO restaurant_memberships VALUES (?,?,'OWNER',now())",
                 restaurantId,
                 user);
+    }
+
+    void verifiedStaff(UUID restaurantId, UUID user) {
+        jdbc.update("UPDATE users SET email_verified_at=now() WHERE id=?", user);
+        jdbc.update("""
+                INSERT INTO restaurant_memberships(restaurant_id,user_id,membership_type,created_at,staff_verification_epoch)
+                SELECT ?,id,'STAFF',now(),email_verification_epoch FROM users WHERE id=?
+                """, restaurantId, user);
     }
 
     UUID branch(UUID restaurantId, String name) {
@@ -597,7 +605,9 @@ class OrderOperationsIT extends PostgresIntegrationTest {
                                 + secondBranch,
                         null),
                 404);
-        Browser unassignedStaff = login(account("RESTAURANT_STAFF"));
+        UUID unassignedAccount = account("RESTAURANT_STAFF");
+        verifiedStaff(restaurant, unassignedAccount);
+        Browser unassignedStaff = login(unassignedAccount);
         body(
                 unassignedStaff.send("GET", "/restaurant-orders?restaurantId=" + restaurant, null),
                 404);

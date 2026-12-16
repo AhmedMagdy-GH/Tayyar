@@ -413,6 +413,7 @@ export type RestaurantStaff = {
   fullName: string
   email: string
   createdAt: string
+  accessVerified: boolean
   branches: Array<{ branchId: string; branchName: string; branchStatus: string }>
 }
 

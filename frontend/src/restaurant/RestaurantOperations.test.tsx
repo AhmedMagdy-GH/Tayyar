@@ -7,6 +7,7 @@ import { queryKeys } from '../api/queryKeys'
 import { menuApi } from './menu/api'
 import { menuKeys } from './menu/queryKeys'
 import { restaurantOperationsApi } from '../api/restaurantOperations'
+import { staffInvitationsApi, type StaffInvitation } from './staffInvitationsApi'
 import { renderApp, testClient } from '../test/helpers'
 
 const owner: CurrentUser = { id: 'owner', fullName: 'Owner', email: 'owner@example.com', phone: null, status: 'ACTIVE', emailVerified: true, roles: ['RESTAURANT_OWNER'] }
@@ -16,8 +17,15 @@ const contexts: RestaurantOperationsContext[] = [
   { restaurantId: 'r2', restaurantName: 'Tayyar Kitchen', restaurantStatus: 'ACTIVE', role: 'OWNER', branches: [{ branchId: 'b2', branchName: 'Zamalek', branchStatus: 'ACTIVE', operationalState: 'OPEN' }] },
 ]
 const branch: ManagedBranch = { id: 'b1', restaurantId: 'r1', profile: { name: 'Maadi', addressLine1: 'Street 1', addressLine2: null, city: 'Cairo', region: null, postalCode: null, countryCode: 'EG', phone: null, latitude: null, longitude: null, timezone: 'Africa/Cairo', deliveryModel: 'RESTAURANT_DELIVERY' }, status: 'ACTIVE', paused: false, version: 3, createdAt: '', updatedAt: '' }
-const member: RestaurantStaff = { userId: 'u1', fullName: 'Nour Ali', email: 'nour@example.com', createdAt: '2026-09-12T10:00:00Z', branches: [] }
+const member: RestaurantStaff = { userId: 'u1', fullName: 'Nour Ali', email: 'nour@example.com', createdAt: '2026-09-12T10:00:00Z', accessVerified: true, branches: [] }
 const order: RestaurantOrderDetails = { order: { id: '12345678-1234-1234-1234-123456789012', status: 'PLACED', restaurant: { id: 'r1', name: 'Tayyar Grill' }, branch: { id: 'b1', name: 'Maadi' }, merchandiseSubtotal: 100, deliveryFee: 15, discountTotal: 0, finalTotal: 115, currency: 'EGP', version: 2, createdAt: '2026-09-12T10:00:00Z' }, items: [{ menuItemId: 'i1', name: 'Kofta', unitPrice: 100, quantity: 1, lineSubtotal: 100 }], deliveryAddress: { label: 'Home', street: 'Street', building: '1', floor: null, apartment: null, landmark: null, instructions: null, city: 'Cairo', region: null, postalCode: null, countryCode: 'EG', deliveryZoneName: 'Maadi', managedCityName: 'Cairo' }, payment: { method: 'CASH', status: 'PENDING' }, history: [] }
+
+const invitation: StaffInvitation = {
+  id: 'invite-1', restaurantId: 'r1', email: member.email, branchIds: [], role: 'STAFF',
+  state: 'PENDING', deliveryState: 'SIMULATED', createdAt: '2026-09-12T10:00:00Z', expiresAt: '2026-09-13T10:00:00Z',
+}
+
+beforeEach(() => { vi.spyOn(staffInvitationsApi, 'list').mockResolvedValue({ items: [], page: 0, size: 20, total: 0 }) })
 
 function client(user: CurrentUser, available = contexts) { const value = testClient(); value.setQueryData(queryKeys.currentUser, user); value.setQueryData(queryKeys.restaurantContext, available); return value }
 afterEach(() => { vi.useRealTimers(); window.localStorage.clear(); vi.restoreAllMocks() })
@@ -48,21 +56,30 @@ it('limits Staff navigation and branch choices to server context', async () => {
   expect(screen.queryByRole('link', { name: 'Menu' })).not.toBeInTheDocument()
 })
 
-it('adds staff by normalized email and refreshes the owner list', async () => {
-  vi.spyOn(restaurantOperationsApi, 'addStaff').mockResolvedValue(member)
-  const value = client(owner, contexts.slice(0, 1)); value.setQueryData(queryKeys.staff('r1'), { items: [], page: 0, size: 100, total: 0 }); value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+it('invites staff by normalized email without presenting an active membership', async () => {
+  const create = vi.spyOn(staffInvitationsApi, 'create').mockResolvedValue(invitation)
+  vi.mocked(staffInvitationsApi.list).mockResolvedValueOnce({ items: [], page: 0, size: 20, total: 0 })
+    .mockResolvedValue({ items: [invitation], page: 0, size: 20, total: 1 })
+  const value = client(owner, contexts.slice(0, 1))
+  value.setQueryData(queryKeys.staff('r1'), { items: [], page: 0, size: 100, total: 0 })
+  value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
   renderApp(<App />, value, ['/restaurant/staff'])
-  fireEvent.change(screen.getByLabelText('Email'), { target: { value: '  NOUR@EXAMPLE.COM ' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add staff member' }))
-  await waitFor(() => expect(restaurantOperationsApi.addStaff).toHaveBeenCalledWith('r1', 'nour@example.com'))
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: '  NOUR@EXAMPLE.COM ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send staff invitation' }))
+  await waitFor(() => expect(create).toHaveBeenCalledWith('r1', 'nour@example.com', []))
+  expect(await screen.findByText('PENDING')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Remove membership' })).not.toBeInTheDocument()
 })
 
-it('keeps duplicate membership conflict visible', async () => {
-  vi.spyOn(restaurantOperationsApi, 'addStaff').mockRejectedValue(new ApiError('User is already restaurant staff', 409))
-  const value = client(owner, contexts.slice(0, 1)); value.setQueryData(queryKeys.staff('r1'), { items: [], page: 0, size: 100, total: 0 }); value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+it('keeps invitation errors visible in the invitation panel', async () => {
+  vi.spyOn(staffInvitationsApi, 'create').mockRejectedValue(new ApiError('Invitation state changed', 409))
+  const value = client(owner, contexts.slice(0, 1))
+  value.setQueryData(queryKeys.staff('r1'), { items: [], page: 0, size: 100, total: 0 })
+  value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
   renderApp(<App />, value, ['/restaurant/staff'])
-  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'nour@example.com' } }); fireEvent.click(screen.getByRole('button', { name: 'Add staff member' }))
-  expect(await screen.findByText('User is already restaurant staff')).toBeInTheDocument()
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'nour@example.com' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send staff invitation' }))
+  expect(await screen.findByText('Invitation state changed')).toBeInTheDocument()
 })
 
 it('assigns a member to a branch using the authoritative branch version', async () => {

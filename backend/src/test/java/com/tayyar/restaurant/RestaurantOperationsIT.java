@@ -1,10 +1,16 @@
 package com.tayyar.restaurant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.tayyar.email.TransactionalEmailDelivery;
 
 import com.tayyar.support.PostgresIntegrationTest;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -43,6 +50,18 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired PlatformTransactionManager transactions;
+    @MockitoBean TransactionalEmailDelivery emailDelivery;
+
+    private final Map<String, String> links = new ConcurrentHashMap<>();
+
+    @BeforeEach
+    void captureInvitationMail() {
+        when(emailDelivery.send(any(UUID.class), anyString(), anyString(), anyString())).thenAnswer(invocation -> {
+            String message = invocation.getArgument(3);
+            links.put(invocation.getArgument(1), message.substring(message.indexOf("#token=") + 7));
+            return TransactionalEmailDelivery.Outcome.SIMULATED;
+        });
+    }
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -84,7 +103,7 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void ownerManagesStaffByNormalizedEmailWithSafeResponses() throws Exception {
+    void ownerInvitesByNormalizedEmailWithoutGrantingAccessOrRevealingAccountExistence() throws Exception {
         var owner = account("RESTAURANT_OWNER");
         var foreignOwner = account("RESTAURANT_OWNER");
         var target = account("CUSTOMER");
@@ -93,99 +112,52 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
         UUID restaurant = restaurant(owner.id(), "Staff Kitchen");
         UUID foreignRestaurant = restaurant(foreignOwner.id(), "Other Kitchen");
         Browser ownerBrowser = login(owner);
+        Browser targetBrowser = login(target);
+        Browser foreignBrowser = login(foreignOwner);
 
-        assertThat(
-                        login(foreignOwner)
-                                .send("GET", staffPath(restaurant), null)
-                                .statusCode())
-                .isEqualTo(404);
-        JsonNode created =
-                body(
-                        ownerBrowser.send(
-                                "POST",
-                                staffPath(restaurant),
-                                Map.of("email", "  " + target.email().toUpperCase() + "  ")),
-                        201);
-        assertThat(fieldNames(created))
-                .containsExactlyInAnyOrder("userId", "fullName", "email", "createdAt", "branches");
-        assertThat(created.get("userId").asText()).isEqualTo(target.id().toString());
-        assertThat(created.get("email").asText()).isEqualTo(target.email());
-        assertThat(created.get("branches").isEmpty()).isTrue();
+        body(foreignBrowser.send("GET", staffPath(restaurant), null), 404);
+        body(foreignBrowser.send("GET", staffPath(restaurant) + "/invitations", null), 404);
+        var invitation = invite(ownerBrowser, restaurant, "  " + target.email().toUpperCase() + "  ");
+        assertThat(invitation.get("email").asText()).isEqualTo(target.email());
+        assertThat(invitation.get("state").asText()).isEqualTo("PENDING");
+        assertThat(invitation.get("deliveryState").asText()).isEqualTo("SIMULATED");
+        assertThat(invitation.toString()).doesNotContain(links.get(target.email()), "userId", "token");
+        assertThat(body(ownerBrowser.send("GET", staffPath(restaurant), null), 200).get("total").asLong()).isZero();
+        assertThat(roleCount(target.id(), "RESTAURANT_STAFF")).isZero();
+        body(targetBrowser.send("GET", "/restaurant-operations/context", null), 403);
+        body(targetBrowser.send("GET", "/staff-invitations/acceptance", null), 403);
 
-        JsonNode listed = body(ownerBrowser.send("GET", staffPath(restaurant), null), 200);
+        assertThat(invite(ownerBrowser, restaurant, target.email()).get("id")).isEqualTo(invitation.get("id"));
+        for (String address : List.of("missing-" + UUID.randomUUID() + "@example.com", suspended.email(), owner.email())) {
+            assertThat(invite(ownerBrowser, restaurant, address).get("state").asText()).isEqualTo("PENDING");
+        }
+        body(ownerBrowser.send("POST", staffPath(restaurant) + "/invitations",
+                Map.of("email", target.email(), "role", "OWNER", "branchIds", List.of())), 400);
+        body(ownerBrowser.send("POST", staffPath(restaurant), Map.of("email", "bad", "membershipType", "OWNER")), 400);
+        body(foreignBrowser.send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(target.email()))), 404);
+        body(new Browser().send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(target.email()))), 403);
+
+        accept(targetBrowser, target.email());
+        assertThat(targetBrowser.send("GET", "/users/me", null).statusCode()).isEqualTo(401);
+        var listed = body(ownerBrowser.send("GET", staffPath(restaurant), null), 200);
         assertThat(listed.get("total").asLong()).isEqualTo(1);
-        assertThat(fieldNames(listed.get("items").get(0)))
-                .containsExactlyInAnyOrder("userId", "fullName", "email", "createdAt", "branches");
-        assertThat(
-                        login(target)
-                                .send("GET", staffPath(restaurant), null)
-                                .statusCode())
-                .isEqualTo(403);
-        assertThat(
-                        ownerBrowser
-                                .send(
-                                        "POST",
-                                        staffPath(restaurant),
-                                        Map.of("email", target.email()))
-                                .statusCode())
-                .isEqualTo(409);
-        assertThat(
-                        ownerBrowser
-                                .send(
-                                        "POST",
-                                        staffPath(restaurant),
-                                        Map.of("email", "missing@example.com"))
-                                .statusCode())
-                .isEqualTo(404);
-        assertThat(
-                        ownerBrowser
-                                .send(
-                                        "POST",
-                                        staffPath(restaurant),
-                                        Map.of("email", suspended.email()))
-                                .statusCode())
-                .isEqualTo(409);
-        assertThat(
-                        ownerBrowser
-                                .send(
-                                        "POST",
-                                        staffPath(restaurant),
-                                        Map.of("email", owner.email()))
-                                .statusCode())
-                .isEqualTo(409);
-        assertThat(
-                        ownerBrowser
-                                .send(
-                                        "POST",
-                                        staffPath(restaurant),
-                                        Map.of("email", "bad", "membershipType", "OWNER"))
-                                .statusCode())
-                .isEqualTo(400);
-        assertThat(
-                        login(foreignOwner)
-                                .send(
-                                        "DELETE",
-                                        staffPath(restaurant) + "/" + target.id(),
-                                        null)
-                                .statusCode())
-                .isEqualTo(404);
-        assertThat(
-                        ownerBrowser
-                                .send(
-                                        "DELETE",
-                                        staffPath(foreignRestaurant) + "/" + target.id(),
-                                        null)
-                                .statusCode())
-                .isEqualTo(404);
-        body(
-                ownerBrowser.send(
-                        "DELETE", staffPath(restaurant) + "/" + target.id(), null),
-                204);
-        assertThat(
-                        body(ownerBrowser.send("GET", staffPath(restaurant), null), 200)
-                                .get("total")
-                                .asLong())
-                .isZero();
+        var staff = listed.get("items").get(0);
+        assertThat(fieldNames(staff)).containsExactlyInAnyOrder(
+                "userId", "fullName", "email", "createdAt", "accessVerified", "branches");
+        assertThat(staff.get("userId").asText()).isEqualTo(target.id().toString());
+        assertThat(staff.get("accessVerified").asBoolean()).isTrue();
+        var current = login(target);
+        assertThat(body(current.send("GET", "/users/me", null), 200).get("emailVerified").asBoolean()).isTrue();
+        body(current.send("GET", staffPath(restaurant), null), 403);
+        accept(current, target.email());
+        assertThat(eventCount(invitation.get("id").asText(), "ACCEPTED")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT token_hash FROM staff_invitations WHERE id=?",
+                String.class, UUID.fromString(invitation.get("id").asText()))).matches("[a-f0-9]{64}");
+
+        body(foreignBrowser.send("DELETE", staffPath(restaurant) + "/" + target.id(), null), 404);
+        body(ownerBrowser.send("DELETE", staffPath(foreignRestaurant) + "/" + target.id(), null), 404);
+        body(ownerBrowser.send("DELETE", staffPath(restaurant) + "/" + target.id(), null), 204);
+        assertThat(body(ownerBrowser.send("GET", staffPath(restaurant), null), 200).get("total").asLong()).isZero();
     }
 
     @Test
@@ -205,8 +177,8 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
 
         Browser firstBrowser = login(firstOwner);
         Browser secondBrowser = login(secondOwner);
-        addStaff(firstBrowser, first, staff.email());
-        addStaff(secondBrowser, second, staff.email());
+        addStaff(firstBrowser, first, staff);
+        addStaff(secondBrowser, second, staff);
         body(
                 firstBrowser.send(
                         "PUT",
@@ -278,9 +250,9 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
         Browser firstBrowser = login(firstOwner);
         Browser secondBrowser = login(secondOwner);
 
-        addStaff(firstBrowser, first, staff.email());
+        addStaff(firstBrowser, first, staff);
         assertThat(staleCustomerSession.send("GET", "/users/me", null).statusCode()).isEqualTo(401);
-        addStaff(secondBrowser, second, staff.email());
+        addStaff(secondBrowser, second, staff);
         assertThat(roleCount(staff.id(), "RESTAURANT_STAFF")).isEqualTo(1);
 
         Browser staffBrowser = login(staff);
@@ -310,7 +282,7 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void concurrentDuplicateCreationHasOneWinner() throws Exception {
+    void concurrentInvitationsAndAcceptanceHaveOneEffect() throws Exception {
         var owner = account("RESTAURANT_OWNER");
         var target = account("CUSTOMER");
         UUID restaurant = restaurant(owner.id(), "Concurrent Kitchen");
@@ -340,9 +312,33 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
                                         .statusCode();
                             });
             start.countDown();
-            assertThat(List.of(one.get(15, TimeUnit.SECONDS), two.get(15, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(201, 409);
+            var statuses = List.of(one.get(15, TimeUnit.SECONDS), two.get(15, TimeUnit.SECONDS));
+            assertThat(statuses).contains(202).allMatch(status -> status == 202 || status == 409);
         }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM staff_invitations WHERE restaurant_id=?",
+                Integer.class, restaurant)).isEqualTo(1);
+        assertThat(roleCount(target.id(), "RESTAURANT_STAFF")).isZero();
+        verify(emailDelivery).send(any(UUID.class), eq(target.email()), anyString(), anyString());
+        var targetFirst = login(target);
+        var targetSecond = login(target);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var firstResult = executor.submit(() -> {
+                if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Acceptance did not start");
+                return targetFirst.send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(target.email())))
+                        .statusCode();
+            });
+            var secondResult = executor.submit(() -> {
+                if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Acceptance did not start");
+                return targetSecond.send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(target.email())))
+                        .statusCode();
+            });
+            release.countDown();
+            var statuses = List.of(firstResult.get(15, TimeUnit.SECONDS), secondResult.get(15, TimeUnit.SECONDS));
+            assertThat(statuses).contains(200).allMatch(status -> status == 200 || status == 401);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM staff_invitation_audit WHERE restaurant_id=? AND event='ACCEPTED'",
+                Integer.class, restaurant)).isEqualTo(1);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM restaurant_memberships WHERE restaurant_id=?"
@@ -362,7 +358,7 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
         UUID branch = branch(restaurant, "Removal Branch");
         Browser creator = login(owner);
         Browser remover = login(owner);
-        addStaff(creator, restaurant, target.email());
+        addStaff(creator, restaurant, target);
         var start = new CountDownLatch(1);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -406,6 +402,102 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
                                 restaurant,
                                 target.id()))
                 .isZero();
+    }
+
+    @Test
+    void rotatesFailedDeliveryTokensAndChecksRevocationExpirationAndTenantScope() throws Exception {
+        var owner = account("RESTAURANT_OWNER");
+        var anotherOwner = account("RESTAURANT_OWNER");
+        var target = account("CUSTOMER");
+        var restaurant = restaurant(owner.id(), "Invitation scope");
+        var foreign = restaurant(anotherOwner.id(), "Foreign invitation scope");
+        var allowedBranch = branch(restaurant, "Approved work");
+        var foreignBranch = branch(foreign, "Foreign work");
+        var ownerBrowser = login(owner);
+        var targetBrowser = login(target);
+        String invitations = staffPath(restaurant) + "/invitations";
+        body(ownerBrowser.send("POST", invitations, Map.of(
+                "email", target.email(), "role", "STAFF", "branchIds", List.of(foreignBranch))), 400);
+        var deliveryFailed = new java.util.concurrent.atomic.AtomicBoolean(true);
+        when(emailDelivery.send(any(UUID.class), eq(target.email()), anyString(), anyString())).thenAnswer(invocation -> {
+            String message = invocation.getArgument(3);
+            links.put(target.email(), message.substring(message.indexOf("#token=") + 7));
+            return deliveryFailed.getAndSet(false)
+                    ? TransactionalEmailDelivery.Outcome.FAILED : TransactionalEmailDelivery.Outcome.SIMULATED;
+        });
+        var offer = Map.of("email", target.email(), "role", "STAFF", "branchIds", List.of(allowedBranch));
+        var first = body(ownerBrowser.send("POST", invitations, offer), 202);
+        String id = first.get("id").asText();
+        String oldToken = links.get(target.email());
+        assertThat(first.get("deliveryState").asText()).isEqualTo("FAILED");
+        assertThat(eventCount(id, "DELIVERY_FAILED")).isEqualTo(1);
+        assertThat(roleCount(target.id(), "RESTAURANT_STAFF")).isZero();
+
+        var resumed = body(ownerBrowser.send("POST", invitations + "/" + id + "/resend", null), 202);
+        assertThat(resumed.get("deliveryState").asText()).isEqualTo("SIMULATED");
+        assertThat(links.get(target.email())).isNotEqualTo(oldToken);
+        body(targetBrowser.send("POST", "/staff-invitations/acceptance", Map.of("token", oldToken)), 404);
+        var foreignBrowser = login(anotherOwner);
+        body(foreignBrowser.send("POST", invitations + "/" + id + "/revoke", null), 404);
+        body(ownerBrowser.send("POST", invitations + "/" + id + "/revoke", null), 200);
+        body(targetBrowser.send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(target.email()))), 404);
+
+        var expired = body(ownerBrowser.send("POST", invitations, offer), 202);
+        UUID expiredId = UUID.fromString(expired.get("id").asText());
+        jdbc.update("UPDATE staff_invitations SET created_at=now()-interval '2 days',expires_at=now()-interval '1 day' WHERE id=?",
+                expiredId);
+        body(targetBrowser.send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(target.email()))), 404);
+        assertThat(eventCount(expiredId.toString(), "EXPIRED")).isEqualTo(1);
+
+        var finalOffer = body(ownerBrowser.send("POST", invitations, offer), 202);
+        accept(targetBrowser, target.email());
+        assertThat(eventCount(finalOffer.get("id").asText(), "PERMISSION_ACTIVATED")).isEqualTo(1);
+        var assigned = jdbc.queryForList("SELECT branch_id FROM branch_staff_assignments WHERE user_id=?", UUID.class, target.id());
+        assertThat(assigned).containsExactly(allowedBranch);
+    }
+
+    @Test
+    void reactivatesOnlyTheInvitedLegacyMembershipAndRequiresReverificationAfterEmailChange() throws Exception {
+        var firstOwner = account("RESTAURANT_OWNER");
+        var secondOwner = account("RESTAURANT_OWNER");
+        var staff = account("CUSTOMER", "RESTAURANT_STAFF");
+        UUID first = restaurant(firstOwner.id(), "First restricted restaurant");
+        UUID second = restaurant(secondOwner.id(), "Second restricted restaurant");
+        UUID originalBranch = branch(first, "Retained branch");
+        UUID otherBranch = branch(second, "Unverified branch");
+        for (var restaurant : List.of(first, second)) {
+            jdbc.update("INSERT INTO restaurant_memberships(restaurant_id,user_id,membership_type,created_at) VALUES (?,?,'STAFF',now())",
+                    restaurant, staff.id());
+        }
+        jdbc.update("INSERT INTO branch_staff_assignments VALUES (?,?,?,?,now()),(?,?,?,?,now())",
+                originalBranch, first, staff.id(), firstOwner.id(), otherBranch, second, staff.id(), secondOwner.id());
+        Browser onlyCustomer = login(staff);
+        body(onlyCustomer.send("GET", "/restaurant-operations/context", null), 403);
+        var user = body(onlyCustomer.send("GET", "/users/me", null), 200);
+        assertThat(user.get("roles").toString()).contains("CUSTOMER").doesNotContain("RESTAURANT_STAFF");
+        addStaff(login(firstOwner), first, staff);
+        var verified = login(staff);
+        var contexts = body(verified.send("GET", "/restaurant-operations/context", null), 200);
+        assertThat(contexts.toString()).contains(first.toString(), originalBranch.toString())
+                .doesNotContain(second.toString(), otherBranch.toString());
+        body(verified.send("GET", "/restaurant-orders?restaurantId=" + second, null), 404);
+        var formerOwner = login(secondOwner);
+        invite(formerOwner, second, staff.email());
+        body(formerOwner.send("DELETE", staffPath(second) + "/" + staff.id(), null), 204);
+        body(verified.send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(staff.email()))), 404);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM restaurant_memberships WHERE restaurant_id=? AND user_id=?",
+                Integer.class, second, staff.id())).isZero();
+
+
+        var changed = new Account(staff.id(), "changed-" + staff.id() + "@example.com");
+        jdbc.update("UPDATE users SET email=? WHERE id=?", changed.email(), staff.id());
+        body(verified.send("GET", "/restaurant-operations/context", null), 401);
+        var after = login(changed);
+        body(after.send("GET", "/restaurant-operations/context", null), 403);
+        assertThat(body(after.send("GET", "/users/me", null), 200).get("emailVerified").asBoolean()).isFalse();
+        addStaff(login(firstOwner), first, changed);
+        var restored = body(login(changed).send("GET", "/restaurant-operations/context", null), 200);
+        assertThat(restored.toString()).contains(originalBranch.toString()).doesNotContain(otherBranch.toString());
     }
 
     private Account account(String... roles) {
@@ -468,8 +560,22 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
         return branch;
     }
 
-    private void addStaff(Browser owner, UUID restaurant, String email) throws Exception {
-        body(owner.send("POST", staffPath(restaurant), Map.of("email", email)), 201);
+    private JsonNode invite(Browser owner, UUID restaurant, String email) throws Exception {
+        return body(owner.send("POST", staffPath(restaurant), Map.of("email", email)), 202);
+    }
+
+    private void accept(Browser target, String email) throws Exception {
+        body(target.send("POST", "/staff-invitations/acceptance", Map.of("token", links.get(email))), 200);
+    }
+
+    private void addStaff(Browser owner, UUID restaurant, Account account) throws Exception {
+        invite(owner, restaurant, account.email());
+        accept(login(account), account.email());
+    }
+
+    private int eventCount(String id, String event) {
+        return jdbc.queryForObject("SELECT count(*) FROM staff_invitation_audit WHERE invitation_id=? AND event=?",
+                Integer.class, UUID.fromString(id), event);
     }
 
     private int roleCount(UUID user, String role) {

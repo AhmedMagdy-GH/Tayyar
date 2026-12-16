@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.EnumSet;
+import java.util.Set;
 
 @Component
 public class IdentityAuthenticationManager implements AuthenticationManager {
@@ -37,13 +39,22 @@ public class IdentityAuthenticationManager implements AuthenticationManager {
         if (!matches || user == null || user.getStatus() != AccountStatus.ACTIVE) throw invalid();
         SessionPrincipal principal =
                 new SessionPrincipal(
-                        user.getId(), user.getRoles(), user.getAuthVersion(), clock.instant());
+                        user.getId(), effectiveRoles(user), user.getAuthVersion(), clock.instant());
         return UsernamePasswordAuthenticationToken.authenticated(
                 principal,
                 null,
                 principal.roles().stream()
                         .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name()))
                         .toList());
+    }
+
+    private Set<Role> effectiveRoles(User user) {
+        var roles = user.getRoles();
+        if (!roles.contains(Role.RESTAURANT_STAFF) || users.hasVerifiedRestaurantStaffAccess(user.getId()))
+            return roles;
+        var effective = EnumSet.copyOf(roles);
+        effective.remove(Role.RESTAURANT_STAFF);
+        return effective;
     }
 
     private BadCredentialsException invalid() {

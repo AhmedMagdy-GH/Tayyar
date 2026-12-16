@@ -1,6 +1,6 @@
 # Privileged identity remediation plan
 
-The approved scope covers verified staff invitations through Resend and mandatory administrator WebAuthn. The two changes require independent commits. The current email-lookup grant and password-only administrator session remain release blockers until the new paths are implemented and verified.
+The approved scope covers verified staff invitations through Resend and mandatory administrator WebAuthn. Staff invitations have passed local verification. Production email delivery and the staged staff rollout remain open. Administrator WebAuthn remains a release blocker. See the [staff rollout runbook](../staff-invitations.md).
 
 ## SEC-02 staff onboarding
 
