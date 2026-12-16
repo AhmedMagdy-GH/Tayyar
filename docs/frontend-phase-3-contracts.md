@@ -17,11 +17,12 @@ Audited from the backend source before frontend implementation.
   "cartVersion": 0,
   "savedAddressId": "UUID",
   "paymentMethod": "CASH",
-  "promotionCode": "optional string, max 64 characters"
+  "promotionCode": "optional string, max 64 characters",
+  "quoteVersion": "<64 lowercase hexadecimal characters from the reviewed quote>"
 }
 ```
 
-`promotionCode` is normalized and evaluated by Checkout. Promotion-management endpoints are not customer preview endpoints. There is no customer promotion-preview API.
+`promotionCode` is normalized and evaluated by Checkout. Send the same selections without quoteVersion to POST /api/v1/checkout/quote. Review the quoted terms and use its version in the checkout request. A quote previews the promotion discount but leaves redemption to checkout.
 
 Success is `201 Created`, `Cache-Control: no-store`, with:
 
@@ -49,7 +50,7 @@ Supported/observed Checkout outcomes:
 - `403 FORBIDDEN` for a non-customer/inactive account; CSRF failures use the shared `CSRF_INVALID` response.
 - `404 NOT_FOUND` when the submitted Cart or saved Address is not available to the Customer.
 - `409 PAYMENT_METHOD_UNAVAILABLE` for CARD.
-- `409 STALE_CART`, `EMPTY_CART`, `BRANCH_NOT_ACCEPTING`, `ITEM_UNAVAILABLE`, `PRICE_RECONFIRMATION_REQUIRED`, `ADDRESS_ZONE_REQUIRED`, `NOT_SERVICEABLE`, `MINIMUM_ORDER_NOT_MET`, `TOTAL_OUT_OF_RANGE`, `IDEMPOTENCY_MISMATCH`, or `CONCURRENT_CHANGE`.
+- `409 STALE_CART`, `EMPTY_CART`, `BRANCH_NOT_ACCEPTING`, `ITEM_UNAVAILABLE`, `PRICE_RECONFIRMATION_REQUIRED`, `ADDRESS_ZONE_REQUIRED`, `NOT_SERVICEABLE`, `MINIMUM_ORDER_NOT_MET`, `TOTAL_OUT_OF_RANGE`, `IDEMPOTENCY_MISMATCH`, `QUOTE_CONFIRMATION_REQUIRED`, or `CONCURRENT_CHANGE`.
 - Promotion failures reach Checkout as `409 PROMOTION_INELIGIBLE` (invalid/wrong restaurant, inactive, not started, expired, below minimum, total limit, customer limit, or zero discount).
 - `429 RATE_LIMITED`, with `Retry-After: 900` from the current limiter.
 - `5xx` or a fetch/network failure has an uncertain result: the request may have committed even if the browser did not receive it.

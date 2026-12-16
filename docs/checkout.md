@@ -127,9 +127,8 @@ included in the Checkout confirmation and no live traffic estimate is claimed.
 
 Money is BigDecimal, EGP and NUMERIC(12,2). Merchandise subtotal is the sum of current
 effective unit price times quantity. The minimum is applied to merchandise alone.
-Discount is 0.00 and final total is merchandise plus current delivery fee. Out-of-range
-arithmetic is rejected with a controlled conflict. Promotions, taxes and other fees
-remain absent.
+The final total is merchandise plus the current delivery fee minus the eligible promotion
+discount. Out-of-range arithmetic is rejected with a controlled conflict.
 
 Existing OrderService creates the PLACED Order, purchased-item/address snapshots and
 initial USER history from the authenticated principal. Existing PaymentService derives
@@ -147,7 +146,8 @@ application's isolation and Hikari configuration are unchanged. The lock order i
 3. Relevant categories and items in UUID order FOR SHARE; existing branch overrides
    in item order FOR SHARE; CartItems in UUID order FOR UPDATE.
 4. Owned address FOR SHARE, then city, zone and branch-zone rule FOR SHARE.
-5. Order/Payment creation, Cart conversion and successful receipt insertion.
+5. Selected promotion FOR UPDATE when a code is supplied, followed by eligibility and usage checks.
+6. Order and payment creation, promotion redemption when applicable, cart conversion and receipt insertion.
 
 Shared configuration locks allow different customers to use the same unchanged
 restaurant configuration concurrently. Existing menu writers exclusively lock their

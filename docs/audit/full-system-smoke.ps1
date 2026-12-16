@@ -52,10 +52,19 @@ $address = Call $customer PUT "/users/me/addresses/$($address.id)/delivery-zone"
 $cart = Call $customer POST '/cart/items' @{branchId=$branch;menuItemId='00000000-0000-0000-0000-000000006001';quantity=1} 201
 $input = @{cartId=$cart.id;cartVersion=$cart.version;savedAddressId=$address.id;paymentMethod='CASH'}
 $key = [guid]::NewGuid().ToString()
-$order = Call $customer POST '/checkout' $input 201 @{'Idempotency-Key'=$key}
-$repeat = Call $customer POST '/checkout' $input 201 @{'Idempotency-Key'=$key}
-if ($repeat.orderId -ne $order.orderId) { throw 'Checkout duplicated order' }
-$null = Call $customer POST '/checkout' $input 409 @{'Idempotency-Key'=[guid]::NewGuid().ToString()}
+$headers = @{'Idempotency-Key'=$key}
+$quote = Call $customer POST '/checkout/quote' $input
+if ($quote.version -cnotmatch '^[0-9a-f]{64}$') { throw 'Quote version is missing or invalid' }
+$unconfirmed = Call $customer POST '/checkout' $input 409 $headers
+if ($unconfirmed.code -ne 'QUOTE_CONFIRMATION_REQUIRED') { throw 'Expected checkout to require quote confirmation' }
+$input.quoteVersion = $quote.version
+$order = Call $customer POST '/checkout' $input 201 $headers
+$repeat = Call $customer POST '/checkout' $input 201 $headers
+if (($repeat | ConvertTo-Json -Depth 12 -Compress) -cne ($order | ConvertTo-Json -Depth 12 -Compress)) {
+    throw 'Checkout replay did not return the original receipt'
+}
+$consumed = Call $customer POST '/checkout' $input 409 @{'Idempotency-Key'=[guid]::NewGuid().ToString()}
+if ($consumed.code -ne 'STALE_CART') { throw 'Expected the consumed cart to reject a new checkout' }
 $existingStaff = Call $owner GET "/restaurants/$restaurant/staff?size=100"
 if ($staffId -notin $existingStaff.items.userId) { $null = Call $owner POST "/restaurants/$restaurant/staff" @{email='load-staff-1@example.test'} 201 }
 $branchView = Call $owner GET "/restaurants/$restaurant/branches/$branch"

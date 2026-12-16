@@ -1,0 +1,37 @@
+# Tayyar remediation tracker
+
+**Started December 16, 2026.** Audited baseline 691c39985d4a8aad597256092204764ac794e04a on fix/tayyar-integrated. The tracked working tree initially matched HEAD. The local origin tracking ref was fcf1177, with ten local commits and no remote-tracking commits ahead. A read-only remote check confirmed fcf117789bdafe5fbca5faa2300f165b7fedc985. The original untracked audit artifacts remain intact.
+
+Use the dispositions and source evidence in [the independent validation](validated-audit-report.md) and the companion [audit index](audit-report.md). Confirm behavior on the current parent before editing. A completed row records specific verification and corresponds to an isolated local commit. Duplicates travel with their owning finding. Conditional risks require evidence before any design is committed.
+
+## Sequence and acceptance
+
+| Batch | Findings | Acceptance and status |
+| --- | --- | --- |
+| Baseline | OPS-03 and DOC-01 | Verified in isolated PostgreSQL 18.6. The smoke checks quote confirmation, identical receipt replay, stale cart rejection under a new key, and the full checkout through dispatch and cash collection journey. |
+| Baseline | QA-01, QA-03 | Assert domain codes after valid controls and guarantee deadlines and cleanup on race failure. Separate commits. |
+| Release operation | FE-01 | Expose the existing assigned-delivery command in Admin. Preserve its current permission and cash guards, current versions, reason, explicit confirmation, and safe recovery of ambiguous results. |
+| Release operation | BE-01 and BE-08 | Approved for Admin only, with no active assignment. Preserve historic records, void only pending cash, restore eligible promotion usage exactly once, and notify customer and restaurant atomically. Collected payments require separate financial recovery. No policy change for early customer or restaurant cancellation. |
+| Privileged identity | SEC-02, SEC-03 | Approved Resend-backed 24-hour single-use invitations and migration of unverified staff to restricted access. Approved backend WebAuthn with two authenticators in production, operator bootstrap, tightly scoped recovery, and dual authorization for assisted recovery. |
+| Dependencies | SEC-01 | Match current lockfile and runtime JAR to maintained advisories, assess deployment mode, and choose validated compatible updates. Confirm backend dependency alignment and frontend checks, then rescan resulting artifacts. |
+| Deployment | SEC-04, OPS-01, OPS-02 and DB-01 | Plan trusted ingress, mixed-version migration gates, rollback and restore rehearsals. Approved design uses AWS ALB append mode, ECS Fargate, RDS PostgreSQL, Terraform and GitHub Actions. Proposed Frankfurt region awaits cost and residency approval. Targets are 4-hour RTO, 15-minute RPO and 15-minute application rollback. Provisioning and staging verification remain open. Keep runtime inference separate from staging evidence. |
+| DB privilege and integrity | SEC-05 with QA-04, DB-03 | Verify real bootstrap grants and preserve required business DML. Validate promotion constraints before any database change, and keep applied migration checksums stable. |
+| Customer and driver transaction recovery | BE-03 with QA-02, BE-09, FE-02, FE-03, FE-05 | Prove receipt access at quota, quote and saved-address parity, persistence after partial failure, and terminal delivery presentation. Obtain API compatibility approval for contract-altering changes. |
+| Backend correctness | BE-02, BE-04, BE-05, BE-06 | Cover large valid restaurant overviews, coherent read snapshots, zero-row provisioning and accurate cross-feature errors. |
+| Frontend correctness | FE-06 through FE-08, FE-13, FE-14, IV-01 through IV-04 | Verify pagination boundaries and selection identity, stale draft reconciliation, mutation feedback, role-aware returns, branch availability, notifications and zone rule labels. |
+| Frontend interaction | FE-04, FE-09, FE-10, FE-11 | Use the current checkout action, accessible keyboard/focus behavior, render-error recovery and supported discovery facts. |
+| Runbook and architecture | DOC-02, DOC-03 | Update live instructions. Introduce feature boundaries only with changes that demonstrate distinct responsibilities and preserve business transactions. |
+| Measure or decide | BE-07, BE-10, FE-12, DB-02, PERF-01 | Require mixed traffic, large-tenant, computed CSS or retention policy evidence as appropriate. |
+
+## Environment and decisions
+
+- Docker CLI and Windows service are absent in the default environment. WSL discovery returned access denied. CI already requires Docker before Maven verify. The installed PostgreSQL 18 supports a separate native synthetic baseline. Docker-backed assertions remain a separate result.
+- Existing assigned delivery recovery retains the current Admin role and backend guards. The newly approved workstreams remain implementation tasks. Production provisioning and deployment still require separate approval.
+- Work stays local. No push, merge, destructive database command or deployment is authorized.
+
+## Baseline results
+
+- Frontend lint, 121 tests, TypeScript and Vite production build passed. The existing 543.34 kB minified entry warning remains.
+- Maven verify compiled and passed 60 unit and controller tests. Failsafe reported 20 class initialization errors because Docker was unavailable. Integration methods did not execute in that run.
+- Separate native loopback verification passed V1–V19 clean migration, populated V16–V19 upgrade, app readiness with distinct runtime and migrator identities, and the repaired PowerShell smoke. The current smoke evidence is in the local ignored remediation-smoke-verified.log.
+- A fresh read-only npm scan reported 19 package entries, with three critical, six high, and ten moderate. These counts include development and propagated entries. No dependency was changed by the scan.
