@@ -37,7 +37,7 @@ it('marks all notifications read', async () => {
 it('uses the inbox unread total when the displayed page is already read', async () => {
   let hasUnread = true
   const firstPage = { ...item, read: true, title: 'Already read' }
-  vi.spyOn(notificationApi, 'list').mockImplementation(async (filters) =>
+  vi.spyOn(notificationApi, 'list').mockImplementation(async (filters = {}) =>
     filters.read === false
       ? { items: hasUnread ? [item] : [], page: 0, size: 1, total: hasUnread ? 1 : 0 }
       : { items: [firstPage], page: 0, size: 10, total: 11 })
