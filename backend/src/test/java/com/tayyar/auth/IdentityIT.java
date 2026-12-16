@@ -62,7 +62,8 @@ class IdentityIT extends PostgresIntegrationTest {
 
         HttpResponse<String> send(String method, String path, String body, boolean csrf)
                 throws Exception {
-            var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+            var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .timeout(Duration.ofSeconds(15));
             if (cookie != null) request.header("Cookie", cookie);
             if (csrf && token != null) request.header("X-CSRF-TOKEN", token);
             if (body != null) request.header("Content-Type", "application/json");
@@ -377,7 +378,8 @@ class IdentityIT extends PostgresIntegrationTest {
         var second = new Browser();
         first.csrf();
         second.csrf();
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        var executor = Executors.newVirtualThreadPerTaskExecutor();
+        try {
             var one =
                     executor.submit(
                             () ->
@@ -396,7 +398,10 @@ class IdentityIT extends PostgresIntegrationTest {
                                                     registration(email.toUpperCase(Locale.ROOT)),
                                                     true)
                                             .statusCode());
-            assertThat(List.of(one.get(), two.get())).containsExactlyInAnyOrder(201, 409);
+            assertThat(List.of(one.get(20, TimeUnit.SECONDS), two.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(201, 409);
+        } finally {
+            executor.shutdownNow();
         }
         assertThat(
                         jdbc.queryForObject(
