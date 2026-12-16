@@ -14,7 +14,8 @@ public record IdentityProperties(
         @Min(1) int loginLimit,
         @Min(1) int registrationLimit,
         @Min(1) int csrfLimit,
-        @Min(1) int checkoutLimit) {
+        @Min(1) int checkoutLimit,
+        @Min(1) int checkoutReceiptLimit) {
     @AssertTrue(message = "Absolute session lifetime must be positive")
     public boolean isLifetimeValid() {
         return absoluteLifetime != null

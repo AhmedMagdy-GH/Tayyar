@@ -1146,6 +1146,47 @@ VALUES (?,?,?,?,1,80,now(),now())
     }
 
     @Test
+    void committedReceiptIsRecoverableAtPurchaseQuotaAndLookupRemainsBounded() throws Exception {
+        ready();
+        var reviewed = approveQuote(browser, request());
+        var purchaseBucket = throttleBucket("checkout-user:" + customer);
+        saturate(purchaseBucket, 19);
+        var committed = body(browser.send("POST", "/checkout", reviewed), 201);
+        assertThat(body(browser.send("POST", "/checkout", reviewed), 201)).isEqualTo(committed);
+
+        var different = new HashMap<>(reviewed);
+        different.put("savedAddressId", UUID.randomUUID());
+        assertThat(body(browser.send("POST", "/checkout", different), 409).get("code").asText())
+                .isEqualTo("IDEMPOTENCY_MISMATCH");
+        assertThat(jdbc.queryForObject("SELECT attempts FROM auth_rate_limits WHERE key_hash=?",
+                Integer.class, purchaseBucket)).isEqualTo(20);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE customer_id=?",
+                Integer.class, customer)).isEqualTo(1);
+
+        String committedKey = browser.key;
+        browser.key = UUID.randomUUID().toString();
+        body(browser.send("POST", "/checkout", reviewed), 429);
+        browser.key = committedKey;
+
+        saturate(throttleBucket("checkout-receipt-user:" + customer), 120);
+        var capped = browser.send("POST", "/checkout", reviewed);
+        body(capped, 429);
+        assertThat(capped.headers().firstValue("Retry-After")).contains("900");
+    }
+
+    private String throttleBucket(String scope) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(scope.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private void saturate(String key, int attempts) {
+        jdbc.update("""
+                INSERT INTO auth_rate_limits(key_hash,window_started,attempts) VALUES (?,now(),?)
+                ON CONFLICT (key_hash) DO UPDATE SET attempts=EXCLUDED.attempts
+                """, key, attempts);
+    }
+
+    @Test
     void checkoutWaitsForEarlierConfigurationWritersAndRevalidatesCommittedValues()
             throws Exception {
         ready();

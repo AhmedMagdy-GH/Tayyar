@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Objects;
+import java.util.Optional;
 import java.time.Clock;
 import java.time.Instant;
 
@@ -82,6 +83,17 @@ public class CheckoutService {
                             + " hyphens");
     }
 
+    @Transactional(readOnly = true)
+    public Optional<CheckoutDtos.Summary> committedReceipt(
+            SessionPrincipal actor, String key, CheckoutDtos.Request input) {
+        validateKey(key);
+        String promotionCode = validateSelections(input);
+        return store.receipt(actor.id(), key).map(receipt -> {
+            store.requireActiveCustomer(actor.id());
+            return matchingReceipt(receipt, input, promotionCode);
+        });
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CheckoutDtos.Summary checkout(
             SessionPrincipal actor, String key, CheckoutDtos.Request input) {
@@ -89,19 +101,7 @@ public class CheckoutService {
         String promotionCode = validateSelections(input);
         lockCustomer(actor);
         var previous = store.receipt(actor.id(), key);
-        if (previous.isPresent()) {
-            var receipt = previous.get();
-            if (!receipt.cart().equals(input.cartId())
-                    || receipt.version() != input.cartVersion()
-                    || !receipt.address().equals(input.savedAddressId())
-                    || !receipt.method().equals(input.paymentMethod().name())
-                    || !Objects.equals(receipt.promotionCode(), promotionCode)
-                    || !Objects.equals(receipt.quoteVersion(), input.quoteVersion()))
-                throw CheckoutException.conflict(
-                        "IDEMPOTENCY_MISMATCH",
-                        "Idempotency key was already used for different checkout selections");
-            return receipt.summary();
-        }
+        if (previous.isPresent()) return matchingReceipt(previous.get(), input, promotionCode);
         var prepared = prepare(actor, input, promotionCode);
         if (!prepared.quote().version().equals(input.quoteVersion()))
             throw CheckoutException.conflict(
@@ -171,6 +171,19 @@ public class CheckoutService {
     private void lockCustomer(SessionPrincipal actor) {
         carts.lockCustomer(actor.id());
         store.requireActiveCustomer(actor.id());
+    }
+
+    private CheckoutDtos.Summary matchingReceipt(CheckoutStore.Receipt receipt,
+            CheckoutDtos.Request input, String promotionCode) {
+        if (!receipt.cart().equals(input.cartId())
+                || receipt.version() != input.cartVersion()
+                || !receipt.address().equals(input.savedAddressId())
+                || !receipt.method().equals(input.paymentMethod().name())
+                || !Objects.equals(receipt.promotionCode(), promotionCode)
+                || !Objects.equals(receipt.quoteVersion(), input.quoteVersion()))
+            throw CheckoutException.conflict("IDEMPOTENCY_MISMATCH",
+                    "Idempotency key was already used for different checkout selections");
+        return receipt.summary();
     }
 
     private Prepared prepare(SessionPrincipal actor, CheckoutDtos.Request input, String promotionCode) {

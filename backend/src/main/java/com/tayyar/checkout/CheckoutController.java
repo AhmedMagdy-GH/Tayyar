@@ -47,16 +47,25 @@ public class CheckoutController {
                     HttpStatus.BAD_REQUEST,
                     "INVALID_IDEMPOTENCY_KEY",
                     "Exactly one Idempotency-Key is required");
-        limiter.acquire("checkout-user:" + actor.id(), properties.checkoutLimit());
         try {
-            var result = service.checkout(actor, keys.getFirst(), request);
+            limiter.acquire("checkout-receipt-user:" + actor.id(), properties.checkoutReceiptLimit());
+            String key = keys.getFirst();
+            var receipt = service.committedReceipt(actor, key, request);
+            if (receipt.isPresent()) {
+                metrics.replay();
+                return result(receipt.get());
+            }
+            limiter.acquire("checkout-user:" + actor.id(), properties.checkoutLimit());
+            var created = service.checkout(actor, key, request);
             metrics.success();
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .cacheControl(CacheControl.noStore())
-                    .body(result);
+            return result(created);
         } catch (CheckoutException error) {
             if (error.status() == HttpStatus.CONFLICT) metrics.conflict();
             throw error;
         }
+    }
+
+    private ResponseEntity<CheckoutDtos.Summary> result(CheckoutDtos.Summary result) {
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(result);
     }
 }

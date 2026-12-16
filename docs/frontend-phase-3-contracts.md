@@ -52,7 +52,7 @@ Supported/observed Checkout outcomes:
 - `409 PAYMENT_METHOD_UNAVAILABLE` for CARD.
 - `409 STALE_CART`, `EMPTY_CART`, `BRANCH_NOT_ACCEPTING`, `ITEM_UNAVAILABLE`, `PRICE_RECONFIRMATION_REQUIRED`, `ADDRESS_ZONE_REQUIRED`, `INVALID_SAVED_ADDRESS`, `NOT_SERVICEABLE`, `MINIMUM_ORDER_NOT_MET`, `TOTAL_OUT_OF_RANGE`, `IDEMPOTENCY_MISMATCH`, `QUOTE_CONFIRMATION_REQUIRED`, or `CONCURRENT_CHANGE`.
 - Promotion failures reach Checkout as `409 PROMOTION_INELIGIBLE` (invalid/wrong restaurant, inactive, not started, expired, below minimum, total limit, customer limit, or zero discount).
-- `429 RATE_LIMITED`, with `Retry-After: 900` from the current limiter.
+- `429 RATE_LIMITED`, with `Retry-After: 900` from the exhausted 15-minute budget. Purchase admission and receipt lookups use separate per-customer budgets. A matching stored receipt remains available at exhausted purchase quota while the lookup budget has capacity.
 - `5xx` or a fetch/network failure has an uncertain result: the request may have committed even if the browser did not receive it.
 
 ## Cart
