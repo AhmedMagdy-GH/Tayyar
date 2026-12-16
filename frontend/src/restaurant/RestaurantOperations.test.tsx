@@ -186,9 +186,9 @@ it('renders a real delivery Zone rule for editing', async () => {
   const value = client(owner, contexts.slice(0, 1))
   value.setQueryData(['geography', 'cities'], { items: [{ id: 'city1', cityId: null, name: 'Cairo', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
   value.setQueryData(['geography', 'zones', 'city1'], { items: [{ id: 'z1', cityId: 'city1', name: 'Maadi Zone', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
-  value.setQueryData(queryKeys.deliveryRules('r1', 'b1'), { items: [{ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', currency: 'EGP', rule: { deliveryFee: '15.00', minimumOrder: '75.00', etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 2, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
+  value.setQueryData(queryKeys.deliveryRules('r1', 'b1'), { items: [{ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', zoneName: 'Maadi Zone', cityName: 'Cairo', currency: 'EGP', rule: { deliveryFee: '15.00', minimumOrder: '75.00', etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 2, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
   renderApp(<App />, value, ['/restaurant/delivery'])
-  expect(await screen.findAllByText('Maadi Zone')).toHaveLength(2)
+  expect(await screen.findByRole('heading', { name: 'Maadi Zone, Cairo' })).toBeInTheDocument()
   expect(screen.getByText(/15 EGP fee · 75 EGP minimum/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('heading', { name: 'Edit zone rule' })).toBeInTheDocument()
@@ -233,17 +233,44 @@ it('normalizes numeric Branch coordinates to strings and saves them unchanged', 
 })
 
 it('normalizes numeric delivery money to decimal strings and saves it unchanged', async () => {
-  const update = vi.spyOn(restaurantOperationsApi, 'updateDeliveryRule').mockResolvedValue({ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', currency: 'EGP', rule: { deliveryFee: 15, minimumOrder: 75, etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 3, createdAt: '', updatedAt: '' })
+  const update = vi.spyOn(restaurantOperationsApi, 'updateDeliveryRule').mockResolvedValue({ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', zoneName: 'Maadi Zone', cityName: 'Cairo', currency: 'EGP', rule: { deliveryFee: 15, minimumOrder: 75, etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 3, createdAt: '', updatedAt: '' })
   const value = client(owner, contexts.slice(0, 1))
   value.setQueryData(['geography', 'cities'], { items: [{ id: 'city1', cityId: null, name: 'Cairo', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
   value.setQueryData(['geography', 'zones', 'city1'], { items: [{ id: 'z1', cityId: 'city1', name: 'Maadi Zone', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
-  value.setQueryData(queryKeys.deliveryRules('r1', 'b1'), { items: [{ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', currency: 'EGP', rule: { deliveryFee: 15, minimumOrder: 75, etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 2, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
+  value.setQueryData(queryKeys.deliveryRules('r1', 'b1'), { items: [{ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', zoneName: 'Maadi Zone', cityName: 'Cairo', currency: 'EGP', rule: { deliveryFee: 15, minimumOrder: 75, etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 2, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 })
   renderApp(<App />, value, ['/restaurant/delivery'])
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
   expect(screen.getByLabelText('Delivery fee (EGP)')).toHaveValue('15')
   expect(screen.getByLabelText('Minimum order (EGP)')).toHaveValue('75')
   fireEvent.click(screen.getByRole('button', { name: 'Save rule' }))
   await waitFor(() => expect(update).toHaveBeenCalledWith('r1', 'b1', 'z1', expect.objectContaining({ deliveryFee: '15', minimumOrder: '75' }), 2))
+})
+
+it('keeps a configured zone identifiable and editable outside the current city options', async () => {
+  const value = client(owner, contexts.slice(0, 1))
+  const cairo = { id: 'city1', cityId: null, name: 'Cairo', active: true, version: 0, createdAt: '', updatedAt: '' }
+  const giza = { ...cairo, id: 'city2', name: 'Giza' }
+  const cairoZone = { ...cairo, id: 'zone-1', cityId: cairo.id, name: 'Maadi' }
+  const rule = { deliveryFee: 15, minimumOrder: 75, etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }
+  const current = {
+    id: 'rule-1', branchId: 'b1', deliveryZoneId: cairoZone.id, zoneName: cairoZone.name, cityName: cairo.name,
+    currency: 'EGP', rule, version: 2, createdAt: '', updatedAt: '',
+  }
+  const remote = { ...current, id: 'rule-2', deliveryZoneId: 'zone-101', zoneName: 'West District', cityName: giza.name }
+  value.setQueryData(['geography', 'cities'], { items: [cairo, giza], page: 0, size: 100, total: 2 })
+  value.setQueryData(['geography', 'zones', cairo.id], { items: [cairoZone], page: 0, size: 100, total: 1 })
+  value.setQueryData(['geography', 'zones', giza.id], { items: [{ ...cairoZone, id: 'zone-2', cityId: giza.id, name: 'First District' }], page: 0, size: 100, total: 101 })
+  value.setQueryData(queryKeys.deliveryRules('r1', 'b1'), { items: [current, remote], page: 0, size: 100, total: 2 })
+  const update = vi.spyOn(restaurantOperationsApi, 'updateDeliveryRule').mockResolvedValue({ ...remote, version: 3 })
+  renderApp(<App />, value, ['/restaurant/delivery'])
+
+  expect(await screen.findByRole('heading', { name: 'Maadi, Cairo' })).toBeInTheDocument()
+  const outOfPage = screen.getByRole('heading', { name: 'West District, Giza' }).closest('article')!
+  fireEvent.click(within(outOfPage).getByRole('button', { name: 'Edit' }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'City' }), { target: { value: giza.id } })
+  expect(screen.getAllByText('West District, Giza')).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Save rule' }))
+  await waitFor(() => expect(update).toHaveBeenCalledWith('r1', 'b1', remote.deliveryZoneId, expect.anything(), 2))
 })
 
 it('refreshes a stale Branch editor to the authoritative version without retrying', async () => {
@@ -288,7 +315,7 @@ it('closes the previous Restaurant editor and never submits its context after a 
 it('closes a delivery editor when its Branch changes', async () => {
   const twoBranches = [{ ...contexts[0], branches: [...contexts[0].branches, { branchId: 'b2', branchName: 'Zamalek', branchStatus: 'ACTIVE', operationalState: 'OPEN' }] }]
   const value = client(owner, twoBranches)
-  value.setQueryData(['geography', 'cities'], { items: [{ id: 'city1', cityId: null, name: 'Cairo', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 }); value.setQueryData(['geography', 'zones', 'city1'], { items: [{ id: 'z1', cityId: 'city1', name: 'Maadi Zone', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 }); value.setQueryData(queryKeys.deliveryRules('r1', 'b1'), { items: [{ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', currency: 'EGP', rule: { deliveryFee: 15, minimumOrder: 75, etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 2, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 }); value.setQueryData(queryKeys.deliveryRules('r1', 'b2'), { items: [], page: 0, size: 100, total: 0 })
+  value.setQueryData(['geography', 'cities'], { items: [{ id: 'city1', cityId: null, name: 'Cairo', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 }); value.setQueryData(['geography', 'zones', 'city1'], { items: [{ id: 'z1', cityId: 'city1', name: 'Maadi Zone', active: true, version: 0, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 }); value.setQueryData(queryKeys.deliveryRules('r1', 'b1'), { items: [{ id: 'd1', branchId: 'b1', deliveryZoneId: 'z1', zoneName: 'Maadi Zone', cityName: 'Cairo', currency: 'EGP', rule: { deliveryFee: 15, minimumOrder: 75, etaMinMinutes: 20, etaMaxMinutes: 35, enabled: true }, version: 2, createdAt: '', updatedAt: '' }], page: 0, size: 100, total: 1 }); value.setQueryData(queryKeys.deliveryRules('r1', 'b2'), { items: [], page: 0, size: 100, total: 0 })
   renderApp(<App />, value, ['/restaurant/delivery']); fireEvent.click(await screen.findByRole('button', { name: 'Edit' })); expect(screen.getByRole('heading', { name: 'Edit zone rule' })).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Branch'), { target: { value: 'b2' } })
   expect(screen.getByRole('heading', { name: 'Add zone rule' })).toBeInTheDocument()

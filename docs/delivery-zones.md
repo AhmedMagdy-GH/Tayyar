@@ -60,6 +60,10 @@ invalid data 400; duplicate definitions/relationships and stale versions 409.
 Create returns 201. Updates use PUT full replacement rather than ambiguous partial
 patch semantics. No DELETE endpoints are offered for geography or branch rules.
 
+Branch rule responses include the zone and city names alongside the immutable
+`deliveryZoneId`. Configured rules retain their labels when the current city
+selector or a geography results page omits the configured zone.
+
 City create:
 
 ```json

@@ -453,7 +453,9 @@ class DeliveryZonesIT extends PostgresIntegrationTest {
         var a = area();
         var first = enable(a);
         assertThat(first.get("currency").asText()).isEqualTo("EGP");
-        UUID secondZone = id(zone(a.f().admin(), a.city(), "Other zone"));
+        assertThat(first.get("zoneName").asText()).isEqualTo("Nasr Street");
+        var anotherCity = city(a.f().admin(), "Second City " + UUID.randomUUID());
+        UUID secondZone = id(zone(a.f().admin(), id(anotherCity), "Other zone"));
         body(
                 a.f().browser()
                         .send(
@@ -482,6 +484,14 @@ class DeliveryZonesIT extends PostgresIntegrationTest {
                         200);
         assertThat(list.get("total").asInt()).isEqualTo(2);
         assertThat(list.get("items").size()).isEqualTo(1);
+        var fullList = body(a.f().browser().send(
+                "GET", path(a.f()) + "/" + a.branch() + "/delivery-zones", null), 200);
+        var byZone = new HashMap<String, JsonNode>();
+        fullList.get("items").forEach(row -> byZone.put(row.get("deliveryZoneId").asText(), row));
+        assertThat(byZone.get(a.zone().toString()).get("zoneName").asText()).isEqualTo("Nasr Street");
+        var secondRule = byZone.get(secondZone.toString());
+        assertThat(secondRule.get("zoneName").asText()).isEqualTo("Other zone");
+        assertThat(secondRule.get("cityName").asText()).isEqualTo(anotherCity.get("name").asText());
         body(
                 a.f().browser()
                         .send(

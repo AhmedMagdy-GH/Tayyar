@@ -39,6 +39,8 @@ public final class DeliveryDtos {
             UUID id,
             UUID branchId,
             UUID deliveryZoneId,
+            String zoneName,
+            String cityName,
             String currency,
             RuleInput rule,
             long version,

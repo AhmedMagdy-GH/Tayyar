@@ -121,9 +121,9 @@ public class DeliveryService {
     public Page<RuleView> rules(
             UUID restaurant, UUID branch, SessionPrincipal actor, Window window) {
         branches.details(restaurant, branch, actor);
-        var rows = rules.findByBranchId(branch, page(window));
+        var rows = rules.findLocated(branch, page(window));
         return new Page<>(
-                rows.map(BranchDeliveryZone::view).getContent(),
+                rows.map(BranchDeliveryZoneRepository.LocatedRule::view).getContent(),
                 window.page(),
                 window.size(),
                 rows.getTotalElements());
@@ -135,18 +135,20 @@ public class DeliveryService {
         branches.details(restaurant, branch, actor);
         if (!zones.existsById(zone)) throw DeliveryException.missing();
         try {
-            return rules.saveAndFlush(new BranchDeliveryZone(branch, zone, input, clock.instant()))
-                    .view();
+            rules.saveAndFlush(new BranchDeliveryZone(branch, zone, input, clock.instant()));
         } catch (DataIntegrityViolationException ex) {
             throw DeliveryException.conflict();
         }
+        return locatedRule(branch, zone);
     }
 
     public RuleView rule(UUID restaurant, UUID branch, UUID zone, SessionPrincipal actor) {
         branches.details(restaurant, branch, actor);
-        return rules.findByBranchIdAndDeliveryZoneId(branch, zone)
-                .orElseThrow(DeliveryException::missing)
-                .view();
+        return locatedRule(branch, zone);
+    }
+
+    private RuleView locatedRule(UUID branch, UUID zone) {
+        return rules.findLocated(branch, zone).orElseThrow(DeliveryException::missing).view();
     }
 
     @Transactional
@@ -157,7 +159,7 @@ public class DeliveryService {
         row.touch(input.version(), clock.instant());
         row.edit(input.rule());
         rules.flush();
-        return row.view();
+        return locatedRule(branch, zone);
     }
 
     private PageRequest page(Window window) {

@@ -50,11 +50,13 @@ public class BranchDeliveryZone extends DeliveryRecord {
         enabled = input.enabled();
     }
 
-    RuleView view() {
+    RuleView view(String zoneName, String cityName) {
         return new RuleView(
                 id,
                 branchId,
                 deliveryZoneId,
+                zoneName,
+                cityName,
                 "EGP",
                 new RuleInput(deliveryFee, minimumOrder, etaMinMinutes, etaMaxMinutes, enabled),
                 version,

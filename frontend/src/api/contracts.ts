@@ -405,7 +405,7 @@ export type BranchSchedule = { weekly: WeeklyHours[]; special: SpecialHours[]; v
 
 export type BranchProfileInput = Omit<BranchProfile, 'latitude' | 'longitude'> & { latitude: string | null; longitude: string | null }
 export type DeliveryRuleInput = { deliveryFee: string; minimumOrder: string; etaMinMinutes: number; etaMaxMinutes: number; enabled: boolean }
-export type DeliveryRule = { id: string; branchId: string; deliveryZoneId: string; currency: string; rule: Omit<DeliveryRuleInput, 'deliveryFee' | 'minimumOrder'> & { deliveryFee: DecimalJson; minimumOrder: DecimalJson }; version: number; createdAt: string; updatedAt: string }
+export type DeliveryRule = { id: string; branchId: string; deliveryZoneId: string; zoneName: string; cityName: string; currency: string; rule: Omit<DeliveryRuleInput, 'deliveryFee' | 'minimumOrder'> & { deliveryFee: DecimalJson; minimumOrder: DecimalJson }; version: number; createdAt: string; updatedAt: string }
 export type Geography = { id: string; cityId: string | null; name: string; active: boolean; version: number; createdAt: string; updatedAt: string }
 
 export type RestaurantStaff = {
