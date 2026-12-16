@@ -38,6 +38,24 @@ it('requires explicit confirmation before replacing a cross-branch cart', async 
   await waitFor(() => expect(cartApi.replace).toHaveBeenCalledWith({ branchId: 'b2', menuItemId: 'i2', quantity: 1, cartId: 'c1', cartVersion: 6 }))
 })
 
+it('uses the selected branch availability rather than the restaurant aggregate', async () => {
+  const closed = { ...branch, id: 'closed', name: 'Closed branch', openNow: false, state: 'CLOSED' }
+  const paused = { ...branch, id: 'paused', name: 'Paused branch', openNow: false, state: 'PAUSED' }
+  vi.spyOn(discoveryApi, 'menu').mockResolvedValue(menu)
+  setup([branch, closed, paused])
+  expect(screen.getByText('Open now')).toBeInTheDocument()
+
+  const select = screen.getByRole('combobox', { name: /Ordering from/i })
+  fireEvent.change(select, { target: { value: closed.id } })
+  expect(screen.getByText('Closed')).toBeInTheDocument()
+  expect(screen.queryByText('Open now')).not.toBeInTheDocument()
+
+  fireEvent.change(select, { target: { value: paused.id } })
+  expect(screen.getByText('Paused')).toBeInTheDocument()
+  fireEvent.change(select, { target: { value: branch.id } })
+  expect(screen.getByText('Open now')).toBeInTheDocument()
+})
+
 it('shows a serviceable branch menu without order controls when fulfillment is unsupported', () => {
   setup([{ ...branch, supportsCheckout: false }])
   expect(screen.getByText(/cannot fulfill orders through Tayyar/i)).toBeInTheDocument()
