@@ -156,7 +156,9 @@ API/probe paths. Metrics, Prometheus, aggregate health, and other management rou
 network-restricted in addition to ADMIN authentication. A future internal scraper may use
 `/actuator/prometheus` with an approved internal identity. No monitoring server is deployed.
 
-## Provider-neutral deployment contract
+## Deployment contract
+
+The proposed AWS target, prerequisites, and unverified recovery gates are documented in the [AWS operations runbook](aws-operations.md).
 
 A future target must provide:
 
@@ -185,7 +187,7 @@ docker compose run --rm --no-deps --entrypoint java backend -version
 docker image inspect tayyar-backend:local
 docker history --no-trunc tayyar-backend:local
 
-# Only the JAR and compiled probe should appear
+# Expect the JAR, compiled probe, and verified RDS certificate bundle.
 docker compose run --rm --no-deps --entrypoint sh backend -c "find /opt/tayyar -maxdepth 3 -type f -print"
 
 # Expected output: f (runtime role cannot CREATE in public schema)

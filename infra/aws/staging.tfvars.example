@@ -1,0 +1,13 @@
+environment             = "staging"
+account_id              = "111122223333"
+region                  = "eu-central-1"
+availability_zones      = ["eu-central-1a", "eu-central-1b"]
+network_cidr            = "10.90.0.0/16"
+certificate_arn         = "arn:aws:acm:eu-central-1:111122223333:certificate/00000000-0000-0000-0000-000000000001"
+runtime_secret_arn      = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/runtime-example"
+migration_secret_arn    = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/migration-example"
+database_instance_class = "db.t4g.medium"
+database_engine_version = "18.1"
+database_storage_gib    = 30
+alarm_topic_arn         = "arn:aws:sns:eu-central-1:111122223333:tayyar-staging-operations"
+enable_services         = false

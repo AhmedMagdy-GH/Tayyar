@@ -1,0 +1,74 @@
+name: AWS release preflight
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    uses: ./.github/workflows/ci.yml
+
+  infrastructure:
+    name: Terraform format, validation, and mocked release plans
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infra/aws
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.1'
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate
+      - run: terraform test
+
+  images:
+    name: Build and scan immutable release candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: application
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+      - name: Scan the frontend lockfile
+        working-directory: frontend
+        run: npm audit --audit-level=high --ignore-scripts
+      - name: Package frontend and backend
+        run: |
+          docker build --tag "tayyar/frontend:$GITHUB_SHA" frontend
+          docker build --tag "tayyar/backend:$GITHUB_SHA" backend
+      - name: Scan frontend OS and library packages
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: tayyar/frontend:${{ github.sha }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Scan backend OS and library packages
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: tayyar/backend:${{ github.sha }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Verify the frontend container responds with its read-only root
+        run: |
+          docker run --detach --name tayyar-release-frontend --read-only --tmpfs /tmp:rw,mode=1777 \
+            --publish 127.0.0.1:18099:8080 "tayyar/frontend:$GITHUB_SHA"
+          trap 'docker stop tayyar-release-frontend' EXIT
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 http://127.0.0.1:18099/healthz
+          curl --fail --silent --show-error http://127.0.0.1:18099/ > /tmp/tayyar-release-index.html
+          test -s /tmp/tayyar-release-index.html
