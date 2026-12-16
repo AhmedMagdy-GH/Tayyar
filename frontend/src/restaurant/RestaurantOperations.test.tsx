@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { App } from '../app/App'
 import { ApiError } from '../api/client'
@@ -148,6 +148,32 @@ it('renders a real delivery Zone rule for editing', async () => {
   expect(screen.getByText(/15 EGP fee · 75 EGP minimum/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('heading', { name: 'Edit zone rule' })).toBeInTheDocument()
+})
+
+it('shows a failed branch operation and retains the authoritative branch status', async () => {
+  const update = vi.spyOn(restaurantOperationsApi, 'updateBranchOperation').mockRejectedValue(new ApiError('Pause declined', 409))
+  vi.spyOn(restaurantOperationsApi, 'branches').mockResolvedValue({ items: [branch], page: 0, size: 100, total: 1 })
+  const value = client(owner, contexts.slice(0, 1))
+  value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+  renderApp(<App />, value, ['/restaurant/branches'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Pause declined')
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled()
+  expect(update).toHaveBeenCalledTimes(1)
+})
+
+it('reports failed membership removal inside the confirmation dialog', async () => {
+  const remove = vi.spyOn(restaurantOperationsApi, 'removeStaff').mockRejectedValue(new TypeError('Lost connection'))
+  const value = client(owner, contexts.slice(0, 1))
+  value.setQueryData(queryKeys.staff('r1'), { items: [member], page: 0, size: 100, total: 1 })
+  value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+  renderApp(<App />, value, ['/restaurant/staff'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove membership' }))
+  const dialog = screen.getByRole('alertdialog')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove membership' }))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not remove this staff membership.')
+  expect(dialog).toBeInTheDocument()
+  expect(remove).toHaveBeenCalledTimes(1)
 })
 
 it('normalizes numeric Branch coordinates to strings and saves them unchanged', async () => {
