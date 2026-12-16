@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowLeft, Building2, Check, Edit3, Home, MapPin, Plus, Trash2, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { queryKeys } from '../api/queryKeys'
 import { AppHeader } from '../components/AppHeader'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { handleDialogKeyboard } from '../components/dialogKeyboard'
+import { useDialogFocus } from '../components/useDialogFocus'
 import { ErrorState } from '../components/States'
 import { useAddresses } from '../hooks/useCustomer'
 
@@ -30,7 +31,7 @@ function AddressForm({ address, zones, pending, error, onClose, onSubmit }: { ad
   const [draft, setDraft] = useState(() => draftFrom(address))
   const firstRef = useRef<HTMLInputElement>(null)
   const errors = fieldErrors(error)
-  useEffect(() => { firstRef.current?.focus() }, [])
+  useDialogFocus(firstRef)
   const set = (field: keyof AddressDraft, value: string) => setDraft((current) => ({ ...current, [field]: value }))
   const input = (field: keyof AddressDraft, label: string, required = false, options: { maxLength?: number; autoComplete?: string } = {}) => <label className={`form-field ${field === 'instructions' ? 'address-field--wide' : ''}`}><span>{label}{!required && <small>Optional</small>}</span><span className="form-control"><input ref={field === 'label' ? firstRef : undefined} value={draft[field] ?? ''} onChange={(event) => set(field, event.target.value)} required={required} maxLength={options.maxLength} autoComplete={options.autoComplete} aria-invalid={Boolean(errors[field] || errors[`profile.${field}`])} /></span>{(errors[field] || errors[`profile.${field}`]) && <em role="alert">{errors[field] || errors[`profile.${field}`]}</em>}</label>
 
