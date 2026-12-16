@@ -60,6 +60,11 @@ public class DiscoveryController {
                 p.bool("availableOnly", false));
     }
 
+    @GetMapping("/delivery-zones/selection")
+    public List<Zone> selectedZones(@RequestParam("zoneId") List<UUID> ids) {
+        return service.selectedZones(ids);
+    }
+
     @GetMapping("/delivery-zones")
     public Page<Zone> zones(@RequestParam MultiValueMap<String, String> params) {
         var p = new DiscoveryParameters(params, Set.of("cityId", "page", "size"));

@@ -171,6 +171,31 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
         return http.send(r.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    @Test
+    void returnsAnExistingZoneIndependentlyOfTheFirstHundredOptions() throws Exception {
+        jdbc.update("""
+                INSERT INTO delivery_zones(id,city_id,name,active,created_at,updated_at)
+                SELECT gen_random_uuid(), ?, 'Earlier Area ' || number, true, now(), now()
+                FROM generate_series(1,100) AS number
+                """, city);
+        String options = "/discovery/delivery-zones?cityId=" + city + "&size=100&page=";
+        var first = body(get(options + "0"), 200);
+        assertThat(first.get("total").asLong()).isEqualTo(101);
+        assertThat(first.get("items").size()).isEqualTo(100);
+        assertThat(body(get(options + "1"), 200).get("items").get(0).get("id").asText())
+                .isEqualTo(zone.toString());
+
+        String selection = "/discovery/delivery-zones/selection?zoneId=" + zone;
+        var selected = body(get(selection + "&zoneId=" + UUID.randomUUID()), 200);
+        assertThat(selected.size()).isEqualTo(1);
+        assertThat(selected.get(0).get("id").asText()).isEqualTo(zone.toString());
+        assertThat(selected.get(0).get("name").asText()).isEqualTo("Selected area");
+        String repeated = String.join("", Collections.nCopies(100, "&zoneId=" + zone));
+        body(get(selection + repeated), 400);
+        jdbc.update("UPDATE delivery_zones SET active=false WHERE id=?", zone);
+        assertThat(body(get(selection), 200).size()).isZero();
+    }
+
     JsonNode body(HttpResponse<String> r, int status) throws Exception {
         assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
         return json.readTree(r.body());

@@ -359,14 +359,24 @@ ORDER BY totals.category_id,r.rn
                                 + " :offset",
                         p,
                         (r, n) ->
-                                new Counted<>(new Zone(
-                                        r.getObject("id", UUID.class),
-                                        r.getString("name"),
-                                        r.getObject("city_id", UUID.class),
-                                        r.getString("city_name")), r.getLong("total_count")));
+                                new Counted<>(mapZone(r), r.getLong("total_count")));
         long total = counted.isEmpty() && w.offset() > 0
                 ? jdbc.queryForObject("SELECT count(*)" + from, p, Long.class)
                 : counted.isEmpty() ? 0 : counted.getFirst().total();
         return new Page<>(counted.stream().map(Counted::value).toList(), w.page(), w.size(), total);
+    }
+    List<Zone> selectedZones(List<UUID> ids) {
+        return jdbc.query(
+                """
+                SELECT z.id,z.name,z.city_id,c.name AS city_name
+                FROM delivery_zones z JOIN cities c ON c.id=z.city_id
+                WHERE z.active AND c.active AND z.id IN (:ids)
+                ORDER BY lower(c.name),lower(z.name),z.id
+                """, Map.of("ids", ids), (row, index) -> mapZone(row));
+    }
+
+    private Zone mapZone(ResultSet row) throws SQLException {
+        return new Zone(row.getObject("id", UUID.class), row.getString("name"),
+                row.getObject("city_id", UUID.class), row.getString("city_name"));
     }
 }

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 import { addressApi } from '../api/addresses'
+import { discoveryApi } from '../api/discovery'
 import type { Address, CurrentUser } from '../api/contracts'
 import { queryKeys } from '../api/queryKeys'
 import { renderApp, testClient } from '../test/helpers'
@@ -9,12 +10,14 @@ import { AddressesPage } from './AddressesPage'
 const user: CurrentUser = { id: 'u', fullName: 'Mona', email: 'mona@example.com', phone: null, status: 'ACTIVE', emailVerified: false, roles: ['CUSTOMER'] }
 const address: Address = { id: 'a1', profile: { label: 'Work', street: 'Tahrir Street', building: '12', floor: null, apartment: null, landmark: null, instructions: null, city: 'Cairo', region: null, postalCode: null, countryCode: 'EG', latitude: null, longitude: null }, deliveryZoneId: null, isDefault: false, version: 4, createdAt: '', updatedAt: '' }
 
+afterEach(() => vi.restoreAllMocks())
+
 it('uses the address version when setting a real default address', async () => {
   const client = testClient()
   client.setQueryData(queryKeys.currentUser, user)
   client.setQueryData(queryKeys.cart, undefined)
   client.setQueryData(queryKeys.addresses, { items: [address], page: 0, size: 100, total: 1 })
-  client.setQueryData(queryKeys.zones, { items: [], page: 0, size: 100, total: 0 })
+  client.setQueryData(queryKeys.zones, { pages: [{ items: [], page: 0, size: 100, total: 0 }], pageParams: [0] })
   vi.spyOn(addressApi, 'setDefault').mockResolvedValue({ ...address, isDefault: true, version: 5 })
   vi.spyOn(addressApi, 'list').mockResolvedValue({ items: [{ ...address, isDefault: true, version: 5 }], page: 0, size: 100, total: 1 })
   renderApp(<AddressesPage />, client, ['/addresses'])
@@ -28,7 +31,8 @@ it('retries a zoned create as one write when the server rejects the zone', async
   client.setQueryData(queryKeys.currentUser, user)
   client.setQueryData(queryKeys.addresses, { items: [address], page: 0, size: 100, total: 1 })
   client.setQueryData(queryKeys.zones, {
-    items: [{ id: 'zone-1', name: 'Downtown', cityName: 'Cairo' }], page: 0, size: 100, total: 1,
+    pages: [{ items: [{ id: 'zone-1', name: 'Downtown', cityId: 'city-1', cityName: 'Cairo' }], page: 0, size: 100, total: 1 }],
+    pageParams: [0],
   })
   const zonedCreate = vi.spyOn(addressApi, 'createWithZone')
     .mockRejectedValueOnce(new Error('Zone rejected'))
@@ -52,14 +56,13 @@ it('retries a zoned create as one write when the server rejects the zone', async
   expect(zonedCreate).toHaveBeenLastCalledWith(expect.objectContaining({ label: 'Home' }), 'zone-1')
   expect(create).not.toHaveBeenCalled()
   expect(setZone).not.toHaveBeenCalled()
-  vi.restoreAllMocks()
 })
 
 it('returns focus to address and confirmation triggers after keyboard dismissal', () => {
   const client = testClient()
   client.setQueryData(queryKeys.currentUser, user)
   client.setQueryData(queryKeys.addresses, { items: [address], page: 0, size: 100, total: 1 })
-  client.setQueryData(queryKeys.zones, { items: [], page: 0, size: 100, total: 0 })
+  client.setQueryData(queryKeys.zones, { pages: [{ items: [], page: 0, size: 100, total: 0 }], pageParams: [0] })
   renderApp(<AddressesPage />, client, ['/addresses'])
 
   const edit = screen.getByRole('button', { name: 'Edit' })
@@ -79,4 +82,27 @@ it('returns focus to address and confirmation triggers after keyboard dismissal'
   fireEvent.keyDown(cancel, { key: 'Escape' })
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(remove).toHaveFocus()
+})
+
+it('resolves an existing saved zone without fetching later options pages', async () => {
+  const client = testClient()
+  client.setQueryData(queryKeys.currentUser, user)
+  const selected = { id: 'zone-101', name: 'Last Zone', cityId: 'city-1', cityName: 'Cairo' }
+  client.setQueryData(queryKeys.addresses, {
+    items: [{ ...address, deliveryZoneId: selected.id }], page: 0, size: 100, total: 1,
+  })
+  const zones = vi.spyOn(discoveryApi, 'zones').mockResolvedValue({
+    items: [{ ...selected, id: 'zone-1', name: 'First Zone' }], page: 0, size: 100, total: 101,
+  })
+  const selection = vi.spyOn(discoveryApi, 'selectedZones').mockResolvedValue([selected])
+  renderApp(<AddressesPage />, client, ['/addresses'])
+
+  expect(await screen.findByText('Managed zone: Last Zone')).toBeInTheDocument()
+  expect(selection).toHaveBeenCalledWith([selected.id])
+  expect(zones).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(await screen.findByRole('option', { name: 'Last Zone, Cairo' })).toBeInTheDocument()
+  expect(screen.getByLabelText(/^Delivery zone/)).toHaveValue(selected.id)
+  expect(zones).toHaveBeenCalledOnce()
+  expect(zones).toHaveBeenLastCalledWith(0)
 })

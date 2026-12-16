@@ -12,7 +12,7 @@ authorization unchanged. Discovery never serializes persistence entities,
 applications, memberships, owners, staff, customer addresses, versions, audit
 timestamps or administrative status history.
 
-All collections use `{items,page,size,total}`. Page defaults to 0, size to 20,
+Paginated collections use `{items,page,size,total}`. Page defaults to 0, size to 20,
 maximum page is 10000 and maximum size is 100. Sort values are uppercase enum values.
 Unknown, repeated, malformed or oversized query parameters return 400.
 
@@ -23,6 +23,7 @@ Unknown, repeated, malformed or oversized query parameters return 400.
 | GET | `/discovery/restaurants/{restaurantId}/branches` | Return available branch choices; no implicit branch selection |
 | GET | `/discovery/restaurants/{restaurantId}/branches/{branchId}/menu` | Return the branch's active effective menu |
 | GET | `/discovery/delivery-zones` | Public, active city/zone identifiers for location selection |
+| GET | `/discovery/delivery-zones/selection` | Active public labels for up to 100 repeated `zoneId` parameters, returned as an array. Unknown and inactive IDs are omitted. |
 
 Restaurant and branch query parameters are `query`, `zoneId`, `addressId`,
 `openNow`, `maxDeliveryFee`, `maxMinimumOrder`, `categoryId`, `availableOnly`,

@@ -14,6 +14,7 @@ export const queryKeys = {
   review: (orderId: string) => ['customer', 'reviews', orderId] as const,
   publicReviews: (restaurantId: string, page: number) => ['discovery', 'restaurants', restaurantId, 'reviews', page] as const,
   zones: ['discovery', 'delivery-zones'] as const,
+  selectedZones: (ids: string[]) => ['customer', 'addresses', 'selected-zones', ids] as const,
   restaurantContext: ['restaurant-operations', 'context'] as const,
   restaurant: (restaurantId: string) => ['restaurant-operations', restaurantId, 'restaurant'] as const,
   branches: (restaurantId: string) => ['restaurant-operations', restaurantId, 'branches'] as const,

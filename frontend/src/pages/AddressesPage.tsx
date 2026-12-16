@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowLeft, Building2, Check, Edit3, Home, MapPin, Plus, Trash2, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { addressApi } from '../api/addresses'
-import type { Address, AddressProfile } from '../api/contracts'
+import type { Address, AddressProfile, Zone } from '../api/contracts'
 import { fieldErrors, safeErrorMessage } from '../api/errors'
 import { discoveryApi } from '../api/discovery'
 import { queryKeys } from '../api/queryKeys'
@@ -13,6 +13,8 @@ import { handleDialogKeyboard } from '../components/dialogKeyboard'
 import { useDialogFocus } from '../components/useDialogFocus'
 import { ErrorState } from '../components/States'
 import { useAddresses } from '../hooks/useCustomer'
+import { useDeliveryZones, type ZonePaging } from '../hooks/useDeliveryZones'
+import { ZonePagingButton } from '../components/ZonePagingButton'
 
 type AddressDraft = Omit<AddressProfile, 'latitude' | 'longitude'> & { deliveryZoneId: string }
 const emptyDraft: AddressDraft = { label: '', street: '', building: '', floor: '', apartment: '', landmark: '', instructions: '', city: '', region: '', postalCode: '', countryCode: 'EG', deliveryZoneId: '' }
@@ -27,7 +29,7 @@ function profileFrom(draft: AddressDraft, existing?: Address): AddressProfile {
   return { label: draft.label, street: draft.street, building: draft.building, floor: nullable(draft.floor), apartment: nullable(draft.apartment), landmark: nullable(draft.landmark), instructions: nullable(draft.instructions), city: draft.city, region: nullable(draft.region), postalCode: nullable(draft.postalCode), countryCode: draft.countryCode.toUpperCase(), latitude: existing?.profile.latitude ?? null, longitude: existing?.profile.longitude ?? null }
 }
 
-function AddressForm({ address, zones, pending, error, onClose, onSubmit }: { address?: Address; zones: Array<{ id: string; name: string; cityName: string }>; pending: boolean; error?: unknown; onClose: () => void; onSubmit: (draft: AddressDraft) => void }) {
+function AddressForm({ address, zones, zonePaging, pending, error, onClose, onSubmit }: { address?: Address; zones: Zone[]; zonePaging: ZonePaging; pending: boolean; error?: unknown; onClose: () => void; onSubmit: (draft: AddressDraft) => void }) {
   const [draft, setDraft] = useState(() => draftFrom(address))
   const firstRef = useRef<HTMLInputElement>(null)
   const errors = fieldErrors(error)
@@ -51,7 +53,16 @@ function AddressForm({ address, zones, pending, error, onClose, onSubmit }: { ad
           {input('region', 'Region / governorate', false, { maxLength: 100, autoComplete: 'address-level1' })}
           {input('postalCode', 'Postal code', false, { maxLength: 20, autoComplete: 'postal-code' })}
           {input('countryCode', 'Country code', true, { maxLength: 2, autoComplete: 'country' })}
-          <label className="form-field"><span>Delivery zone <small>Manual selection</small></span><span className="form-control"><select value={draft.deliveryZoneId} onChange={(event) => set('deliveryZoneId', event.target.value)}><option value="">No managed zone</option>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}, {zone.cityName}</option>)}</select></span></label>
+          <div>
+            <label className="form-field"><span>Delivery zone <small>Manual selection</small></span><span className="form-control"><select value={draft.deliveryZoneId} onChange={(event) => set('deliveryZoneId', event.target.value)}>
+              <option value="">No managed zone</option>
+              {draft.deliveryZoneId && !zones.some(({ id }) => id === draft.deliveryZoneId) && (
+                <option value={draft.deliveryZoneId}>Current saved zone</option>
+              )}
+              {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}, {zone.cityName}</option>)}
+            </select></span></label>
+            <ZonePagingButton paging={zonePaging} />
+          </div>
           {input('instructions', 'Delivery instructions', false, { maxLength: 1000 })}
         </div>
         <p className="location-honesty"><AlertCircle size={15} /> Zones are selected manually. Tayyar does not infer or verify your physical location.</p>
@@ -63,9 +74,17 @@ function AddressForm({ address, zones, pending, error, onClose, onSubmit }: { ad
 
 export function AddressesPage() {
   const addresses = useAddresses()
-  const zones = useQuery({ queryKey: queryKeys.zones, queryFn: discoveryApi.zones })
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<Address | 'new' | null>(null)
+  const zones = useDeliveryZones(Boolean(editing))
+  const selectedZoneIds = [...new Set(addresses.data?.items.flatMap(({ deliveryZoneId }) =>
+    deliveryZoneId ? [deliveryZoneId] : []) ?? [])].sort()
+  const selectedZones = useQuery({
+    queryKey: queryKeys.selectedZones(selectedZoneIds),
+    queryFn: () => discoveryApi.selectedZones(selectedZoneIds),
+    enabled: selectedZoneIds.length > 0,
+  })
+  for (const selected of selectedZones.data ?? []) zones.byId.set(selected.id, selected)
   const [deleting, setDeleting] = useState<Address | null>(null)
   const [notice, setNotice] = useState('')
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.addresses })
@@ -90,6 +109,6 @@ export function AddressesPage() {
     {addresses.isPending && <div className="session-loading" role="status"><span className="loader" /> Loading addresses…</div>}
     {addresses.isError && <ErrorState title="We couldn’t load your addresses" onRetry={() => void addresses.refetch()} />}
     {addresses.data?.items.length === 0 && <div className="empty-cart"><span><Home size={28} /></span><h2>No saved addresses yet</h2><p>Add your first address. It will become the default automatically.</p><button className="primary-button" type="button" onClick={() => setEditing('new')}><Plus size={17} /> Add address</button></div>}
-    <div className="address-grid">{addresses.data?.items.map((address) => <article className={`address-card ${address.isDefault ? 'address-card--default' : ''}`} key={address.id}><header><span><Building2 size={19} /></span><div><h2>{address.profile.label}</h2>{address.isDefault && <em><Check size={12} /> Default</em>}</div></header><p>{address.profile.street}, Building {address.profile.building}{address.profile.floor ? `, Floor ${address.profile.floor}` : ''}{address.profile.apartment ? `, Apt ${address.profile.apartment}` : ''}</p><p>{address.profile.city}{address.profile.region ? `, ${address.profile.region}` : ''} · {address.profile.countryCode}</p><small>{address.deliveryZoneId ? `Managed zone: ${zones.data?.items.find((zone) => zone.id === address.deliveryZoneId)?.name ?? 'Assigned'}` : 'No managed delivery zone selected'}</small><footer>{!address.isDefault && <button type="button" onClick={() => makeDefault.mutate(address)} disabled={makeDefault.isPending}>Make default</button>}<button type="button" onClick={() => { save.reset(); setEditing(address) }}><Edit3 size={15} /> Edit</button><button type="button" className="danger-link" onClick={() => setDeleting(address)}><Trash2 size={15} /> Delete</button></footer></article>)}</div>
-  </main>{editing && <AddressForm address={editing === 'new' ? undefined : editing} zones={zones.data?.items ?? []} pending={save.isPending} error={save.error} onClose={() => setEditing(null)} onSubmit={(draft) => save.mutate(draft)} />}{deleting && <ConfirmDialog title={`Delete ${deleting.profile.label}?`} description="This saved address will be removed from your account. Other addresses are not affected." confirmLabel="Delete address" pending={remove.isPending} onCancel={() => setDeleting(null)} onConfirm={() => remove.mutate(deleting)} />}</div>
+    <div className="address-grid">{addresses.data?.items.map((address) => <article className={`address-card ${address.isDefault ? 'address-card--default' : ''}`} key={address.id}><header><span><Building2 size={19} /></span><div><h2>{address.profile.label}</h2>{address.isDefault && <em><Check size={12} /> Default</em>}</div></header><p>{address.profile.street}, Building {address.profile.building}{address.profile.floor ? `, Floor ${address.profile.floor}` : ''}{address.profile.apartment ? `, Apt ${address.profile.apartment}` : ''}</p><p>{address.profile.city}{address.profile.region ? `, ${address.profile.region}` : ''} · {address.profile.countryCode}</p><small>{address.deliveryZoneId ? `Managed zone: ${zones.byId.get(address.deliveryZoneId)?.name ?? 'Assigned'}` : 'No managed delivery zone selected'}</small><footer>{!address.isDefault && <button type="button" onClick={() => makeDefault.mutate(address)} disabled={makeDefault.isPending}>Make default</button>}<button type="button" onClick={() => { save.reset(); setEditing(address) }}><Edit3 size={15} /> Edit</button><button type="button" className="danger-link" onClick={() => setDeleting(address)}><Trash2 size={15} /> Delete</button></footer></article>)}</div>
+  </main>{editing && <AddressForm address={editing === 'new' ? undefined : editing} zones={Array.from(zones.byId.values())} zonePaging={zones.paging} pending={save.isPending} error={save.error} onClose={() => setEditing(null)} onSubmit={(draft) => save.mutate(draft)} />}{deleting && <ConfirmDialog title={`Delete ${deleting.profile.label}?`} description="This saved address will be removed from your account. Other addresses are not affected." confirmLabel="Delete address" pending={remove.isPending} onCancel={() => setDeleting(null)} onConfirm={() => remove.mutate(deleting)} />}</div>
 }

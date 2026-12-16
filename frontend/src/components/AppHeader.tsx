@@ -9,10 +9,13 @@ import { queryKeys } from '../api/queryKeys'
 import type { Zone } from '../api/contracts'
 import { useAddresses, useCart, useCurrentUser, useUnreadNotifications } from '../hooks/useCustomer'
 import { BrandLogo } from './BrandLogo'
+import type { ZonePaging } from '../hooks/useDeliveryZones'
+import { ZonePagingButton } from './ZonePagingButton'
 
 type Props = {
   demo?: boolean
   zones?: Zone[]
+  zonePaging?: ZonePaging
   zoneId?: string
   onZoneChange?: (id: string) => void
   search?: string
@@ -20,7 +23,7 @@ type Props = {
   searchPlaceholder?: string
 }
 
-export function AppHeader({ demo = false, zones = [], zoneId, onZoneChange, search, onSearch, searchPlaceholder = 'Search restaurants, dishes, or cuisines' }: Props) {
+export function AppHeader({ demo = false, zones = [], zoneId, zonePaging, onZoneChange, search, onSearch, searchPlaceholder = 'Search restaurants, dishes, or cuisines' }: Props) {
   const session = useCurrentUser()
   const authenticated = Boolean(session.data)
   const addresses = useAddresses(authenticated)
@@ -65,7 +68,10 @@ export function AppHeader({ demo = false, zones = [], zoneId, onZoneChange, sear
       <BrandLogo demo={demo} />
       <div className="address-picker"><MapPin size={18} aria-hidden="true" />
         {authenticated ? <label><span>Deliver to</span><select aria-label="Saved delivery address" value={defaultAddress?.id ?? ''} onChange={(event) => { const selected = addresses.data?.items.find((entry) => entry.id === event.target.value); if (selected && !selected.isDefault) defaultMutation.mutate({ id: selected.id, version: selected.version }) }} disabled={addresses.isPending || defaultMutation.isPending}><option value="">{addresses.isPending ? 'Loading addresses…' : 'Choose saved address'}</option>{addresses.data?.items.map((address) => <option key={address.id} value={address.id}>{address.profile.label} · {address.profile.city}</option>)}</select></label>
-          : <label><span>Deliver to</span><select aria-label="Delivery area" value={zoneId ?? ''} onChange={(event) => onZoneChange?.(event.target.value)} disabled={!onZoneChange}><option value="">Choose delivery area</option>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}, {zone.cityName}</option>)}</select></label>}
+          : <div>
+            <label><span>Deliver to</span><select aria-label="Delivery area" value={zoneId ?? ''} onChange={(event) => onZoneChange?.(event.target.value)} disabled={!onZoneChange}><option value="">Choose delivery area</option>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}, {zone.cityName}</option>)}</select></label>
+            <ZonePagingButton paging={zonePaging} />
+          </div>}
       </div>
       {onSearch && <label className="header-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Search restaurants</span><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={searchPlaceholder} /></label>}
       <nav className="header-actions" aria-label="Account shortcuts">

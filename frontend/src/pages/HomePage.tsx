@@ -1,5 +1,5 @@
 import { useDeferredValue, useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { nextPage } from '../utils/pagination'
 import { ArrowRight, ChevronRight, Sparkles } from 'lucide-react'
 import { AppHeader } from '../components/AppHeader'
@@ -8,9 +8,9 @@ import { FoodArt } from '../components/FoodArt'
 import { MobileNav } from '../components/MobileNav'
 import { RestaurantCard } from '../components/RestaurantCard'
 import { discoveryApi } from '../api/discovery'
-import { queryKeys } from '../api/queryKeys'
 import { demoPresentation, demoRestaurants, demoZones } from '../demo/data'
 import { useAddresses, useCurrentUser } from '../hooks/useCustomer'
+import { useDeliveryZones } from '../hooks/useDeliveryZones'
 
 const categories = [
   ['Burgers', '🍔'], ['Pizza', '🍕'], ['Chicken', '🍗'], ['Shawarma', '🥙'],
@@ -26,11 +26,7 @@ export function HomePage() {
   const addresses = useAddresses(Boolean(session.data))
   const defaultAddressId = addresses.data?.items.find((address) => address.isDefault)?.id
 
-  const zonesQuery = useQuery({
-    queryKey: queryKeys.zones,
-    queryFn: discoveryApi.zones,
-    enabled: !demo,
-  })
+  const zoneOptions = useDeliveryZones(!demo && !session.data)
   const restaurantsQuery = useInfiniteQuery({
     queryKey: ['restaurants', deferredSearch, zoneId, defaultAddressId],
     queryFn: ({ pageParam }) => discoveryApi.restaurants({ page: pageParam, query: deferredSearch, addressId: defaultAddressId, zoneId: defaultAddressId ? undefined : (zoneId || undefined) }),
@@ -39,7 +35,7 @@ export function HomePage() {
     enabled: !demo,
   })
 
-  const zones = demo ? demoZones : (zonesQuery.data?.items ?? [])
+  const zones = demo ? demoZones : Array.from(zoneOptions.byId.values())
   const baseRestaurants = demo ? demoRestaurants : (restaurantsQuery.data?.pages.flatMap((page) => page.items) ?? [])
   const restaurants = demo
     ? baseRestaurants.filter((restaurant) => `${restaurant.name} ${restaurant.description} ${demoPresentation[restaurant.id]?.cuisine ?? ''}`.toLowerCase().includes(deferredSearch.toLowerCase()))
@@ -52,7 +48,7 @@ export function HomePage() {
 
   return (
     <div className="page-shell">
-      <AppHeader demo={demo} zones={zones} zoneId={zoneId} onZoneChange={setZoneId} search={search} onSearch={setSearch} />
+      <AppHeader demo={demo} zones={zones} zonePaging={demo ? undefined : zoneOptions.paging} zoneId={zoneId} onZoneChange={setZoneId} search={search} onSearch={setSearch} />
       <main>
         {demo && <div className="shell notice-wrap"><DemoNotice /></div>}
         <section className="shell hero" aria-labelledby="hero-title">

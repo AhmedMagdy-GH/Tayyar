@@ -49,7 +49,12 @@ export const discoveryApi = {
     if (expectedVersion !== undefined && menu.version !== expectedVersion) throw new MenuVersionChanged()
     return menu
   },
-  zones() {
-    return request<Page<Zone>>('/discovery/delivery-zones?page=0&size=100')
+  zones(page = 0) {
+    return request<Page<Zone>>(`/discovery/delivery-zones?${params({ page, size: 100 })}`)
+  },
+  selectedZones(ids: string[]) {
+    const selection = new URLSearchParams()
+    ids.forEach((id) => selection.append('zoneId', id))
+    return request<Zone[]>(`/discovery/delivery-zones/selection?${selection}`)
   },
 }
