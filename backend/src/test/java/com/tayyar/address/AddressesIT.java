@@ -321,6 +321,24 @@ class AddressesIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void normalizesBlankOptionalTextOnCreateAndEdit() throws Exception {
+        var customer = account("CUSTOMER");
+        var input = profile();
+        input.put("apartment", "  ");
+        input.put("floor", "2");
+        var created = body(customer.browser().send("POST", BASE, input), 201);
+        assertThat(created.at("/profile/apartment").isNull()).isTrue();
+        assertThat(created.at("/profile/floor").asText()).isEqualTo("2");
+
+        input.put("floor", "\t");
+        var updated = body(customer.browser().send("PUT", BASE + "/" + id(created),
+                Map.of("profile", input, "version", created.get("version").asLong())), 200);
+        assertThat(updated.at("/profile/floor").isNull()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT floor FROM customer_addresses WHERE id=?", String.class,
+                id(created))).isNull();
+    }
+
+    @Test
     void defaultReplacementAdvancesBothVersionsAndRejectsStaleEdits() throws Exception {
         var customer = account("CUSTOMER");
         var first = create(customer);

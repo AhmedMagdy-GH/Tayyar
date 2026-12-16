@@ -172,7 +172,7 @@ requests; 403 covers role/CSRF denial and the existing suspended-account policy.
 Foreign/missing selected Cart or address identities use generic 404. Business and
 concurrency conflicts return 409 with actionable codes such as STALE_CART, EMPTY_CART,
 PRICE_RECONFIRMATION_REQUIRED, ITEM_UNAVAILABLE, BRANCH_NOT_ACCEPTING, DELIVERY_MODEL_UNAVAILABLE,
-ADDRESS_ZONE_REQUIRED, NOT_SERVICEABLE, MINIMUM_ORDER_NOT_MET and IDEMPOTENCY_MISMATCH.
+ADDRESS_ZONE_REQUIRED, INVALID_SAVED_ADDRESS, NOT_SERVICEABLE, MINIMUM_ORDER_NOT_MET and IDEMPOTENCY_MISMATCH.
 Existing Cart mutation privacy semantics can return 404 after the Cart is consumed.
 Every unsuccessful transaction preserves its pre-request Cart and purchase state.
 

@@ -31,6 +31,7 @@ function checkoutError(error: unknown) {
   if (code === 'QUOTE_CONFIRMATION_REQUIRED') return { message: 'Your checkout total changed. Review the new total before placing your order.', uncertain: false }
   if (code === 'PRICE_RECONFIRMATION_REQUIRED') return { message: 'A price changed. Review and explicitly confirm the current prices before checkout.', uncertain: false, refresh: true }
   if (code === 'PROMOTION_INELIGIBLE') return { message: 'That promotion cannot be applied to this order. Check the code or place the order without it.', uncertain: false }
+  if (code === 'INVALID_SAVED_ADDRESS') return { message: 'Edit this saved delivery address or choose another one before checkout.', uncertain: false }
   if (code === 'ADDRESS_ZONE_REQUIRED') return { message: 'Choose a managed delivery zone for this saved address before checkout.', uncertain: false }
   if (code === 'NOT_SERVICEABLE') return { message: 'This restaurant cannot deliver to the selected address. Choose another saved address.', uncertain: false }
   if (code === 'MINIMUM_ORDER_NOT_MET') return { message: 'This order is below the delivery minimum. Add more items to continue.', uncertain: false, refresh: true }

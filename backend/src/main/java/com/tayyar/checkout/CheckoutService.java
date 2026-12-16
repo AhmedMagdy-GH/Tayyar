@@ -202,6 +202,7 @@ public class CheckoutService {
                 .filter(candidate -> candidate.eligibility().serviceable())
                 .orElseThrow(() -> CheckoutException.conflict(
                         "NOT_SERVICEABLE", "Branch cannot deliver to the selected address zone"));
+        var snapshot = validateSavedAddress(address, delivery);
         var eligibility = delivery.eligibility();
         var fee = eligibility.deliveryFee();
         BigDecimal subtotal;
@@ -223,7 +224,7 @@ public class CheckoutService {
         try {
             var terms = CheckoutQuoteTerms.quote(actor.id(), input, address.version(), promotionCode,
                     subtotal, fee, discount);
-            return new Prepared(purchase, addressSnapshot(address, delivery), applied, terms, pricedAt);
+            return new Prepared(purchase, snapshot, applied, terms, pricedAt);
         } catch (OrderException exception) {
             throw totalOutOfRange();
         }
@@ -241,6 +242,14 @@ public class CheckoutService {
         } catch (CartException error) {
             if (error.status() == HttpStatus.NOT_FOUND) throw CheckoutException.missing();
             throw error;
+        }
+    }
+
+    private OrderDtos.AddressSnapshot validateSavedAddress(AddressDtos.View address, DeliveryDtos.CheckoutQuote quote) {
+        try {
+            return orders.validateAddressSnapshot(addressSnapshot(address, quote));
+        } catch (OrderException invalid) {
+            throw CheckoutException.conflict("INVALID_SAVED_ADDRESS", "Edit the saved delivery address before checkout");
         }
     }
 

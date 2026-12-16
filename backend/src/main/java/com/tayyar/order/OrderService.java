@@ -73,7 +73,7 @@ public class OrderService implements OrderFulfillment {
         BigDecimal total =
                 MoneyRules.orderTotal(merchandise, delivery, discount);
         Money money = new Money(MoneyRules.CURRENCY, merchandise, delivery, discount, total);
-        AddressSnapshot address = address(draft.address());
+        AddressSnapshot address = validateAddressSnapshot(draft.address());
         UUID id = UUID.randomUUID();
         Instant now = clock.instant();
         try {
@@ -122,7 +122,7 @@ public class OrderService implements OrderFulfillment {
         return store.history(id);
     }
 
-    private AddressSnapshot address(AddressSnapshot source) {
+    public AddressSnapshot validateAddressSnapshot(AddressSnapshot source) {
         require(source != null, "Delivery address snapshot is required");
         if ((source.latitude() == null) != (source.longitude() == null))
             throw OrderException.invalid("Address coordinates must be supplied together");

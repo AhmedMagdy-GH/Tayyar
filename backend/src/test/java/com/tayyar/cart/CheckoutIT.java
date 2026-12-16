@@ -772,6 +772,32 @@ VALUES (?,?,?,?,1,80,now(),now())
     }
 
     @Test
+    void checkoutNormalizesLegacyBlankOptionalAddressFields() throws Exception {
+        ready();
+        jdbc.update("UPDATE customer_addresses SET apartment=?, instructions=?, postal_code=? WHERE id=?",
+                "   ", "\t ", "", address);
+        var receipt = checkout(201);
+        var snapshot = jdbc.queryForMap(
+                "SELECT apartment,instructions,postal_code,street FROM order_address_snapshots WHERE order_id=?",
+                UUID.fromString(receipt.get("orderId").asText()));
+        assertThat(snapshot).containsEntry("apartment", null).containsEntry("instructions", null)
+                .containsEntry("postal_code", null).containsEntry("street", "Original Street");
+        assertThat(checkout(201)).isEqualTo(receipt);
+    }
+
+    @Test
+    void quoteAndPurchaseRejectInvalidLegacyRequiredAddressBeforeAnyWrite() throws Exception {
+        ready();
+        var reviewed = approveQuote(browser, request());
+        jdbc.update("UPDATE customer_addresses SET street=? WHERE id=?", "\t", address);
+        assertThat(body(browser.send("POST", "/checkout/quote", request()), 409).get("code").asText())
+                .isEqualTo("INVALID_SAVED_ADDRESS");
+        assertThat(body(browser.send("POST", "/checkout", reviewed), 409).get("code").asText())
+                .isEqualTo("INVALID_SAVED_ADDRESS");
+        intact();
+    }
+
+    @Test
     void minimumExcludesDeliveryAndUnsupportedCardDoesNotCreatePayment() throws Exception {
         ready();
         var card = request();
