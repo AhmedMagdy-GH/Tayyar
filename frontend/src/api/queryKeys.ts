@@ -31,6 +31,7 @@ export const queryKeys = {
   adminUser: (id: string) => ['admin', 'users', 'detail', id] as const,
   adminRestaurants: (filters: object) => ['admin', 'restaurants', 'list', filters] as const,
   adminRestaurant: (id: string) => ['admin', 'restaurants', 'detail', id] as const,
+  adminRestaurantBranches: (id: string, page: number) => ['admin', 'restaurants', 'branches', id, page] as const,
   adminRestaurantHistory: (id: string, page: number) => ['admin', 'restaurants', 'detail', id, 'history', page] as const,
   adminApplications: (status: string, page: number) => ['admin', 'applications', 'list', { status, page }] as const,
   adminApplication: (id: string) => ['admin', 'applications', 'detail', id] as const,

@@ -102,6 +102,47 @@ class AdminOperationsIT extends PostgresIntegrationTest {
         return id;
     }
 
+    @Test
+    void keepsRestaurantOverviewAvailableAndAllBranchesReachableAtThePreviewLimit() throws Exception {
+        String overviewPath = "/admin/restaurants/" + restaurant;
+        String branchPath = "/restaurants/" + restaurant + "/branches";
+        addBranches(1, 99);
+        var atLimit = body(adminBrowser.send("GET", overviewPath, null), 200);
+        assertThat(atLimit.get("branches").size()).isEqualTo(100);
+        assertThat(atLimit.get("branchesTruncated").asBoolean()).isFalse();
+        assertThat(body(adminBrowser.send("GET", branchPath + "?page=1&size=100", null), 200)
+                .get("items").size()).isZero();
+
+        addBranches(100, 100);
+        var overflow = body(adminBrowser.send("GET", overviewPath, null), 200);
+        assertThat(overflow.get("branches").size()).isEqualTo(100);
+        assertThat(overflow.get("branchesTruncated").asBoolean()).isTrue();
+        assertThat(overflow.get("branches").get(0).get("name").asText()).isEqualTo("Fixture Branch 100");
+
+        var first = body(adminBrowser.send("GET", branchPath + "?page=0&size=100", null), 200);
+        assertThat(first.get("total").asLong()).isEqualTo(101);
+        assertThat(first.get("items").size()).isEqualTo(100);
+        for (int i = 0; i < 100; i++) {
+            assertThat(first.get("items").get(i).get("id").asText())
+                    .isEqualTo(overflow.get("branches").get(i).get("id").asText());
+        }
+        var second = body(adminBrowser.send("GET", branchPath + "?page=1&size=100", null), 200);
+        assertThat(second.get("items").size()).isEqualTo(1);
+        assertThat(second.get("items").get(0).get("id").asText()).isEqualTo(branch.toString());
+        assertThat(customerBrowser.send("GET", overviewPath, null).statusCode()).isEqualTo(403);
+        assertThat(customerBrowser.send("GET", branchPath, null).statusCode()).isEqualTo(403);
+    }
+
+    private void addBranches(int first, int last) {
+        jdbc.update("""
+                INSERT INTO branches(id,restaurant_id,name,address_line1,city,country_code,timezone,
+                    delivery_model,status,created_at,updated_at)
+                SELECT gen_random_uuid(), ?, 'Fixture Branch ' || n, 'Street', 'Cairo', 'EG', 'Africa/Cairo',
+                    'TAYYAR_DELIVERY', 'ACTIVE', now() + n * interval '1 second', now()
+                FROM generate_series(?, ?) AS n
+                """, restaurant, first, last);
+    }
+
     void createOperationsFixture() {
         UUID application = UUID.randomUUID();
         restaurant = UUID.randomUUID(); branch = UUID.randomUUID(); order = UUID.randomUUID(); assignment = UUID.randomUUID();

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { App } from '../app/App'
 import { adminApi } from '../api/admin'
+import { restaurantOperationsApi } from '../api/restaurantOperations'
 import { ApiError } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import { renderApp, testClient } from '../test/helpers'
@@ -49,6 +50,23 @@ it('suspends and reactivates only after authoritative server responses', async (
 
 it('lists Restaurant branches and submits versioned suspend/reactivate changes', async () => {
   const suspendedRestaurant = { ...restaurantDetail, status: 'SUSPENDED', version: 5 }; vi.mocked(adminApi.restaurant).mockResolvedValueOnce(restaurantDetail).mockResolvedValueOnce(suspendedRestaurant).mockResolvedValueOnce(restaurantDetail); const status = vi.spyOn(adminApi, 'restaurantStatus').mockResolvedValueOnce(suspendedRestaurant).mockResolvedValueOnce(restaurant); renderApp(<App />, client(), [`/admin/restaurants/${restaurant.id}`]); expect(await screen.findByText('Maadi')).toBeInTheDocument(); fireEvent.click(screen.getByRole('button', { name: 'Suspend restaurant' })); fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Operational review' } }); fireEvent.click(screen.getAllByRole('button', { name: 'Suspend restaurant' }).at(-1)!); await waitFor(() => expect(status).toHaveBeenCalledWith(restaurant.id, 'SUSPENDED', 4, 'Operational review')); fireEvent.click(await screen.findByRole('button', { name: 'Reactivate restaurant' })); fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Review complete' } }); fireEvent.click(screen.getAllByRole('button', { name: 'Reactivate restaurant' }).at(-1)!); await waitFor(() => expect(status).toHaveBeenLastCalledWith(restaurant.id, 'ACTIVE', 5, 'Review complete'))
+})
+
+it('paginates a large restaurant without hiding its overview or status actions', async () => {
+  vi.mocked(adminApi.restaurant).mockResolvedValue({ ...restaurantDetail, branchesTruncated: true })
+  const template = await adminApi.branch(restaurant.id, order.branchId)
+  const branchPage = vi.spyOn(restaurantOperationsApi, 'branches')
+    .mockResolvedValueOnce({ items: [template], page: 0, size: 20, total: 101 })
+    .mockResolvedValueOnce({
+      items: [{ ...template, id: 'next-branch', profile: { ...template.profile, name: 'Second page branch' } }],
+      page: 1, size: 20, total: 101,
+    })
+  renderApp(<App />, client(), [`/admin/restaurants/${restaurant.id}`])
+  expect(await screen.findByRole('heading', { name: 'Maadi' })).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Next' }).find((button) => !button.hasAttribute('disabled'))!)
+  expect(await screen.findByRole('heading', { name: 'Second page branch' })).toBeInTheDocument()
+  expect(branchPage).toHaveBeenLastCalledWith(restaurant.id, 1, 20)
+  expect(screen.getByRole('button', { name: 'Suspend restaurant' })).toBeEnabled()
 })
 
 it('submits a versioned application rejection with its required reason', async () => {

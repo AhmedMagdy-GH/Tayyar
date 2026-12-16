@@ -42,7 +42,7 @@ public final class AdminDtos {
 
     public record RestaurantOverview(
             UUID id, String name, String description, RestaurantStatus status, long version,
-            Instant createdAt, Instant updatedAt, List<BranchSummary> branches) {}
+            Instant createdAt, Instant updatedAt, List<BranchSummary> branches, boolean branchesTruncated) {}
 
     public record PaymentSummary(String method, PaymentStatus status, BigDecimal amount, String currency) {}
     public record OrderAssignmentSummary(UUID assignmentId, UUID driverId, String status, long version, Instant assignedAt) {}

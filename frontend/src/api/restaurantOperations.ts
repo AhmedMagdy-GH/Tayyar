@@ -16,7 +16,8 @@ export const restaurantOperationsApi = {
   updateRestaurant: (restaurantId: string, input: { name: string; description: string; version: number }) =>
     mutate<RestaurantView>(`/restaurants/${restaurantId}`, { method: 'PUT', body: json(input) }),
 
-  branches: (restaurantId: string) => request<Page<ManagedBranch>>(`/restaurants/${restaurantId}/branches${page}`),
+  branches: (restaurantId: string, index = 0, size = 100) =>
+    request<Page<ManagedBranch>>(`/restaurants/${restaurantId}/branches?page=${index}&size=${size}`),
   createBranch: (restaurantId: string, profile: BranchProfileInput) =>
     mutate<ManagedBranch>(`/restaurants/${restaurantId}/branches`, { method: 'POST', body: json(profile) }),
   updateBranch: (restaurantId: string, branchId: string, profile: BranchProfileInput, version: number) =>

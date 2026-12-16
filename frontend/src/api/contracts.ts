@@ -434,7 +434,8 @@ export type RestaurantApplication = {
 
 export type AdminUser = { id: string; fullName: string; email: string; status: 'ACTIVE' | 'SUSPENDED'; roles: string[]; createdAt: string; updatedAt: string }
 export type AdminRestaurant = RestaurantView
-export type AdminRestaurantDetail = AdminRestaurant & { branches: Array<{ id: string; name: string; status: string; paused: boolean; city: string }> }
+export type AdminBranchSummary = { id: string; name: string; status: string; paused: boolean; city: string }
+export type AdminRestaurantDetail = AdminRestaurant & { branches: AdminBranchSummary[]; branchesTruncated?: boolean }
 export type AdminRestaurantHistory = { id: string; actorId: string; previousStatus: 'ACTIVE' | 'SUSPENDED'; newStatus: 'ACTIVE' | 'SUSPENDED'; reason: string; changedAt: string }
 export type AdminApplicationSubmission = { revision: number; name: string; description: string; submittedAt: string }
 export type AdminApplicationDecision = { revision: number; reviewerId: string; outcome: 'APPROVED' | 'REJECTED'; reason: string | null; restaurantId: string | null; decidedAt: string }

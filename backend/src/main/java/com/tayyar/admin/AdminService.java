@@ -66,6 +66,7 @@ class AdminService {
         return query.user(id);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     RestaurantOverview restaurant(UUID id) { return query.restaurant(id); }
     Page<OrderSummary> orders(OrderStatus status, UUID restaurant, UUID branch, UUID customer, Window window) {
         return query.orders(status, restaurant, branch, customer, window);

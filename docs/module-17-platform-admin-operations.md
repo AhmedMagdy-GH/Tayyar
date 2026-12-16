@@ -29,14 +29,16 @@ All routes are under `/api/v1/admin` and require an active authenticated ADMIN s
 | POST | `/users/{id}/suspension` | Explicit audited ACTIVE → SUSPENDED command |
 | POST | `/users/{id}/reactivation` | Explicit audited SUSPENDED → ACTIVE command |
 | GET | `/restaurants?status=` | Existing restaurant list with optional status filter |
-| GET | `/restaurants/{id}` | Restaurant operational overview with at most 100 branches |
+| GET | `/restaurants/{id}` | Restaurant operational overview, up to 100 branch previews, and a `branchesTruncated` flag |
 | GET | `/orders` | Recent support search by status/restaurant/branch/customer |
 | GET | `/orders/{id}` | Safe support detail, address snapshot, payment/assignment summary, and history |
 | GET | `/drivers` | Driver/account state and active assignment with an explicit `orderId` |
 | GET | `/audit-log` | Deterministic audit read filtered by action/target/actor |
 
 Every collection uses page 0–10000 and size 1–100. Results use deterministic timestamp/UUID
-ordering. User responses exclude password hashes, auth-version internals, session identifiers,
+ordering. Use the existing `GET /api/v1/restaurants/{id}/branches?page=0&size=20`
+resource to browse full branch pages when the preview is truncated. This endpoint uses
+the same newest-first ordering. User responses exclude password hashes, auth-version internals, session identifiers,
 and phone numbers. Payment responses exclude provider references and all card secrets.
 
 ## Account policy and concurrency

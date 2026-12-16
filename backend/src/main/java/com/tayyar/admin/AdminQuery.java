@@ -17,6 +17,7 @@ import java.util.*;
 
 @Repository
 class AdminQuery {
+    private static final int BRANCH_PREVIEW_SIZE = 100;
     private final JdbcTemplate jdbc;
 
     AdminQuery(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -49,15 +50,16 @@ class AdminQuery {
                 (r,n) -> new RestaurantOverview(r.getObject("id", UUID.class), r.getString("name"),
                         r.getString("description"), RestaurantStatus.valueOf(r.getString("status")),
                         r.getLong("version"), r.getTimestamp("created_at").toInstant(),
-                        r.getTimestamp("updated_at").toInstant(), List.of()), id).stream().findFirst()
+                        r.getTimestamp("updated_at").toInstant(), List.of(), false), id).stream().findFirst()
                 .orElseThrow(() -> AdminException.missing("RESTAURANT"));
         var branches = jdbc.query("SELECT id,name,status,paused,city FROM branches WHERE restaurant_id=?" +
-                        " ORDER BY created_at DESC,id DESC LIMIT 101",
+                        " ORDER BY created_at DESC,id DESC LIMIT ?",
                 (r,n) -> new BranchSummary(r.getObject("id", UUID.class), r.getString("name"),
-                        r.getString("status"), r.getBoolean("paused"), r.getString("city")), id);
-        if (branches.size() > 100) throw AdminException.conflict("Restaurant branch display limit exceeded");
+                        r.getString("status"), r.getBoolean("paused"), r.getString("city")),
+                id, BRANCH_PREVIEW_SIZE + 1);
+        var preview = branches.stream().limit(BRANCH_PREVIEW_SIZE).toList();
         return new RestaurantOverview(base.id(), base.name(), base.description(), base.status(), base.version(),
-                base.createdAt(), base.updatedAt(), branches);
+                base.createdAt(), base.updatedAt(), preview, branches.size() > BRANCH_PREVIEW_SIZE);
     }
 
     Page<OrderSummary> orders(OrderStatus status, UUID restaurant, UUID branch, UUID customer, Window window) {
