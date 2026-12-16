@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -94,6 +95,7 @@ public class BranchService {
         return row.view();
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Schedule hours(UUID restaurant, UUID branch, SessionPrincipal actor) {
         var row = read(restaurant, branch, actor);
         return new Schedule(journal.weekly(branch), journal.special(branch), row.version());

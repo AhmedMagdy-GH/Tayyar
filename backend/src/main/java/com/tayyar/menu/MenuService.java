@@ -8,6 +8,7 @@ import com.tayyar.restaurant.RestaurantService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -54,10 +55,12 @@ public class MenuService {
         return done(menu, menu.id());
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<CategoryView> categories(UUID restaurant, SessionPrincipal actor, Window window) {
         return journal.categories(read(restaurant, actor), window);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot<CategoryView> category(UUID restaurant, UUID category, SessionPrincipal actor) {
         var menu = read(restaurant, actor);
         return new Snapshot<>(journal.category(restaurant, category), menu.version());
@@ -84,11 +87,13 @@ public class MenuService {
         return done(menu, menu.id());
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<ItemView> items(
             UUID restaurant, UUID category, SessionPrincipal actor, Window window) {
         return journal.items(read(restaurant, actor), category, window);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot<ItemView> item(UUID restaurant, UUID item, SessionPrincipal actor) {
         var menu = read(restaurant, actor);
         return new Snapshot<>(journal.item(restaurant, item), menu.version());
@@ -127,12 +132,14 @@ public class MenuService {
         return done(menu, item);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<EffectiveItem> effective(
             UUID restaurant, UUID branch, SessionPrincipal actor, Window window) {
         branches.details(restaurant, branch, actor);
         return journal.effective(read(restaurant, actor), branch, window);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot<EffectiveItem> effectiveItem(
             UUID restaurant, UUID branch, UUID item, SessionPrincipal actor) {
         branches.details(restaurant, branch, actor);
