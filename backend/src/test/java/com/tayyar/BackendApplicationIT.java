@@ -14,12 +14,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -54,9 +56,16 @@ class BackendApplicationIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void migrationsValidateAndAreNotAppliedTwice() {
+    void migrationsValidateAndAreNotAppliedTwice() throws Exception {
         flyway.validate();
-        assertThat(flyway.info().applied()).hasSize(21);
+        var resources = new PathMatchingResourcePatternResolver();
+        var expectedVersions = Arrays.stream(resources.getResources("classpath*:db/*/V*__*.sql"))
+                .map(resource -> resource.getFilename())
+                .map(name -> name.substring(1, name.indexOf("__")))
+                .toList();
+        assertThat(flyway.info().applied())
+                .extracting(migration -> migration.getVersion().getVersion())
+                .containsExactlyInAnyOrderElementsOf(expectedVersions);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThatThrownBy(flyway::clean).hasMessageContaining("cleanDisabled");
     }
