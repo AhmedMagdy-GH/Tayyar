@@ -96,6 +96,50 @@ it('renders categories, items, and unambiguous branch override values', async ()
   expect(screen.getByText(/Branch override: 110 EGP · unavailable/)).toBeInTheDocument()
 })
 
+it.each([
+  { name: "keeps the other editor's availability when the draft clears only price", remotePrice: 110, conflict: false },
+  { name: 'requires a choice when the other editor also changes price', remotePrice: 130, conflict: true },
+])('$name', async ({ remotePrice, conflict }) => {
+  const value = client(owner, contexts.slice(0, 1))
+  const menu = { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 7, createdAt: '', updatedAt: '' }
+  const item = {
+    id: 'i1', categoryId: 'c1', name: 'Kofta', description: 'Grilled', basePrice: 100,
+    baseAvailable: true, priceOverride: 110, availabilityOverride: false,
+    effectivePrice: 110, effectiveAvailable: false, currency: 'EGP',
+  }
+  value.setQueryData(menuKeys.menu('r1'), menu)
+  vi.spyOn(menuApi, 'menu').mockResolvedValue(menu)
+  const categories = { items: [], page: 0, size: 100, total: 0, version: 7 }
+  value.setQueryData(menuKeys.categories('r1'), categories)
+  vi.spyOn(menuApi, 'categories').mockResolvedValue(categories)
+  const original = { items: [item], page: 0, size: 100, total: 1, version: 7 }
+  value.setQueryData(menuKeys.branchOverridePage('r1', 'b1', 0), original)
+  vi.spyOn(menuApi, 'effectiveItems').mockResolvedValue({
+    ...original, version: 8, items: [{
+      ...item, priceOverride: remotePrice, effectivePrice: remotePrice, availabilityOverride: null, effectiveAvailable: true,
+    }],
+  })
+  const save = vi.spyOn(menuApi, 'setOverride')
+    .mockRejectedValueOnce(new ApiError('Outdated menu', 409))
+    .mockResolvedValue({ id: 'i1', version: 9 })
+  renderApp(<App />, value, ['/restaurant/menu'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit override' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Branch price (EGP)' }), { target: { value: '' } })
+  const submit = screen.getByRole('button', { name: 'Save override' })
+  fireEvent.click(submit)
+  await waitFor(() => expect(screen.getByLabelText('Branch availability')).toHaveValue(''))
+  expect(save).toHaveBeenNthCalledWith(1, 'r1', 'b1', 'i1', { version: 7, price: null, available: false })
+  if (conflict) {
+    expect(submit).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my price' }))
+  }
+  await waitFor(() => expect(submit).toBeEnabled())
+  fireEvent.click(submit)
+  await waitFor(() => expect(save).toHaveBeenNthCalledWith(
+    2, 'r1', 'b1', 'i1', { version: 8, price: null, available: null },
+  ))
+})
+
 it('loads only the opened category and moves an item across a page boundary', async () => {
   const value = client(owner, contexts.slice(0, 1))
   const menu = { id: 'm1', restaurantId: 'r1', name: 'Main menu', active: true, currency: 'EGP', version: 7, createdAt: '', updatedAt: '' }
