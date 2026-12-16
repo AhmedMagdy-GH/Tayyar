@@ -644,18 +644,21 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void invalidAndStaleCartsDoNotCreateOrders() throws Exception {
         ready();
+        var reviewed = approveQuote(browser, request());
         var input = request();
         input.put("cartId", UUID.randomUUID());
         body(browser.send("POST", "/checkout", input), 404);
-        input = request();
+        input = new HashMap<>(reviewed);
         input.put("cartVersion", 999);
-        body(browser.send("POST", "/checkout", input), 409);
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("STALE_CART");
         intact();
         jdbc.update("DELETE FROM cart_items WHERE cart_id=?", cartId());
-        checkout(409);
+        approvedRequest = reviewed;
+        assertThat(checkout(409).get("code").asText()).isEqualTo("EMPTY_CART");
         intact();
         jdbc.update("UPDATE carts SET status='ABANDONED' WHERE id=?", cartId());
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("STALE_CART");
     }
 
     @Test
@@ -676,7 +679,7 @@ VALUES (?,?,?,?,1,80,now(),now())
                 branch,
                 item,
                 restaurant);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("PRICE_RECONFIRMATION_REQUIRED");
         intact();
         cart =
                 body(
@@ -696,33 +699,34 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void allAvailabilityAndOperatingStatesBlockCheckout() throws Exception {
         ready();
+        approvedRequest = approveQuote(browser, request());
         for (String table : List.of("restaurant_menus", "menu_categories", "menu_items")) {
             UUID id =
                     table.equals("restaurant_menus")
                             ? menu
                             : table.equals("menu_categories") ? category : item;
             jdbc.update("UPDATE " + table + " SET active=false WHERE id=?", id);
-            checkout(409);
+            assertThat(checkout(409).get("code").asText()).isEqualTo("ITEM_UNAVAILABLE");
             intact();
             jdbc.update("UPDATE " + table + " SET active=true WHERE id=?", id);
         }
         jdbc.update("UPDATE menu_items SET available=false WHERE id=?", item);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("ITEM_UNAVAILABLE");
         intact();
         jdbc.update("UPDATE menu_items SET available=true WHERE id=?", item);
         jdbc.update("UPDATE branches SET status='INACTIVE' WHERE id=?", branch);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
         jdbc.update("UPDATE branches SET status='ACTIVE',paused=true WHERE id=?", branch);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
         jdbc.update("UPDATE branches SET paused=false WHERE id=?", branch);
         jdbc.update("UPDATE restaurants SET status='SUSPENDED' WHERE id=?", restaurant);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
         jdbc.update("UPDATE restaurants SET status='ACTIVE' WHERE id=?", restaurant);
         jdbc.update("DELETE FROM branch_opening_hours WHERE branch_id=?", branch);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
     }
 
@@ -745,24 +749,25 @@ VALUES (?,?,?,?,1,80,now(),now())
         address = foreignAddress;
         checkout(404);
         address = own;
+        approvedRequest = approveQuote(browser, request());
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=null WHERE id=?", address);
         assertThat(checkout(409).get("code").asText()).isEqualTo("ADDRESS_ZONE_REQUIRED");
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=? WHERE id=?", zone, address);
         jdbc.update("UPDATE cities SET active=false WHERE id=?", city);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("UPDATE cities SET active=true WHERE id=?", city);
         jdbc.update("UPDATE delivery_zones SET active=false WHERE id=?", zone);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("UPDATE delivery_zones SET active=true WHERE id=?", zone);
         jdbc.update("UPDATE branch_delivery_zones SET enabled=false WHERE id=?", rule);
         assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("DELETE FROM branch_delivery_zones WHERE id=?", rule);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
     }
 
@@ -773,12 +778,15 @@ VALUES (?,?,?,?,1,80,now(),now())
         card.put("paymentMethod", "CARD");
         assertThat(body(browser.send("POST", "/checkout", card), 409).get("code").asText())
                 .isEqualTo("PAYMENT_METHOD_UNAVAILABLE");
+        var reviewed = approveQuote(browser, request());
         jdbc.update(
                 "UPDATE branch_delivery_zones SET minimum_order=90,delivery_fee=100 WHERE id=?",
                 rule);
-        checkout(409);
+        approvedRequest = reviewed;
+        assertThat(checkout(409).get("code").asText()).isEqualTo("MINIMUM_ORDER_NOT_MET");
         intact();
         jdbc.update("UPDATE branch_delivery_zones SET minimum_order=80 WHERE id=?", rule);
+        approvedRequest = approveQuote(browser, request());
         assertThat(checkout(201).get("finalTotal").decimalValue()).isEqualByComparingTo("180");
     }
 
@@ -1116,6 +1124,7 @@ VALUES (?,?,?,?,1,80,now(),now())
             throws Exception {
         ready();
         for (String field : List.of("price", "availability", "serviceability")) {
+            var reviewed = approveQuote(browser, request());
             var written = new CountDownLatch(1);
             var release = new CountDownLatch(1);
             var pool = Executors.newFixedThreadPool(2);
@@ -1157,12 +1166,19 @@ VALUES (?,?,?,?,1,80,now(),now())
                                                             }
                                                         }));
                 assertThat(written.await(10, TimeUnit.SECONDS)).isTrue();
-                var pending = pool.submit(() -> browser.send("POST", "/checkout", request()));
+                var pending = pool.submit(() -> browser.send("POST", "/checkout", reviewed));
                 assertThatThrownBy(() -> pending.get(150, TimeUnit.MILLISECONDS))
                         .isInstanceOf(TimeoutException.class);
                 release.countDown();
                 writer.get(10, TimeUnit.SECONDS);
-                body(pending.get(15, TimeUnit.SECONDS), 409);
+                String expectedCode = switch (field) {
+                    case "price" -> "PRICE_RECONFIRMATION_REQUIRED";
+                    case "availability" -> "ITEM_UNAVAILABLE";
+                    case "serviceability" -> "NOT_SERVICEABLE";
+                    default -> throw new AssertionError("Unexpected writer " + field);
+                };
+                assertThat(body(pending.get(15, TimeUnit.SECONDS), 409).get("code").asText())
+                        .isEqualTo(expectedCode);
                 intact();
             } finally {
                 release.countDown();

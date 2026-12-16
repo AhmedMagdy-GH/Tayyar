@@ -9,7 +9,8 @@ Use the dispositions and source evidence in [the independent validation](validat
 | Batch | Findings | Acceptance and status |
 | --- | --- | --- |
 | Baseline | OPS-03 and DOC-01 | Verified in isolated PostgreSQL 18.6. The smoke checks quote confirmation, identical receipt replay, stale cart rejection under a new key, and the full checkout through dispatch and cash collection journey. |
-| Baseline | QA-01, QA-03 | Assert domain codes after valid controls and guarantee deadlines and cleanup on race failure. Separate commits. |
+| Baseline | QA-01 | Verified exact guard codes, approved quote controls, unchanged side effects, and earlier-writer conflicts. All 25 CheckoutIT methods passed on a fresh native PostgreSQL 18.6 database with only the Testcontainers connection adapter replaced in a disposable checkout. |
+| Baseline | QA-03 | Guarantee deadlines and cleanup on race failure. Pending. |
 | Release operation | FE-01 | Expose the existing assigned-delivery command in Admin. Preserve its current permission and cash guards, current versions, reason, explicit confirmation, and safe recovery of ambiguous results. |
 | Release operation | BE-01 and BE-08 | Approved for Admin only, with no active assignment. Preserve historic records, void only pending cash, restore eligible promotion usage exactly once, and notify customer and restaurant atomically. Collected payments require separate financial recovery. No policy change for early customer or restaurant cancellation. |
 | Privileged identity | SEC-02, SEC-03 | Approved Resend-backed 24-hour single-use invitations and migration of unverified staff to restricted access. Approved backend WebAuthn with two authenticators in production, operator bootstrap, tightly scoped recovery, and dual authorization for assisted recovery. |
