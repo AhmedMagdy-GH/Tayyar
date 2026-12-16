@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { HomePage } from '../pages/HomePage'
 import { RestaurantPage } from '../pages/RestaurantPage'
@@ -14,6 +14,7 @@ import { NotificationsPage } from '../pages/NotificationsPage'
 import { FavoritesPage } from '../pages/FavoritesPage'
 import { AccountPage } from '../pages/AccountPage'
 import { RestaurantApplicationPage } from '../restaurant/RestaurantApplicationPage'
+import { AppErrorBoundary } from './AppErrorBoundary'
 import { SessionBoundary } from './SessionBoundary'
 
 const DriverApp = lazy(() => import('../driver/DriverApp').then((module) => ({ default: module.DriverApp })))
@@ -22,6 +23,14 @@ const AdminApp = lazy(() => import('../admin/AdminApp').then((module) => ({ defa
 
 function RouteLoading({ label }: { label: string }) {
   return <div className="session-loading" role="status" aria-live="polite"><span className="loader" /> {label}</div>
+}
+
+function WorkspaceRoute({ workspace, children }: { workspace: string; children: ReactNode }) {
+  return (
+    <AppErrorBoundary workspace={workspace}>
+      <Suspense fallback={<RouteLoading label={`Loading ${workspace}…`} />}>{children}</Suspense>
+    </AppErrorBoundary>
+  )
 }
 
 export function App() {
@@ -41,9 +50,9 @@ export function App() {
       <Route path="/favorites" element={<ProtectedRoute><FavoritesPage /></ProtectedRoute>} />
       <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/restaurant-application" element={<ProtectedRoute><RestaurantApplicationPage /></ProtectedRoute>} />
-      <Route path="/restaurant/*" element={<Suspense fallback={<RouteLoading label="Loading restaurant operations…" />}><RestaurantApp /></Suspense>} />
-      <Route path="/driver/*" element={<Suspense fallback={<RouteLoading label="Loading Driver operations…" />}><DriverApp /></Suspense>} />
-      <Route path="/admin/*" element={<Suspense fallback={<RouteLoading label="Loading Admin operations…" />}><AdminApp /></Suspense>} />
+      <Route path="/restaurant/*" element={<WorkspaceRoute workspace="Restaurant operations"><RestaurantApp /></WorkspaceRoute>} />
+      <Route path="/driver/*" element={<WorkspaceRoute workspace="Driver operations"><DriverApp /></WorkspaceRoute>} />
+      <Route path="/admin/*" element={<WorkspaceRoute workspace="Admin operations"><AdminApp /></WorkspaceRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes></SessionBoundary>
   )
