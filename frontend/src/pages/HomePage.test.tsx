@@ -12,7 +12,7 @@ it('appends the next restaurant page and starts a new list when the search chang
   const template = demoRestaurants[0]
   const requests = vi.spyOn(discoveryApi, 'restaurants').mockImplementation(async ({ page = 0, query } = {}) => {
     const name = query ? 'Search result' : page === 0 ? 'First restaurant' : 'Second restaurant'
-    return { page, size: 1, total: query ? 1 : 2, items: [{ ...template, id: name, name }] }
+    return { page, size: 1, total: query ? 1 : 2, items: [{ ...template, id: name, name, minimumEtaMinutes: 23 }] }
   })
   const client = testClient()
   client.setQueryData(queryKeys.currentUser, null)
@@ -20,6 +20,7 @@ it('appends the next restaurant page and starts a new list when the search chang
   renderApp(<HomePage />, client)
 
   expect(await screen.findByRole('heading', { name: 'First restaurant' })).toBeInTheDocument()
+  expect(screen.getByText('From 23 min')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Load more restaurants' }))
   expect(await screen.findByRole('heading', { name: 'Second restaurant' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'First restaurant' })).toBeInTheDocument()

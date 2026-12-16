@@ -27,7 +27,7 @@ export function RestaurantCard({ restaurant, presentation, demo = false }: { res
         </div>
         <p className="restaurant-card__cuisine">{presentation?.cuisine ?? restaurant.description}</p>
         <div className="restaurant-card__meta">
-          <span><Clock3 size={15} /> {restaurant.minimumEtaMinutes ? `${restaurant.minimumEtaMinutes}–${restaurant.minimumEtaMinutes + 10} min` : 'ETA at checkout'}</span>
+          <span><Clock3 size={15} /> {restaurant.minimumEtaMinutes != null ? `From ${restaurant.minimumEtaMinutes} min` : 'ETA at checkout'}</span>
           {money(restaurant.minimumDeliveryFee, restaurant.currency) && <span>{money(restaurant.minimumDeliveryFee, restaurant.currency)}</span>}
         </div>
         {!restaurant.openNow && <span className="closed-note">Currently closed</span>}

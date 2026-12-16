@@ -34,7 +34,8 @@ Use the dispositions and source evidence in [the independent validation](validat
 | Notifications | IV-03 | The inbox and header share the unread total. A regression confirms Mark all read works when only an older page contains unread notifications, and the action disables after the refreshed total reaches zero. Full frontend lint, all 127 tests, type checking and production build passed with the updated dependencies. |
 | Storefront availability | IV-02 | The restaurant header uses the selected branch status. The storefront regression switches between open, closed, and paused branches. The targeted frontend run passed all 10 storefront, inbox and header tests. |
 | Checkout action | FE-04 | One responsive action advances from quote to placement while retaining the same focused DOM element. The checkout regression and the full 132-test frontend suite passed with lint, type checking and build. |
-| Frontend interaction | FE-09, FE-10, FE-11 | Verify accessible keyboard and focus behavior, render-error recovery and supported discovery facts. |
+| Frontend interaction | FE-09 and FE-10 | Verify accessible keyboard and focus behavior and render-error recovery. |
+| Storefront facts | FE-11 | Discovery displays the supported minimum ETA. The detail view drops the inert share control and retains favorites. The storefront regressions and all 132 frontend tests, lint, type checking and build passed. |
 | Runbook | DOC-02 | Rollout checks now derive the required migration endpoint from the release image. Verified against the V22 migration inventory and populated upgrade. |
 | Runbook and architecture | DOC-03 | Update live lifecycle instructions. Introduce feature boundaries only with changes that demonstrate distinct responsibilities and preserve business transactions. |
 | Measure or decide | BE-07, BE-10, FE-12, DB-02, PERF-01 | Require mixed traffic, large-tenant, computed CSS or retention policy evidence as appropriate. |

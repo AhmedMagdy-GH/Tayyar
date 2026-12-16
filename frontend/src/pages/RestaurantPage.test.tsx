@@ -44,6 +44,7 @@ it('uses the selected branch availability rather than the restaurant aggregate',
   vi.spyOn(discoveryApi, 'menu').mockResolvedValue(menu)
   setup([branch, closed, paused])
   expect(screen.getByText('Open now')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Share restaurant' })).not.toBeInTheDocument()
 
   const select = screen.getByRole('combobox', { name: /Ordering from/i })
   fireEvent.change(select, { target: { value: closed.id } })
