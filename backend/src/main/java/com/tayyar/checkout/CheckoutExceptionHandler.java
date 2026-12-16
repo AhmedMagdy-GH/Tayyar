@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 import java.util.List;
 
-@RestControllerAdvice
+@RestControllerAdvice(assignableTypes = CheckoutController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CheckoutExceptionHandler {
     @ExceptionHandler(CheckoutException.class)
@@ -33,10 +33,9 @@ public class CheckoutExceptionHandler {
     @ExceptionHandler(ConcurrencyFailureException.class)
     ResponseEntity<ApiError> concurrent(
             ConcurrencyFailureException ex, HttpServletRequest request) {
-        return handle(
-                CheckoutException.conflict(
-                        "CONCURRENT_CHANGE",
-                        "Data changed concurrently; retry with the same idempotency key"),
-                request);
+        String message = request.getRequestURI().endsWith("/quote")
+                ? "Pricing information changed concurrently. Request a new quote."
+                : "Data changed concurrently; retry with the same idempotency key";
+        return handle(CheckoutException.conflict("CONCURRENT_CHANGE", message), request);
     }
 }

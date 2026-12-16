@@ -9,6 +9,7 @@ import com.tayyar.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.jdbc.core.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -1143,6 +1144,19 @@ VALUES (?,?,?,?,1,80,now(),now())
         assertThat(response.body()).contains("RATE_LIMITED")
                 .doesNotContain(customer.toString(), browser.key);
         intact();
+    }
+
+    @Test
+    void concurrencyRecoveryMatchesTheCheckoutOperation() throws Exception {
+        ready();
+        doThrow(new ConcurrencyFailureException("private SQL details")).when(store).lockCustomer(customer);
+
+        var quote = body(browser.send("POST", "/checkout/quote", request()), 409);
+        assertThat(quote.get("code").asText()).isEqualTo("CONCURRENT_CHANGE");
+        assertThat(quote.get("message").asText()).contains("new quote").doesNotContain("idempotency key");
+        var purchase = body(browser.send("POST", "/checkout", request()), 409);
+        assertThat(purchase.get("code").asText()).isEqualTo("CONCURRENT_CHANGE");
+        assertThat(purchase.get("message").asText()).contains("same idempotency key");
     }
 
     @Test
