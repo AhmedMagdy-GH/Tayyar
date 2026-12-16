@@ -56,7 +56,7 @@ class BackendApplicationIT extends PostgresIntegrationTest {
     @Test
     void migrationsValidateAndAreNotAppliedTwice() {
         flyway.validate();
-        assertThat(flyway.info().applied()).hasSize(20);
+        assertThat(flyway.info().applied()).hasSize(21);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThatThrownBy(flyway::clean).hasMessageContaining("cleanDisabled");
     }
@@ -75,11 +75,28 @@ class BackendApplicationIT extends PostgresIntegrationTest {
                 .isInstanceOfSatisfying(
                         SQLException.class,
                         error -> assertThat(error.getSQLState()).isEqualTo("42501"));
-        assertThatThrownBy(() -> jdbc.execute("DELETE FROM flyway_schema_history"))
-                .rootCause()
-                .isInstanceOfSatisfying(
-                        SQLException.class,
-                        error -> assertThat(error.getSQLState()).isEqualTo("42501"));
+        assertThat(canWriteHistory()).isFalse();
+    }
+
+    @Test
+    void noOpMigrationRemovesLegacyHistoryWriteGrants() throws Exception {
+        try (var connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                var statement = connection.createStatement()) {
+            statement.execute("GRANT INSERT, UPDATE, DELETE ON flyway_schema_history TO tayyar_app");
+            assertThat(canWriteHistory()).isTrue();
+            assertThat(flyway.migrate().migrationsExecuted).isZero();
+            assertThat(canWriteHistory()).isFalse();
+        } finally {
+            flyway.migrate();
+        }
+    }
+
+    private boolean canWriteHistory() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT has_table_privilege(current_user,'public.flyway_schema_history',
+                    'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                """, Boolean.class));
     }
 
     @Test

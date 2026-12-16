@@ -126,7 +126,7 @@ First-run bootstrap creates a database owned by `DB_MIGRATION_USERNAME` and a se
 `DB_USERNAME` login. It revokes public database access and public schema creation. The
 migration owner gets schema creation. The runtime role gets schema usage plus default DML
 and sequence privileges on objects subsequently created by the migration owner. It owns
-neither database, schema, Flyway history, nor tables and cannot create/drop schema objects.
+neither database, schema, Flyway history, nor tables and cannot create or drop schema objects. After each Flyway migration or no-op run, Tayyar revokes write privileges on Flyway history from the configured application runtime role and verifies it has no inherited write privileges. A shared runtime and migrator role fails this check.
 
 Passwords use explicit local-only Compose defaults or optional ignored `.env` overrides. The
 superuser password reaches only PostgreSQL.
