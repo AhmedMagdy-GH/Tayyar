@@ -136,7 +136,7 @@ future platform's secret manager/environment facility; `.env` is local-only.
 
 Production must run migration mode as a one-off, release-gating job before new replicas
 become ready. Never let every replica race to migrate. The job uses the migration identity,
-keeps clean disabled and auto-baseline disabled, completes V1-V15, and succeeds before the
+keeps clean and auto-baseline disabled, completes every application migration in the release image, and succeeds before the
 rollout. Replicas then run with only runtime credentials and Hibernate validation. A failed
 migration blocks deployment progression.
 
@@ -192,7 +192,7 @@ docker compose run --rm --no-deps --entrypoint sh backend -c "find /opt/tayyar -
 docker compose exec postgres psql -U postgres -d tayyar -Atc `
   "SELECT has_schema_privilege('tayyar_app', 'public', 'CREATE');"
 
-# Expected: V1 through V15, all successful
+# Compare versions to the application migration files in the verified release image.
 docker compose exec postgres psql -U postgres -d tayyar -c `
   'SELECT installed_rank, version, success FROM flyway_schema_history ORDER BY installed_rank;'
 ```
