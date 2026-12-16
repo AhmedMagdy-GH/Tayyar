@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bell, Heart, LogOut, MapPin, Menu, Search, ShoppingBag, UserRound } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { addressApi } from '../api/addresses'
 import { authApi } from '../api/auth'
 import { endSession } from '../api/sessionCache'
 import { queryKeys } from '../api/queryKeys'
-import { notificationApi } from '../api/notifications'
 import type { Zone } from '../api/contracts'
-import { useAddresses, useCart, useCurrentUser } from '../hooks/useCustomer'
+import { useAddresses, useCart, useCurrentUser, useUnreadNotifications } from '../hooks/useCustomer'
 import { BrandLogo } from './BrandLogo'
 
 type Props = {
@@ -26,7 +25,7 @@ export function AppHeader({ demo = false, zones = [], zoneId, onZoneChange, sear
   const authenticated = Boolean(session.data)
   const addresses = useAddresses(authenticated)
   const cart = useCart(authenticated)
-  const unread = useQuery({ queryKey: queryKeys.notificationBadge, queryFn: () => notificationApi.list({ page: 0, size: 1, read: false }), enabled: authenticated, staleTime: 60_000, retry: false })
+  const unread = useUnreadNotifications(authenticated)
   const defaultAddress = addresses.data?.items.find((address) => address.isDefault)
   const [menuOpen, setMenuOpen] = useState(false)
   const queryClient = useQueryClient()

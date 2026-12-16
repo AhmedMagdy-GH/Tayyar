@@ -8,6 +8,7 @@ import { notificationApi } from '../api/notifications'
 import { queryKeys } from '../api/queryKeys'
 import { AppHeader } from '../components/AppHeader'
 import { MobileNav } from '../components/MobileNav'
+import { useUnreadNotifications } from '../hooks/useCustomer'
 
 const date = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 
@@ -16,6 +17,7 @@ export function NotificationsPage() {
   const [page, setPage] = useState(0)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const [message, setMessage] = useState('')
+  const unread = useUnreadNotifications()
   const read = filter === 'unread' ? false : undefined
   const inbox = useQuery({ queryKey: queryKeys.notifications(page, read), queryFn: () => notificationApi.list({ page, size: 10, read }), placeholderData: keepPreviousData, retry: false })
   const refresh = async () => { await client.invalidateQueries({ queryKey: ['customer', 'notifications'] }) }
@@ -23,7 +25,7 @@ export function NotificationsPage() {
   const markAll = useMutation({ mutationFn: () => notificationApi.markAllRead(), onSuccess: async (result) => { setMessage(result.markedRead ? `${result.markedRead} notification${result.markedRead === 1 ? '' : 's'} marked as read.` : 'You are all caught up.'); await refresh() }, onError: (error) => setMessage(safeErrorMessage(error)) })
   const pages = Math.ceil((inbox.data?.total ?? 0) / (inbox.data?.size ?? 10))
   const openOrder = (item: Notification) => item.relatedEntityType === 'ORDER' && item.relatedEntityId
-  return <div className="page-shell"><AppHeader /><main className="shell customer-page notifications-page"><div className="customer-page__heading"><div><span className="eyebrow">Updates that matter</span><h1>Notifications</h1><p>Order updates and account messages from Tayyar.</p></div><button className="secondary-button" type="button" disabled={markAll.isPending || !inbox.data?.items.some((item) => !item.read)} onClick={() => markAll.mutate()}><CheckCheck size={17} /> {markAll.isPending ? 'Marking…' : 'Mark all read'}</button></div>
+  return <div className="page-shell"><AppHeader /><main className="shell customer-page notifications-page"><div className="customer-page__heading"><div><span className="eyebrow">Updates that matter</span><h1>Notifications</h1><p>Order updates and account messages from Tayyar.</p></div><button className="secondary-button" type="button" disabled={markAll.isPending || !(unread.data?.total ?? inbox.data?.items.some((item) => !item.read))} onClick={() => markAll.mutate()}><CheckCheck size={17} /> {markAll.isPending ? 'Marking…' : 'Mark all read'}</button></div>
     <div className="notification-filters" role="group" aria-label="Filter notifications"><button type="button" aria-pressed={filter === 'all'} onClick={() => { setFilter('all'); setPage(0) }}>All</button><button type="button" aria-pressed={filter === 'unread'} onClick={() => { setFilter('unread'); setPage(0) }}>Unread</button></div>
     {message && <p className={markOne.isError || markAll.isError ? 'form-error' : 'success-banner'} role="status" aria-live="polite">{message}</p>}
     {inbox.isPending && <div className="session-loading" role="status"><span className="loader" /> Loading notifications…</div>}

@@ -32,3 +32,26 @@ it('marks all notifications read', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Mark all read/ }))
   await waitFor(() => expect(markAll).toHaveBeenCalledOnce())
 })
+
+
+it('uses the inbox unread total when the displayed page is already read', async () => {
+  let hasUnread = true
+  const firstPage = { ...item, read: true, title: 'Already read' }
+  vi.spyOn(notificationApi, 'list').mockImplementation(async (filters) =>
+    filters.read === false
+      ? { items: hasUnread ? [item] : [], page: 0, size: 1, total: hasUnread ? 1 : 0 }
+      : { items: [firstPage], page: 0, size: 10, total: 11 })
+  const mark = vi.spyOn(notificationApi, 'markAllRead').mockImplementation(async () => {
+    hasUnread = false
+    return { markedRead: 1 }
+  })
+  renderApp(<Routes><Route path="/notifications" element={<NotificationsPage />} /></Routes>, client(), ['/notifications'])
+
+  expect(await screen.findByRole('heading', { name: 'Already read' })).toBeInTheDocument()
+  const button = screen.getByRole('button', { name: 'Mark all read' })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
+  expect(await screen.findByText('1 notification marked as read.')).toBeInTheDocument()
+  expect(mark).toHaveBeenCalledOnce()
+  await waitFor(() => expect(button).toBeDisabled())
+})
