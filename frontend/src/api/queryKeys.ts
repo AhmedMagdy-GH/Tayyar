@@ -5,7 +5,7 @@ export const queryKeys = {
   cart: ['customer', 'cart'] as const,
   addresses: ['customer', 'addresses'] as const,
   favorites: ['customer', 'favorites'] as const,
-  favoritesAll: ['customer', 'favorites', 'all'] as const,
+  favoriteMembership: (ids: string[]) => ['customer', 'favorites', 'membership', ids] as const,
   favoritesPage: (page: number, size: number) => ['customer', 'favorites', 'page', { page, size }] as const,
   order: (orderId: string) => ['customer', 'orders', orderId] as const,
   orders: (page: number, status?: string) => ['customer', 'orders', 'list', { page, status: status ?? null }] as const,

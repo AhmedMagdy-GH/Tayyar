@@ -36,6 +36,11 @@ export function HomePage() {
   })
 
   const zones = demo ? demoZones : Array.from(zoneOptions.byId.values())
+  const favoriteScopes = new Map<string, string[]>()
+  for (const page of restaurantsQuery.data?.pages ?? []) {
+    const ids = page.items.map(({ id }) => id).sort()
+    ids.forEach((id) => favoriteScopes.set(id, ids))
+  }
   const baseRestaurants = demo ? demoRestaurants : (restaurantsQuery.data?.pages.flatMap((page) => page.items) ?? [])
   const restaurants = demo
     ? baseRestaurants.filter((restaurant) => `${restaurant.name} ${restaurant.description} ${demoPresentation[restaurant.id]?.cuisine ?? ''}`.toLowerCase().includes(deferredSearch.toLowerCase()))
@@ -90,7 +95,7 @@ export function HomePage() {
           {(demo || restaurantsQuery.isSuccess) && restaurants.length === 0 && <EmptyState search={search} />}
           {restaurants.length > 0 && (
             <div className="restaurant-grid">
-              {restaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} presentation={demo ? demoPresentation[restaurant.id] : undefined} demo={demo} />)}
+              {restaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} favoriteScope={favoriteScopes.get(restaurant.id)} presentation={demo ? demoPresentation[restaurant.id] : undefined} demo={demo} />)}
             </div>
           )}
           {!demo && restaurantsQuery.hasNextPage && (

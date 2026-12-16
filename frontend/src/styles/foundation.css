@@ -116,6 +116,7 @@ a { color: inherit; text-decoration: none; }
 .card-badge { position: absolute; z-index: 2; left: 11px; top: 11px; padding: 5px 9px; border-radius: 99px; background: rgba(17,19,24,.88); color: white; backdrop-filter: blur(8px); font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; }
 .favorite-button { position: absolute; z-index: 3; top: 10px; right: 10px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); color: #575654; box-shadow: 0 3px 10px rgba(0,0,0,.1); }
 .favorite-button:hover { color: var(--primary); }
+.favorite-feedback { position: absolute; z-index: 4; top: 48px; right: 8px; width: max-content; max-width: min(200px, calc(100vw - 50px)); padding: 5px 8px; border-radius: 7px; background: white; color: var(--primary); font-size: 11px; box-shadow: 0 3px 10px rgba(0,0,0,.1); }
 .favorite-button.is-favorite, .restaurant-favorite-button.is-favorite { color: var(--primary); }
 .favorite-button:disabled, .restaurant-favorite-button:disabled { cursor: wait; opacity: .72; }
 .restaurant-card__body { display: block; padding: 15px 15px 16px; }
