@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.UUID;
 
@@ -27,12 +26,14 @@ class AdminService {
     private final AdminQuery query;
     private final OrderService orders;
     private final Clock clock;
+    private final AdminAuditWriter audit;
 
-    AdminService(JdbcTemplate jdbc, AdminQuery query, OrderService orders, Clock clock) {
+    AdminService(JdbcTemplate jdbc, AdminQuery query, OrderService orders, Clock clock, AdminAuditWriter audit) {
         this.jdbc = jdbc;
         this.query = query;
         this.orders = orders;
         this.clock = clock;
+        this.audit = audit;
     }
 
     Page<UserSummary> users(String email, AccountStatus status, Role role, Window window) {
@@ -103,9 +104,6 @@ class AdminService {
         var now = clock.instant();
         int changed = jdbc.update("UPDATE users SET status=? WHERE id=? AND status=?", after.name(), target, before.name());
         if (changed != 1) throw AdminException.conflict("Account state changed concurrently");
-        jdbc.update("INSERT INTO admin_audit_log(id,actor_id,action_type,target_entity_type,target_entity_id," +
-                        "reason,before_state,after_state,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                UUID.randomUUID(), actor, action.name(), AdminTarget.USER.name(), target, reason.strip(),
-                before.name(), after.name(), Timestamp.from(now));
+        audit.record(actor, action, AdminTarget.USER, target, reason.strip(), before.name(), after.name(), now);
     }
 }

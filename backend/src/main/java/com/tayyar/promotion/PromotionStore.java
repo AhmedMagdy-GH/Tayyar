@@ -82,14 +82,34 @@ SELECT * FROM promotions WHERE restaurant_id=? AND code=? FOR UPDATE
     }
 
     public long totalUses(UUID promotion) {
-        return jdbc.queryForObject("SELECT count(*) FROM promotion_redemptions WHERE promotion_id=?",
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM promotion_redemptions r WHERE r.promotion_id=?
+                AND NOT EXISTS (SELECT 1 FROM promotion_redemption_restorations restored WHERE restored.redemption_id=r.id)
+                """,
                 Long.class, promotion);
     }
 
     public long customerUses(UUID promotion, UUID customer) {
         return jdbc.queryForObject("""
-SELECT count(*) FROM promotion_redemptions WHERE promotion_id=? AND customer_id=?
+SELECT count(*) FROM promotion_redemptions r WHERE r.promotion_id=? AND r.customer_id=?
+AND NOT EXISTS (SELECT 1 FROM promotion_redemption_restorations restored WHERE restored.redemption_id=r.id)
 """, Long.class, promotion, customer);
+    }
+
+    void restoreEligibleRedemption(UUID order, Instant now) {
+        var at = Timestamp.from(now);
+        // Lock the same promotion row that checkout uses to serialize usage-limit decisions.
+        var redemption = jdbc.queryForList("""
+                SELECT r.id FROM promotion_redemptions r JOIN promotions p ON p.id=r.promotion_id
+                WHERE r.order_id=? AND p.active AND (p.starts_at IS NULL OR p.starts_at<=?)
+                    AND (p.ends_at IS NULL OR p.ends_at>?)
+                FOR UPDATE OF p
+                """, UUID.class, order, at, at);
+        if (redemption.isEmpty()) return;
+        jdbc.update("""
+                INSERT INTO promotion_redemption_restorations(redemption_id,restored_at) VALUES (?,?)
+                ON CONFLICT (redemption_id) DO NOTHING
+                """, redemption.getFirst(), at);
     }
 
     public void redeem(Locked promotion, UUID customer, UUID order, BigDecimal discount, Instant now) {

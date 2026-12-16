@@ -171,3 +171,15 @@ also deferred.
 
 Recommended Conventional Commit:
 `feat(order): add customer and restaurant order operations`
+
+## Platform cancellation before driver assignment
+
+Use POST /api/v1/admin/orders/{orderId}/cancel with the current orderVersion and a nonblank reason of up to 1,000 characters. The endpoint requires an active platform administrator session and CSRF protection. It accepts ACCEPTED, PREPARING, and READY_FOR_PICKUP orders with no active assignment and one pending cash payment. For an assigned order, use the existing failed-delivery command. A collected payment or noncash payment requires a separate financial recovery workflow.
+
+A successful request returns HTTP 200 with orderId, orderVersion, orderStatus (CANCELLED), and paymentStatus (VOIDED). Replaying the original request with the same administrator, order version, and normalized reason returns the same result. A stale version, changed replay, ineligible order, or incompatible payment returns HTTP 409. Customer and restaurant cancellation rules stay in their existing endpoints.
+
+One transaction records the order and payment transitions and an ORDER_CANCELLED entry under target type ORDER in the admin audit log. The audit stores the administrator, original and resulting states, reason, and timestamp. The customer and active restaurant owners receive persistent in-app notifications. The internal support reason stays in the admin audit.
+
+The transaction retains the original purchase, price, payment, and promotion snapshot history. For currently enabled and in-window promotions, an immutable restoration record releases the order's use from both usage limits. Restoration can happen once per redemption and does not modify the promotion. The order lock serializes cancellation against assignment and restaurant status changes. The promotion lock serializes restoration with checkout's redemption limits.
+
+V20 adds the audit and notification types and the restoration table. During a rollout, drain application versions that cannot read ORDER_CANCELLED audit or notification records before enabling the new command.

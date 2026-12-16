@@ -2,6 +2,12 @@ package com.tayyar.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+
+import com.tayyar.promotion.PromotionEvaluator;
+import com.tayyar.promotion.PromotionStore;
 
 import com.tayyar.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -21,8 +29,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"tayyar.identity.login-limit=1000", "tayyar.identity.csrf-limit=1000"})
@@ -34,6 +48,8 @@ class AdminOperationsIT extends PostgresIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired PromotionStore promotions;
+    @MockitoSpyBean PromotionEvaluator promotionEvaluator;
     final HttpClient http = HttpClient.newHttpClient();
 
     UUID admin, customer, target, owner, restaurant, branch, order, driver, assignment;
@@ -44,7 +60,8 @@ class AdminOperationsIT extends PostgresIntegrationTest {
         String csrf;
 
         HttpResponse<String> send(String method, String path, Object body) throws Exception {
-            var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path));
+            var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path))
+                    .timeout(Duration.ofSeconds(15));
             if (cookie != null) builder.header("Cookie", cookie);
             if (csrf != null) builder.header("X-CSRF-TOKEN", csrf);
             if (body != null) builder.header("Content-Type", "application/json");
@@ -207,6 +224,188 @@ class AdminOperationsIT extends PostgresIntegrationTest {
 
         body(customerBrowser.send("GET", "/admin/orders/" + eligibleOrder, null), 403);
         assertThat(detail.toString()).doesNotContain("providerPaymentReference", "password", "authVersion", "session");
+    }
+
+    @Test
+    void platformCancellationIsAuditedNotifiedAndReplayableForEachEligibleState() throws Exception {
+        for (String initial : List.of("ACCEPTED", "PREPARING", "READY_FOR_PICKUP")) {
+            UUID cancellable = createCancellableOrder(initial, true);
+            UUID promotion = addRedemption(cancellable, true, false);
+            var command = Map.of("orderVersion", 0, "reason", "Restaurant reported a kitchen outage");
+            var path = cancellationPath(cancellable);
+            body(customerBrowser.send("POST", path, command), 403);
+            body(login(owner).send("POST", path, command), 403);
+
+            JsonNode result = body(adminBrowser.send("POST", path, command), 200);
+            assertThat(result.at("/orderStatus").asText()).isEqualTo("CANCELLED");
+            assertThat(result.at("/orderVersion").asLong()).isEqualTo(1);
+            assertThat(result.at("/paymentStatus").asText()).isEqualTo("VOIDED");
+            assertThat(body(adminBrowser.send("POST", path, command), 200)).isEqualTo(result);
+            body(adminBrowser.send("POST", path, Map.of("orderVersion", 0, "reason", "Other reason")), 409);
+
+            var entry = body(adminBrowser.send("GET", "/admin/audit-log?action=ORDER_CANCELLED&targetType=ORDER&targetId="
+                    + cancellable, null), 200);
+            assertThat(entry.at("/total").asInt()).isEqualTo(1);
+            assertThat(entry.at("/items/0/actorId").asText()).isEqualTo(admin.toString());
+            assertThat(entry.at("/items/0/reason").asText()).isEqualTo(command.get("reason"));
+            assertThat(entry.at("/items/0/beforeState").asText()).isEqualTo(initial);
+            assertThat(entry.at("/items/0/afterState").asText()).isEqualTo("CANCELLED");
+            assertThat(entry.at("/items/0/occurredAt").asText()).isNotBlank();
+            assertThat(jdbc.queryForList("""
+                    SELECT recipient_user_id FROM notifications WHERE related_entity_id=? AND type='ORDER_CANCELLED'
+                    """, UUID.class, cancellable)).containsExactlyInAnyOrder(customer, owner);
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM order_status_history WHERE order_id=? AND new_status='CANCELLED'",
+                    Integer.class, cancellable)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM payment_status_history h JOIN payments p ON p.id=h.payment_id WHERE p.order_id=? AND h.new_status='VOIDED'",
+                    Integer.class, cancellable)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM promotion_redemptions WHERE order_id=?", Integer.class, cancellable)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "SELECT discount_total FROM order_promotion_snapshots WHERE order_id=?", java.math.BigDecimal.class, cancellable))
+                    .isEqualByComparingTo("10");
+            assertThat(promotions.totalUses(promotion)).isZero();
+            assertThat(promotions.customerUses(promotion, customer)).isZero();
+        }
+    }
+
+    @Test
+    void cancellationPreservesAssignedOrdersAndCollectedPaymentsAndRejectsStaleCommands() throws Exception {
+        var command = Map.of("orderVersion", 0, "reason", "Restaurant cannot fulfill");
+        body(adminBrowser.send("POST", cancellationPath(order), command), 409);
+        assertThat(jdbc.queryForObject("SELECT status FROM delivery_assignments WHERE id=?", String.class, assignment))
+                .isEqualTo("ACTIVE");
+
+        UUID paid = createCancellableOrder("READY_FOR_PICKUP", false);
+        jdbc.update("UPDATE payments SET status='PAID',version=version+1 WHERE order_id=?", paid);
+        body(adminBrowser.send("POST", cancellationPath(paid), command), 409);
+        assertThat(jdbc.queryForObject("SELECT status FROM payments WHERE order_id=?", String.class, paid)).isEqualTo("PAID");
+
+        UUID stale = createCancellableOrder("ACCEPTED", false);
+        body(adminBrowser.send("POST", cancellationPath(stale), Map.of("orderVersion", 1, "reason", "stale")), 409);
+        body(adminBrowser.send("POST", cancellationPath(stale), Map.of("orderVersion", 0, "reason", " ")), 400);
+        body(adminBrowser.send("POST", cancellationPath(createCancellableOrder("PLACED", false)), command), 409);
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?", String.class, stale)).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void expiredAndDisabledPromotionsRemainUnchanged() throws Exception {
+        for (boolean expired : List.of(false, true)) {
+            UUID cancellable = createCancellableOrder("ACCEPTED", true);
+            UUID promotion = addRedemption(cancellable, expired, expired);
+            body(adminBrowser.send("POST", cancellationPath(cancellable),
+                    Map.of("orderVersion", 0, "reason", "Restaurant cannot fulfill")), 200);
+            assertThat(promotions.totalUses(promotion)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT active FROM promotions WHERE id=?", Boolean.class, promotion))
+                    .isEqualTo(expired);
+        }
+    }
+
+    @Test
+    void cancellationRollsBackAuditAndNotificationsWhenPromotionRestorationFails() throws Exception {
+        UUID cancellable = createCancellableOrder("PREPARING", true);
+        UUID promotion = addRedemption(cancellable, true, false);
+        PromotionEvaluator target = AopTestUtils.getUltimateTargetObject(promotionEvaluator);
+        doThrow(new IllegalStateException("Synthetic failure after cancellation writes"))
+                .when(target).restoreForPlatformCancellation(eq(cancellable), any());
+
+        body(adminBrowser.send("POST", cancellationPath(cancellable),
+                Map.of("orderVersion", 0, "reason", "Kitchen outage")), 500);
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?", String.class, cancellable))
+                .isEqualTo("PREPARING");
+        assertThat(jdbc.queryForObject("SELECT status FROM payments WHERE order_id=?", String.class, cancellable))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_audit_log WHERE target_entity_id=?",
+                Integer.class, cancellable)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE related_entity_id=?",
+                Integer.class, cancellable)).isZero();
+        assertThat(promotions.totalUses(promotion)).isEqualTo(1);
+    }
+
+    @Test
+    void simultaneousCancellationAndDriverAssignmentCannotBothCommit() throws Exception {
+        UUID cancellable = createCancellableOrder("READY_FOR_PICKUP", false);
+        UUID availableDriver = account("DRIVER");
+        jdbc.update("INSERT INTO driver_profiles(user_id,state,created_at,updated_at) VALUES (?,'AVAILABLE',now(),now())",
+                availableDriver);
+        Browser dispatcher = login(admin);
+        assertCancellationRace(cancellable, dispatcher, "/admin/delivery-assignments",
+                Map.of("orderId", cancellable, "driverId", availableDriver, "orderVersion", 0));
+        var cancel = "CANCELLED".equals(jdbc.queryForObject("SELECT status FROM orders WHERE id=?", String.class, cancellable));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM delivery_assignments WHERE order_id=? AND status='ACTIVE'",
+                Integer.class, cancellable)).isEqualTo(cancel ? 0 : 1);
+    }
+
+    @Test
+    void simultaneousCancellationAndRestaurantTransitionCannotBothCommit() throws Exception {
+        UUID cancellable = createCancellableOrder("ACCEPTED", false);
+        assertCancellationRace(cancellable, login(owner),
+                "/restaurant-orders/" + cancellable + "/start-preparation", Map.of("version", 0));
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id=?", String.class, cancellable))
+                .isIn("PREPARING", "CANCELLED");
+    }
+
+    void assertCancellationRace(UUID orderId, Browser concurrent, String path, Map<String, ?> command) throws Exception {
+        var gate = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var cancel = pool.submit(() -> {
+                assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+                return adminBrowser.send("POST", cancellationPath(orderId),
+                        Map.of("orderVersion", 0, "reason", "Kitchen outage"));
+            });
+            var other = pool.submit(() -> {
+                assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+                return concurrent.send("POST", path, command);
+            });
+            gate.countDown();
+            assertThat(List.of(cancel.get(20, TimeUnit.SECONDS).statusCode(),
+                    other.get(20, TimeUnit.SECONDS).statusCode())).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            gate.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    String cancellationPath(UUID id) {
+        return "/admin/orders/" + id + "/cancel";
+    }
+
+    UUID createCancellableOrder(String state, boolean discounted) {
+        UUID id = UUID.randomUUID();
+        int discount = discounted ? 10 : 0;
+        jdbc.update("""
+                INSERT INTO orders(id,customer_id,restaurant_id,branch_id,status,currency,merchandise_subtotal,
+                 delivery_fee,discount_total,final_total,created_at,updated_at) VALUES (?,?,?,?,?,'EGP',100,10,?,?,now(),now())
+                """, id, customer, restaurant, branch, state, discount, 110 - discount);
+        jdbc.update("""
+                INSERT INTO order_address_snapshots(order_id,street,building,city,country_code,created_at)
+                 VALUES (?,'Customer Street','10','Cairo','EG',now())
+                """, id);
+        jdbc.update("""
+                INSERT INTO payments(id,order_id,method,status,amount,currency,created_at,updated_at)
+                 VALUES (?,?,'CASH','PENDING',?,'EGP',now(),now())
+                """, UUID.randomUUID(), id, 110 - discount);
+        return id;
+    }
+
+    UUID addRedemption(UUID id, boolean active, boolean expired) {
+        UUID promotion = UUID.randomUUID();
+        String code = "TEST-" + promotion.toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        jdbc.update("""
+                INSERT INTO promotions(id,restaurant_id,code,name,discount_type,fixed_amount,active,ends_at,
+                 total_usage_limit,per_customer_usage_limit,created_at,updated_at)
+                 VALUES (?,?,?,'Test offer','FIXED_AMOUNT',10,?,
+                  CASE WHEN ? THEN now() - interval '1 day' ELSE NULL END,1,1,now(),now())
+                """, promotion, restaurant, code, active, expired);
+        jdbc.update("""
+                INSERT INTO order_promotion_snapshots(order_id,promotion_id,restaurant_id,code,name,discount_type,discount_total,created_at)
+                 VALUES (?,?,?,?,'Test offer','FIXED_AMOUNT',10,now())
+                """, id, promotion, restaurant, code);
+        jdbc.update("INSERT INTO promotion_redemptions(id,promotion_id,customer_id,order_id,redeemed_at) VALUES (?,?,?,?,now())",
+                UUID.randomUUID(), promotion, customer, id);
+        return promotion;
     }
 
     UUID createReadyOrder() {

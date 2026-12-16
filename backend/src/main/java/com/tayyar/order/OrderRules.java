@@ -17,10 +17,11 @@ public final class OrderRules {
                                     OrderStatus.ACCEPTED,
                                     OrderStatus.REJECTED,
                                     OrderStatus.CANCELLED),
-                    OrderStatus.ACCEPTED, Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED),
-                    OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP),
+                    OrderStatus.ACCEPTED,
+                            Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED, OrderStatus.CANCELLED),
+                    OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED),
                     OrderStatus.READY_FOR_PICKUP,
-                            Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED),
+                            Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED),
                     OrderStatus.OUT_FOR_DELIVERY,
                             Set.of(OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED));
 

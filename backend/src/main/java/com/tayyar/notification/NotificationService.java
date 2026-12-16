@@ -73,6 +73,20 @@ public class NotificationService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public void platformOrderCancelled(UUID orderId) {
+        var context = store.orderContext(orderId);
+        var time = clock.instant();
+        store.insert(context.customerId(), NotificationType.ORDER_CANCELLED, "Order cancelled",
+                "Platform support cancelled your order from " + context.restaurantName() + ".",
+                RelatedEntityType.ORDER, orderId, "platform-cancel:" + orderId + ":customer", time);
+        for (UUID owner : store.activeRestaurantOwners(orderId)) {
+            store.insert(owner, NotificationType.ORDER_CANCELLED, "Restaurant order cancelled",
+                    "Platform support cancelled an order for " + context.restaurantName() + ".",
+                    RelatedEntityType.ORDER, orderId, "platform-cancel:" + orderId + ":owner:" + owner, time);
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void deliveryAssigned(UUID assignmentId, UUID driverId, UUID orderId) {
         var context = store.orderContext(orderId);
         store.insert(driverId, NotificationType.DELIVERY_ASSIGNED, "New delivery assignment",

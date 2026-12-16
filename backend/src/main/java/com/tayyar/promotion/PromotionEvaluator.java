@@ -1,6 +1,8 @@
 package com.tayyar.promotion;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -38,6 +40,11 @@ public class PromotionEvaluator {
 
     public void redeem(Applied applied, UUID customer, UUID order, Instant now) {
         store.redeem(applied.promotion(), customer, order, applied.discount(), now);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void restoreForPlatformCancellation(UUID order, Instant now) {
+        store.restoreEligibleRedemption(order, now);
     }
 
     private PromotionException ineligible(String message) {

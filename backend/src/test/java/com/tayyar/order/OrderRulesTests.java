@@ -22,10 +22,12 @@ class OrderRulesTests {
                                         OrderStatus.ACCEPTED,
                                         OrderStatus.REJECTED,
                                         OrderStatus.CANCELLED),
-                        OrderStatus.ACCEPTED, Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED),
-                        OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP),
-                        OrderStatus.READY_FOR_PICKUP, Set.of(OrderStatus.OUT_FOR_DELIVERY),
-                        OrderStatus.OUT_FOR_DELIVERY, Set.of(OrderStatus.DELIVERED));
+                        OrderStatus.ACCEPTED,
+                                Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED, OrderStatus.CANCELLED),
+                        OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED),
+                        OrderStatus.READY_FOR_PICKUP,
+                                Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED),
+                        OrderStatus.OUT_FOR_DELIVERY, Set.of(OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED));
         for (var entry : approved.entrySet())
             for (OrderStatus target : entry.getValue())
                 assertThatCode(
@@ -35,6 +37,7 @@ class OrderRulesTests {
                                                 target,
                                                 Set.of(
                                                                         OrderStatus.PAYMENT_FAILED,
+                                                                        OrderStatus.DELIVERY_FAILED,
                                                                         OrderStatus.REJECTED,
                                                                         OrderStatus.CANCELLED)
                                                                 .contains(target)

@@ -301,7 +301,7 @@ export type OrderHistoryEntry = {
 
 export type Notification = {
   id: string
-  type: 'ORDER_ACCEPTED' | 'ORDER_REJECTED' | 'ORDER_PREPARING' | 'ORDER_READY_FOR_PICKUP' | 'ORDER_OUT_FOR_DELIVERY' | 'ORDER_DELIVERED' | 'ORDER_DELIVERY_FAILED' | 'DELIVERY_ASSIGNED' | 'RESTAURANT_APPLICATION_APPROVED' | 'RESTAURANT_APPLICATION_REJECTED'
+  type: 'ORDER_ACCEPTED' | 'ORDER_REJECTED' | 'ORDER_PREPARING' | 'ORDER_READY_FOR_PICKUP' | 'ORDER_OUT_FOR_DELIVERY' | 'ORDER_DELIVERED' | 'ORDER_DELIVERY_FAILED' | 'ORDER_CANCELLED' | 'DELIVERY_ASSIGNED' | 'RESTAURANT_APPLICATION_APPROVED' | 'RESTAURANT_APPLICATION_REJECTED'
   channel: string
   title: string
   body: string
@@ -433,4 +433,4 @@ export type AdminApplicationSubmission = { revision: number; name: string; descr
 export type AdminApplicationDecision = { revision: number; reviewerId: string; outcome: 'APPROVED' | 'REJECTED'; reason: string | null; restaurantId: string | null; decidedAt: string }
 export type AdminOrder = { id: string; customerId: string; restaurantId: string; restaurantName: string; branchId: string; branchName: string; status: OrderStatus; version: number; finalTotal: number; currency: string; payment: { method: string; status: string; amount: number; currency: string } | null; assignment: { assignmentId: string; driverId: string; status: string; assignedAt: string } | null; createdAt: string }
 export type AdminOrderDetails = { order: AdminOrder; items: Array<{ name: string; unitPrice: number; quantity: number; lineSubtotal: number }>; deliveryAddress: { label: string | null; street: string; building: string; floor: string | null; apartment: string | null; landmark: string | null; instructions: string | null; city: string; region: string | null; postalCode: string | null; countryCode: string } | null; history: Array<{ previousStatus: OrderStatus | null; newStatus: OrderStatus; actorKind: string; actorId: string | null; reason: string | null; occurredAt: string }> }
-export type AdminAuditRecord = { id: string; actorId: string; actionType: 'ACCOUNT_SUSPENDED' | 'ACCOUNT_REACTIVATED'; targetEntityType: 'USER'; targetEntityId: string; reason: string; beforeState: string; afterState: string; occurredAt: string }
+export type AdminAuditRecord = { id: string; actorId: string; actionType: 'ACCOUNT_SUSPENDED' | 'ACCOUNT_REACTIVATED' | 'ORDER_CANCELLED'; targetEntityType: 'USER' | 'ORDER'; targetEntityId: string; reason: string; beforeState: string; afterState: string; occurredAt: string }

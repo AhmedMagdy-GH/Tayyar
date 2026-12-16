@@ -70,8 +70,8 @@ public final class AdminDtos {
             UUID driverId, AccountStatus accountStatus, DriverState state, long version,
             DriverAssignmentSummary activeAssignment, Instant createdAt, Instant updatedAt) {}
 
-    public enum AdminAction { ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED }
-    public enum AdminTarget { USER }
+    public enum AdminAction { ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED, ORDER_CANCELLED }
+    public enum AdminTarget { USER, ORDER }
     public record AuditRecord(
             UUID id, UUID actorId, AdminAction actionType, AdminTarget targetEntityType,
             UUID targetEntityId, String reason, String beforeState, String afterState,

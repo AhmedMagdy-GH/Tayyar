@@ -9,9 +9,12 @@ import com.tayyar.notification.NotificationService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class DeliveryAssignmentService {
@@ -27,6 +30,12 @@ public class DeliveryAssignmentService {
         this.orders = orders;
         this.clock = clock;
         this.notifications = notifications;
+    }
+
+    /** Caller has already locked the order through OrderFulfillment. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean hasActiveAssignmentForLockedOrder(UUID orderId) {
+        return store.findActiveAssignment(orderId, true).isPresent();
     }
 
     @PreAuthorize("hasRole('ADMIN')")
