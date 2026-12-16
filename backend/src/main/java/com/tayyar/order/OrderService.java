@@ -2,7 +2,10 @@ package com.tayyar.order;
 
 import static com.tayyar.order.OrderDtos.*;
 
+import com.tayyar.auth.SessionPrincipal;
+
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -103,14 +106,32 @@ public class OrderService implements OrderFulfillment {
             String reason) {
         if (id == null || target == null || actor == null)
             throw OrderException.invalid("Transition identity, status and actor are required");
+        var state = transitionState(id, expectedVersion);
+        OrderRules.transition(state.status(), target, reason);
+        return applyTransition(state, target, actor, reason);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(propagation = Propagation.MANDATORY)
+    public View cancelBeforeDispatch(UUID id, long expectedVersion, SessionPrincipal administrator, String reason) {
+        var state = transitionState(id, expectedVersion);
+        OrderRules.platformCancellation(state.status(), reason);
+        return applyTransition(state, OrderStatus.CANCELLED, TransitionActor.user(administrator), reason);
+    }
+
+    private OrderStore.State transitionState(UUID id, long expectedVersion) {
         var state = store.state(id);
         if (state.version() != expectedVersion) throw OrderException.conflict();
-        OrderRules.transition(state.status(), target, reason);
+        return state;
+    }
+
+    private View applyTransition(OrderStore.State state, OrderStatus target, TransitionActor actor, String reason) {
         String normalizedReason = OrderRules.optionalReason(reason);
         Instant now = clock.instant();
         store.transition(state, target, now);
-        store.history(id, state.status(), target, actor, normalizedReason, now);
-        return store.details(id).order();
+        store.history(state.id(), state.status(), target, actor, normalizedReason, now);
+        return store.details(state.id()).order();
     }
 
     public Details details(UUID id) {

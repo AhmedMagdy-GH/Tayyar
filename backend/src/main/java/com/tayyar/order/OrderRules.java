@@ -18,12 +18,23 @@ public final class OrderRules {
                                     OrderStatus.REJECTED,
                                     OrderStatus.CANCELLED),
                     OrderStatus.ACCEPTED,
-                            Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED, OrderStatus.CANCELLED),
-                    OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED),
+                            Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED),
+                    OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP),
                     OrderStatus.READY_FOR_PICKUP,
-                            Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED),
+                            Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED),
                     OrderStatus.OUT_FOR_DELIVERY,
                             Set.of(OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED));
+
+    public static boolean canCancelBeforeDispatch(OrderStatus status) {
+        return status == OrderStatus.ACCEPTED || status == OrderStatus.PREPARING
+                || status == OrderStatus.READY_FOR_PICKUP;
+    }
+
+    static void platformCancellation(OrderStatus status, String reason) {
+        if (!canCancelBeforeDispatch(status))
+            throw OrderException.invalid("Order is outside the pre-dispatch cancellation workflow");
+        reason(reason);
+    }
 
     public static void initial(OrderStatus status) {
         if (status != OrderStatus.PENDING_PAYMENT && status != OrderStatus.PLACED)

@@ -23,10 +23,10 @@ class OrderRulesTests {
                                         OrderStatus.REJECTED,
                                         OrderStatus.CANCELLED),
                         OrderStatus.ACCEPTED,
-                                Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED, OrderStatus.CANCELLED),
-                        OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED),
+                                Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED),
+                        OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP),
                         OrderStatus.READY_FOR_PICKUP,
-                                Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED),
+                                Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED),
                         OrderStatus.OUT_FOR_DELIVERY, Set.of(OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED));
         for (var entry : approved.entrySet())
             for (OrderStatus target : entry.getValue())
@@ -44,6 +44,18 @@ class OrderRulesTests {
                                                         ? "required reason"
                                                         : null))
                         .doesNotThrowAnyException();
+    }
+
+    @Test
+    void administrativeCancellationDoesNotBroadenOrdinaryTransitions() {
+        for (var state : Set.of(OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP)) {
+            assertThatCode(() -> OrderRules.platformCancellation(state, "Platform recovery"))
+                    .doesNotThrowAnyException();
+            assertThatThrownBy(() -> OrderRules.transition(state, OrderStatus.CANCELLED, "Ordinary cancellation"))
+                    .isInstanceOf(OrderException.class);
+        }
+        assertThatThrownBy(() -> OrderRules.platformCancellation(OrderStatus.OUT_FOR_DELIVERY, "Wrong workflow"))
+                .isInstanceOf(OrderException.class);
     }
 
     @Test

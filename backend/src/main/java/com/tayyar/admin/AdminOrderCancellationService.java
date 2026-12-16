@@ -4,6 +4,7 @@ import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.delivery.dispatch.DeliveryAssignmentService;
 import com.tayyar.notification.NotificationService;
 import com.tayyar.order.OrderFulfillment;
+import com.tayyar.order.OrderRules;
 import com.tayyar.order.OrderStatus;
 import com.tayyar.order.TransitionActor;
 import com.tayyar.payment.PaymentFulfillment;
@@ -19,13 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.util.EnumSet;
 import java.util.UUID;
 
 @Service
 class AdminOrderCancellationService {
-    private static final EnumSet<OrderStatus> CANCELLABLE = EnumSet.of(
-            OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP);
     private static final String CUSTOMER_REASON = "Cancelled by platform support";
 
     private final OrderFulfillment orders;
@@ -64,7 +62,7 @@ class AdminOrderCancellationService {
         }
         if (order.version() != command.orderVersion())
             throw AdminException.conflict("Order changed. Reload it before cancelling.");
-        if (!CANCELLABLE.contains(order.status()))
+        if (!OrderRules.canCancelBeforeDispatch(order.status()))
             throw AdminException.conflict("Order is outside the pre-dispatch cancellation workflow.");
         if (assignments.hasActiveAssignmentForLockedOrder(orderId))
             throw AdminException.conflict("Use the existing delivery recovery workflow for assigned orders.");
@@ -75,8 +73,7 @@ class AdminOrderCancellationService {
             throw AdminException.conflict("Cancellation requires uncollected cash. Use financial recovery for other payments.");
 
         var identity = TransitionActor.user(actor);
-        var updated = orders.transition(orderId, order.version(), OrderStatus.CANCELLED,
-                identity, CUSTOMER_REASON);
+        var updated = orders.cancelBeforeDispatch(orderId, order.version(), actor, CUSTOMER_REASON);
         payments.transition(payment.id(), payment.version(), PaymentStatus.VOIDED, identity, CUSTOMER_REASON);
         var now = clock.instant();
         audit.record(actor.id(), AdminDtos.AdminAction.ORDER_CANCELLED, AdminDtos.AdminTarget.ORDER,
