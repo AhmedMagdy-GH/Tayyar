@@ -206,10 +206,12 @@ function CustomerCheckout({ customer }: { customer: string }) {
         <div className="checkout-summary__total">
           <span>Cash due</span><strong>{quote ? formatMoney(quote.finalTotal, quote.currency) : '—'}</strong>
         </div>
-        <button className="place-order-button" type="submit" disabled={!canSubmit}>
-          {checkout.isPending ? 'Placing order…' : pricing.isPending ? 'Loading total…' : quote ? 'Place order · Cash' : 'Review total'}
-        </button>
+        <div className="checkout-action">
+          <button className="place-order-button" type="submit" disabled={!canSubmit}>
+            {checkout.isPending ? 'Placing order…' : pricing.isPending ? 'Loading total…' : quote ? 'Place order · Cash' : 'Review total'}
+          </button>
+        </div>
       </aside>
     </form>}
-  </main>{!recovery && cart && <div className="mobile-checkout-action"><button type="submit" form="checkout-form" disabled={!canSubmit} aria-label="Place order · Cash (mobile action)">{checkout.isPending ? 'Placing order…' : 'Place order · Cash'}</button></div>}</div>
+  </main></div>
 }

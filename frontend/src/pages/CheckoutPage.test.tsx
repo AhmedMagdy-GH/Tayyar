@@ -16,8 +16,12 @@ const summary: CheckoutSummary = { orderId: 'o1', orderStatus: 'PLACED', payment
 const quoteVersion = 'a'.repeat(64)
 
 async function reviewTotal() {
-  fireEvent.click(screen.getByRole('button', { name: 'Review total' }))
-  return screen.findByRole('button', { name: 'Place order · Cash' })
+  const action = screen.getByRole('button', { name: 'Review total' })
+  expect(screen.queryByRole('button', { name: /Place order/ })).not.toBeInTheDocument()
+  fireEvent.click(action)
+  const confirmed = await screen.findByRole('button', { name: 'Place order · Cash' })
+  expect(confirmed).toBe(action)
+  return confirmed
 }
 
 function setup(activeCart: Cart | null = cart, savedAddresses = [address('a1', true), address('a2')]) {
