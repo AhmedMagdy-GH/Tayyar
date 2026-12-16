@@ -1,20 +1,18 @@
 # Delivery and Driver Operations — Module 13 checkpoint
 
-Status: implemented; verification is recorded below. This module extends the Order
-lifecycle from `READY_FOR_PICKUP` through `OUT_FOR_DELIVERY` and `DELIVERED` for
-platform delivery. It adds Driver operational state, explicit ADMIN assignment,
-assigned-Driver reads and atomic CASH collection. It does not add card-provider
-integration, refunds, GPS/live tracking, routing, notifications or frontend UI.
+The [current lifecycle reference](order-lifecycle.md) records customer, restaurant,
+driver, and administrator outcomes. This page pairs current driver API and recovery
+instructions with the historical Module 13 design and verification.
 
-## Schema and v1 rules
+## Historical Module 13 schema
 
 V11 adds `driver_profiles`, `delivery_assignments`, `driver_state_history` and
 `delivery_assignment_history`. V1–V10 are unchanged. All identifiers are UUIDs and
 times are `timestamptz`. Profiles and assignments have optimistic versions. Partial
 unique indexes enforce one ACTIVE assignment per Order and one ACTIVE assignment per
 Driver. This is the v1 compatibility rule: one Driver may carry only one active
-delivery. Reassignment is deferred, so an assignment progresses only `ACTIVE ->
-COMPLETED`.
+delivery. V11 introduced `ACTIVE → COMPLETED`. V17 added `ACTIVE → FAILED` for
+administrator recovery.
 
 Foreign keys retain Driver, Order and actor records; no historical delivery record is
 cascade-deleted. Database triggers protect immutable profile identity, assignment

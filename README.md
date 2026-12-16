@@ -82,7 +82,7 @@ Delivery and Driver Operations provides privileged Driver provisioning/assignmen
 Driver availability and assigned queues, pickup, delivery and atomic CASH collection.
 Card-provider integration and restaurant-operated fulfillment are deferred.
 See [Delivery and Driver Operations API and checkpoint](docs/driver-operations.md).
-See [Order Operations API and checkpoint](docs/order-operations.md).
+See the [current order and delivery lifecycle](docs/order-lifecycle.md) and the [Order Operations API and checkpoint](docs/order-operations.md).
 See [Checkout API and checkpoint](docs/checkout.md).
 See [Notifications API and checkpoint](docs/module-16-notifications.md).
 See [Order and Payment Foundation checkpoint](docs/order-payment-foundation.md).

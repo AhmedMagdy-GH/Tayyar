@@ -38,7 +38,7 @@ Use the dispositions and source evidence in [the independent validation](validat
 | Frontend interaction | FE-09 and FE-10 | Verify accessible keyboard and focus behavior and render-error recovery. |
 | Storefront facts | FE-11 | Discovery displays the supported minimum ETA. The detail view drops the inert share control and retains favorites. The storefront regressions and all 132 frontend tests, lint, type checking and build passed. |
 | Runbook | DOC-02 | Rollout checks now derive the required migration endpoint from the release image. Verified against the V22 migration inventory and populated upgrade. |
-| Runbook and architecture | DOC-03 | Update live lifecycle instructions. Introduce feature boundaries only with changes that demonstrate distinct responsibilities and preserve business transactions. |
+| Current lifecycle | DOC-03 | Added a live order, payment, dispatch and notification reference and linked the historical design documents to it. Checked each outcome against its service and the current state machine. |
 | Measure or decide | BE-07, BE-10, FE-12, DB-02, PERF-01 | Require mixed traffic, large-tenant, computed CSS or retention policy evidence as appropriate. |
 
 ## Environment and decisions

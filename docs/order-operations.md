@@ -154,7 +154,7 @@ HTTP API. Logs are `backend/target/order-operations-targeted.log`,
 reports contain the suite details. The intentional history-insert failure produces a
 generic 500 log entry while proving transaction rollback.
 
-## Changed files and remaining work
+## Module 12 checkpoint changes
 
 New production files under `com.tayyar.order`: `CustomerOrderController`,
 `CustomerOrderOperationsService`, `RestaurantOrderController`,
@@ -163,11 +163,9 @@ New production files under `com.tayyar.order`: `CustomerOrderController`,
 `OrderOperationsParameters` and `OrderOperationsQuery`. Security routing and README
 were updated; `OrderOperationsIT` and this checkpoint document were added.
 
-The current offset pagination is intentionally bounded but may later move to cursor
-pagination for very deep histories. Payment collection/refund coordination and
-cancellation after acceptance require explicit future workflows. Delivery owns
-OUT_FOR_DELIVERY and DELIVERED. Notifications and administrative intervention are
-also deferred.
+The current [order lifecycle reference](order-lifecycle.md) describes delivery, cash
+collection, administrator recovery, and notification behavior added after Module 12.
+Order histories use bounded offset pagination.
 
 Recommended Conventional Commit:
 `feat(order): add customer and restaurant order operations`
