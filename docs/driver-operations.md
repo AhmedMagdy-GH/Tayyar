@@ -38,6 +38,7 @@ AVAILABLE`. A BUSY Driver cannot change state through the self-service state rou
 | DRIVER | POST | `/api/v1/driver/profile/offline` | Explicit `AVAILABLE -> OFFLINE` |
 | DRIVER | GET | `/api/v1/driver/orders?page=0&size=20` | Bounded own ACTIVE assignment queue |
 | DRIVER | GET | `/api/v1/driver/orders/{orderId}` | Read own active assigned Order |
+| DRIVER | GET | `/api/v1/driver/orders/{orderId}/completion-receipt` | Read own completed delivery receipt |
 | DRIVER | POST | `/api/v1/driver/orders/{orderId}/pickup` | `READY_FOR_PICKUP -> OUT_FOR_DELIVERY` |
 | DRIVER | POST | `/api/v1/driver/orders/{orderId}/deliver` | `OUT_FOR_DELIVERY -> DELIVERED` |
 
@@ -73,6 +74,11 @@ User contact data is deliberately not substituted.
 Another Driver's assignment and forged/inaccessible resource identifiers receive safe
 404 behavior. Repeating delivery against the same Driver's completed assignment gives
 a deterministic 409; another Driver still receives 404.
+
+After an interrupted completion response, the driver can read a private receipt with
+the order ID, completion timestamp, payment method and recorded paid status. A receipt
+exists only for that driver's successfully completed delivery. Active, failed and
+foreign assignments return 404. Receipt responses use `Cache-Control: no-store`.
 
 ## Pickup, delivery and CASH
 

@@ -4,6 +4,7 @@ import static com.tayyar.delivery.dispatch.DriverOperationsDtos.*;
 
 import com.tayyar.order.OrderStatus;
 import com.tayyar.payment.PaymentMethod;
+import com.tayyar.payment.PaymentStatus;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -70,6 +71,25 @@ LEFT JOIN LATERAL (
                 .stream()
                 .findFirst()
                 .orElseThrow(DriverOperationsException::missing);
+    }
+
+    CompletionReceipt completionReceipt(UUID driver, UUID order) {
+        return jdbc.query("""
+                SELECT da.order_id, da.completed_at, p.method
+                FROM delivery_assignments da
+                JOIN orders o ON o.id=da.order_id
+                JOIN payments p ON p.order_id=o.id
+                WHERE da.driver_id=? AND da.order_id=? AND da.status='COMPLETED' AND o.status='DELIVERED'
+                AND EXISTS (
+                    SELECT 1 FROM payment_status_history h
+                    WHERE h.payment_id=p.id AND h.new_status='PAID'
+                )
+                """, (row, n) -> new CompletionReceipt(
+                        row.getObject("order_id", UUID.class),
+                        row.getTimestamp("completed_at").toInstant(),
+                        PaymentMethod.valueOf(row.getString("method")),
+                        PaymentStatus.PAID),
+                driver, order).stream().findFirst().orElseThrow(DriverOperationsException::missing);
     }
 
     private DriverOrder map(ResultSet row) throws SQLException {

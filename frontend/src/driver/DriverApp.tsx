@@ -175,8 +175,30 @@ function DriverDeliveryPage() {
   const [confirming, setConfirming] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const resultHeading = useRef<HTMLHeadingElement>(null)
-  const profile = useQuery({ queryKey: queryKeys.driverProfile, queryFn: driverOperationsApi.profile, retry: false, refetchInterval: completion ? false : 15_000 })
-  const order = useQuery({ queryKey: queryKeys.driverOrder(orderId), queryFn: () => driverOperationsApi.order(orderId), retry: false, refetchInterval: completion || (typeof document !== 'undefined' && document.visibilityState === 'hidden') ? false : 15_000 })
+  const order = useQuery({
+    queryKey: queryKeys.driverOrder(orderId),
+    queryFn: () => driverOperationsApi.order(orderId),
+    retry: false,
+    refetchInterval: (query) => {
+      if (completion || (query.state.error instanceof ApiError && query.state.error.status === 404)) return false
+      return typeof document !== 'undefined' && document.visibilityState === 'hidden' ? false : 15_000
+    },
+  })
+
+  const missingOrder = order.isError && order.error instanceof ApiError && order.error.status === 404
+  const receipt = useQuery({
+    queryKey: queryKeys.driverReceipt(orderId),
+    queryFn: () => driverOperationsApi.completionReceipt(orderId),
+    enabled: !completion && missingOrder,
+    retry: false,
+  })
+  const confirmedDelivery = completion ?? (missingOrder ? receipt.data : undefined)
+  const profile = useQuery({
+    queryKey: queryKeys.driverProfile,
+    queryFn: driverOperationsApi.profile,
+    retry: false,
+    refetchInterval: confirmedDelivery ? false : 15_000,
+  })
 
   const refreshAuthoritative = async () => {
     await Promise.all([
@@ -211,25 +233,31 @@ function DriverDeliveryPage() {
   })
 
   useEffect(() => {
-    if (completion) resultHeading.current?.focus()
-  }, [completion])
+    if (confirmedDelivery) resultHeading.current?.focus()
+  }, [confirmedDelivery])
 
-  if (completion) return (
+  if (confirmedDelivery) return (
     <section className="driver-complete">
       <div className="driver-complete__mark"><Check aria-hidden="true" /></div>
       <span className="driver-kicker">Server confirmed</span>
       <h1 ref={resultHeading} tabIndex={-1}>Delivery complete</h1>
-      <p>Order {completion.orderId.slice(0, 8).toUpperCase()} is delivered and the assignment is completed.</p>
+      <p>Order {confirmedDelivery.orderId.slice(0, 8).toUpperCase()} is delivered and the assignment is completed.</p>
       <Timeline status="DELIVERED" />
-      <dl><div><dt>Driver status</dt><dd>Available</dd></div><div><dt>Payment</dt><dd>{completion.paymentMethod === 'CASH' ? `Cash · ${completion.paymentStatus === 'PAID' ? 'Paid' : completion.paymentStatus}` : `${completion.paymentMethod} · ${completion.paymentStatus}`}</dd></div></dl>
+      <dl>{completion && <div><dt>Driver status</dt><dd>Available</dd></div>}<div><dt>Payment</dt><dd>{confirmedDelivery.paymentMethod === 'CASH' ? `Cash · ${confirmedDelivery.paymentStatus === 'PAID' ? 'Paid' : confirmedDelivery.paymentStatus}` : `${confirmedDelivery.paymentMethod} · ${confirmedDelivery.paymentStatus}`}</dd></div></dl>
       <Link className="driver-primary driver-primary--wide" to="/driver">Back to dashboard</Link>
     </section>
   )
+  if (missingOrder && receipt.isPending) return <DriverLoading label="Checking delivery result…" />
+  if (missingOrder && receipt.isError && !sessionExpired(receipt.error)
+      && !(receipt.error instanceof ApiError && receipt.error.status === 404)) {
+    return <ErrorState title="We couldn’t confirm the delivery result" onRetry={() => void receipt.refetch()} />
+  }
   if (order.isPending || profile.isPending) return <DriverLoading label="Loading active delivery…" />
-  if ((order.isError && sessionExpired(order.error)) || (profile.isError && sessionExpired(profile.error))) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
+  if ((order.isError && sessionExpired(order.error)) || (profile.isError && sessionExpired(profile.error))
+      || (missingOrder && receipt.isError && sessionExpired(receipt.error))) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
   if (order.isError) {
     const missing = order.error instanceof ApiError && order.error.status === 404
-    return <div className="driver-detail-error"><ErrorState title={missing ? 'This delivery is no longer active' : 'We couldn’t load this delivery'} message={missing ? 'It may be completed, reassigned, or unavailable to this Driver account.' : safeErrorMessage(order.error)} onRetry={missing ? undefined : () => void order.refetch()} /><Link className="driver-secondary" to="/driver">Back to dashboard</Link></div>
+    return <div className="driver-detail-error"><ErrorState title={missing ? 'This delivery is no longer active' : 'We couldn’t load this delivery'} message={missing ? 'No active assignment or completion receipt is available for this Driver account.' : safeErrorMessage(order.error)} onRetry={missing ? undefined : () => void order.refetch()} /><Link className="driver-secondary" to="/driver">Back to dashboard</Link></div>
   }
   if (profile.isError) return <ErrorState title="We couldn’t load your Driver status" message={safeErrorMessage(profile.error)} onRetry={() => void profile.refetch()} />
   const delivery = order.data

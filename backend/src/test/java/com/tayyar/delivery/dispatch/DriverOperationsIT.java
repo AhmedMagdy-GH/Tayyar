@@ -436,6 +436,16 @@ class DriverOperationsIT extends PostgresIntegrationTest {
         assertThat(delivered.get("orderStatus").asText()).isEqualTo("DELIVERED");
         assertThat(delivered.get("paymentStatus").asText()).isEqualTo("PAID");
         assertThat(delivered.get("driverState").asText()).isEqualTo("AVAILABLE");
+        String receiptPath = "/driver/orders/" + order.order().id() + "/completion-receipt";
+        var receipt = body(driverBrowser.send("GET", receiptPath, null), 200);
+        assertThat(receipt.get("orderId").asText()).isEqualTo(order.order().id().toString());
+        assertThat(receipt.get("paymentMethod").asText()).isEqualTo("CASH");
+        assertThat(receipt.get("paymentStatus").asText()).isEqualTo("PAID");
+        assertThat(receipt.get("completedAt").asText()).isNotBlank();
+        assertThat(receipt.size()).isEqualTo(4);
+        assertThat(receipt.toString()).doesNotContain("Delivery Street", "destination", "customerId");
+        body(otherDriverBrowser.send("GET", receiptPath, null), 404);
+        body(customerBrowser.send("GET", receiptPath, null), 403);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT status FROM delivery_assignments WHERE id=?",

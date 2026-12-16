@@ -26,6 +26,7 @@ export const queryKeys = {
   driverProfile: ['driver-operations', 'profile'] as const,
   driverOrders: ['driver-operations', 'orders', 'active'] as const,
   driverOrder: (orderId: string) => ['driver-operations', 'orders', orderId] as const,
+  driverReceipt: (orderId: string) => ['driver-operations', 'receipts', orderId] as const,
   adminUsers: (filters: object) => ['admin', 'users', 'list', filters] as const,
   adminUser: (id: string) => ['admin', 'users', 'detail', id] as const,
   adminRestaurants: (filters: object) => ['admin', 'restaurants', 'list', filters] as const,

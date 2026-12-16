@@ -133,6 +133,13 @@ export type DriverOrder = {
   assignedAt: string
 }
 
+export type DriverCompletionReceipt = {
+  orderId: string
+  completedAt: string
+  paymentMethod: 'CASH' | 'CARD'
+  paymentStatus: 'PAID'
+}
+
 export type DriverCompletion = {
   orderId: string
   orderStatus: 'DELIVERED'

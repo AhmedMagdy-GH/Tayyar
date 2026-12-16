@@ -86,6 +86,9 @@ public final class DriverOperationsDtos {
             String currency,
             Instant assignedAt) {}
 
+    public record CompletionReceipt(UUID orderId, Instant completedAt, PaymentMethod paymentMethod,
+            com.tayyar.payment.PaymentStatus paymentStatus) {}
+
     public record Completion(
             UUID orderId,
             OrderStatus orderStatus,

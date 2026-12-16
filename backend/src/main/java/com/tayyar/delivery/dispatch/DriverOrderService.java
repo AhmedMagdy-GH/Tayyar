@@ -52,6 +52,11 @@ public class DriverOrderService {
     }
 
     @PreAuthorize("hasRole('DRIVER')")
+    public CompletionReceipt completionReceipt(SessionPrincipal actor, UUID orderId) {
+        return query.completionReceipt(actor.id(), orderId);
+    }
+
+    @PreAuthorize("hasRole('DRIVER')")
     @Transactional
     public DriverOrder pickup(SessionPrincipal actor, UUID orderId, Transition input) {
         var locked = authorized(actor, orderId, input, OrderStatus.READY_FOR_PICKUP);
