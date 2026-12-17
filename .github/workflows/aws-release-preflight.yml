@@ -30,6 +30,8 @@ jobs:
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
       - run: terraform test
+      - name: Verify the release evidence gate
+        run: bash tests/staging-evidence-test.sh
 
   images:
     name: Build and scan immutable release candidates

@@ -43,10 +43,7 @@ fi
 frontend_digest=${frontend_image##*@}
 backend_digest=${backend_image##*@}
 if [[ "$DEPLOY_TARGET" == production ]]; then
-  jq -e --arg commit "$GITHUB_SHA" --arg frontend "$frontend_digest" --arg backend "$backend_digest" \
-    '.environment == "staging" and .commit == $commit and
-     .frontend_digest == $frontend and .backend_digest == $backend and .workflow_smoke == "passed" and .privileged_identity == "verified"' \
-    "$STAGING_EVIDENCE" >/dev/null
+  bash "$(dirname "$0")/staging-evidence.sh" production "$STAGING_EVIDENCE" "$frontend_digest" "$backend_digest"
 fi
 
 if [[ "${1:-}" == prepare ]]; then

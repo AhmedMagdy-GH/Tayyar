@@ -28,11 +28,15 @@ function Call($Browser, $Method, $Path, $Body = $null, $Expected = 200, $Extra =
     if ($response.Content) { $response.Content | ConvertFrom-Json }
 }
 function Csrf($Browser) { $Browser.Csrf = (Call $Browser GET '/auth/csrf').token }
-function ReadyActor($Name, $Role, $ExpectedId) {
+function ActorSession($Name) {
     $value = $sessions.$Name
     if (!$value -or $value -notmatch '^[A-Za-z0-9%=_-]+$') { throw "Missing synthetic $Name session." }
     $browser = Browser
     $browser.Web.Cookies.Add($origin, [System.Net.Cookie]::new('SESSION', $value, '/'))
+    return $browser
+}
+function ReadyActor($Name, $Role, $ExpectedId) {
+    $browser = ActorSession $Name
     $principal = Call $browser GET '/users/me'
     if ($Role -notin $principal.roles -or $principal.id -ne $ExpectedId) { throw "Unexpected synthetic $Name principal." }
     Csrf $browser
@@ -44,7 +48,23 @@ foreach ($field in @('restaurantId','branchId','menuItemId','zoneId','ownerId','
     if (![Guid]::TryParse([string] $fixture.$field, [ref] $candidate) -or $candidate -eq [Guid]::Empty) { throw "Invalid synthetic fixture field $field." }
 }
 
+$pending = ActorSession 'adminPasswordOnly'
+$passwordPrincipal = Call $pending GET '/users/me'
+$passwordStage = Call $pending GET '/admin-mfa/status'
+if ($passwordPrincipal.id -ne $fixture.adminId -or 'ADMIN' -in $passwordPrincipal.roles -or
+    !$passwordPrincipal.administratorMfaPending -or !$passwordStage.staged) {
+    throw 'The staging password-only session must belong to the synthetic administrator and lack administrator privileges.'
+}
+$null = Call $pending GET '/admin/users' $null 403
+$null = Call $pending GET '/admin-mfa/keys' $null 403
+
 $admin = ReadyActor 'admin' 'ADMIN' $fixture.adminId
+$privilegedStage = Call $admin GET '/admin-mfa/status'
+if ($privilegedStage.staged -or !$privilegedStage.enrolled -or !$privilegedStage.fresh -or $privilegedStage.keyCount -lt 2) {
+    throw 'The synthetic administrator must complete fresh passkey verification with two enrolled credentials.'
+}
+$null = Call $admin GET '/admin/users'
+Write-Host 'PASS staging password-only denial and fresh administrator passkey authorization.'
 $owner = ReadyActor 'owner' 'RESTAURANT_OWNER' $fixture.ownerId
 $driver = ReadyActor 'driver' 'DRIVER' $fixture.driverId
 if ((Call $driver GET '/driver/profile').state -ne 'AVAILABLE') { throw 'The staging synthetic driver must be available before the smoke starts.' }
