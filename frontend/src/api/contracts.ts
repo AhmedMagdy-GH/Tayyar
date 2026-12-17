@@ -88,6 +88,8 @@ export type CurrentUser = {
   status: 'ACTIVE' | 'SUSPENDED' | string
   emailVerified: boolean
   roles: string[]
+  administratorMfaPending?: boolean
+  administratorMfaManaged?: boolean
 }
 
 export type DriverState = 'OFFLINE' | 'AVAILABLE' | 'BUSY'

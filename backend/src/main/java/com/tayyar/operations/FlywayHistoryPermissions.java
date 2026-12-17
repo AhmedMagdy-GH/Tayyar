@@ -8,12 +8,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 @Component
 @ConditionalOnProperty(name = "spring.flyway.enabled", havingValue = "true")
 class FlywayHistoryPermissions implements Callback {
     private static final String WRITE_PRIVILEGES = "INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER";
+    private static final String ALL_TABLE_PRIVILEGES = "SELECT," + WRITE_PRIVILEGES;
     private final String runtimeRole;
 
     FlywayHistoryPermissions(@Value("${spring.datasource.username}") String runtimeRole) {
@@ -41,7 +44,8 @@ class FlywayHistoryPermissions implements Callback {
         try (var ddl = connection.createStatement()) {
             var schema = context.getConfiguration().getDefaultSchema();
             if (schema == null) schema = connection.getSchema();
-            String history = ddl.enquoteIdentifier(schema, true) + "."
+            String quotedSchema = ddl.enquoteIdentifier(schema, true) + ".";
+            String history = quotedSchema
                     + ddl.enquoteIdentifier(context.getConfiguration().getTable(), true);
 
             try (var check = connection.prepareStatement("SELECT pg_has_role(?, current_user, 'MEMBER')")) {
@@ -52,19 +56,30 @@ class FlywayHistoryPermissions implements Callback {
                 }
             }
 
-            ddl.execute("REVOKE " + WRITE_PRIVILEGES + " ON TABLE " + history
-                    + " FROM " + ddl.enquoteIdentifier(runtimeRole, true));
-            try (var check = connection.prepareStatement("SELECT has_table_privilege(?, ?, ?)")) {
-                check.setString(1, runtimeRole);
-                check.setString(2, history);
-                check.setString(3, WRITE_PRIVILEGES);
+            restrict(connection, ddl, history, WRITE_PRIVILEGES);
+            String offlineMaterial = quotedSchema + ddl.enquoteIdentifier("administrator_mfa_offline_material", true);
+            try (var check = connection.prepareStatement("SELECT to_regclass(?) IS NOT NULL")) {
+                check.setString(1, offlineMaterial);
                 try (var row = check.executeQuery()) {
-                    if (!row.next() || row.getBoolean(1))
-                        throw new FlywayException("The application runtime role still inherits Flyway history write privileges");
+                    if (row.next() && row.getBoolean(1)) restrict(connection, ddl, offlineMaterial, ALL_TABLE_PRIVILEGES);
                 }
             }
         } catch (SQLException error) {
-            throw new FlywayException("Could not verify Flyway history permissions", error);
+            throw new FlywayException("Could not verify application database permissions", error);
+        }
+    }
+
+    private void restrict(Connection connection, Statement ddl, String table, String privileges) throws SQLException {
+        ddl.execute("REVOKE " + privileges + " ON TABLE " + table
+                + " FROM " + ddl.enquoteIdentifier(runtimeRole, true));
+        try (var check = connection.prepareStatement("SELECT has_table_privilege(?, ?, ?)")) {
+            check.setString(1, runtimeRole);
+            check.setString(2, table);
+            check.setString(3, privileges);
+            try (var row = check.executeQuery()) {
+                if (!row.next() || row.getBoolean(1))
+                    throw new FlywayException("The application runtime role still inherits restricted privileges for " + table);
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import static com.tayyar.restaurant.StaffInvitationStore.Event.*;
 
 import com.tayyar.auth.AuthRateLimiter;
 import com.tayyar.auth.SessionPrincipal;
+import com.tayyar.auth.AdministratorMfaAuthorization;
 import com.tayyar.email.TransactionalEmailDelivery;
 import com.tayyar.restaurant.StaffInvitationStore.Invitation;
 import com.tayyar.user.RestaurantStaffRoleService;
@@ -35,6 +36,7 @@ class StaffInvitationService {
     private static final Duration LIFETIME = Duration.ofHours(24);
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    private final AdministratorMfaAuthorization mfaAuthorization;
     private final RestaurantService restaurants;
     private final StaffInvitationStore store;
     private final RestaurantStaffRoleService roles;
@@ -46,8 +48,9 @@ class StaffInvitationService {
 
     StaffInvitationService(RestaurantService restaurants, StaffInvitationStore store,
             RestaurantStaffRoleService roles, AuthRateLimiter rate, TransactionalEmailDelivery email,
-            TransactionTemplate tx, Clock clock, Environment environment,
+            TransactionTemplate tx, Clock clock, Environment environment, AdministratorMfaAuthorization mfaAuthorization,
             @Value("${tayyar.email.public-origin:http://localhost:5173}") URI origin) {
+        this.mfaAuthorization = mfaAuthorization;
         this.restaurants = restaurants;
         this.store = store;
         this.roles = roles;
@@ -66,6 +69,7 @@ class StaffInvitationService {
 
     @PreAuthorize("hasAnyRole('RESTAURANT_OWNER','ADMIN')")
     View create(UUID restaurant, SessionPrincipal actor, Create request) {
+        mfaAuthorization.requireFreshIfAdmin(actor);
         restaurants.details(restaurant, actor);
         rate.acquire("staff-invitation-create:" + actor.id(), 20);
         rate.acquire("staff-invitation-destination:" + request.email(), 5);
@@ -95,6 +99,7 @@ class StaffInvitationService {
 
     @PreAuthorize("hasAnyRole('RESTAURANT_OWNER','ADMIN')")
     View resend(UUID restaurant, UUID id, SessionPrincipal actor) {
+        mfaAuthorization.requireFreshIfAdmin(actor);
         restaurants.details(restaurant, actor);
         rate.acquire("staff-invitation-create:" + actor.id(), 20);
         String recipient = tx.execute(status -> requireInvitation(restaurant, id).view().email());
@@ -125,6 +130,7 @@ class StaffInvitationService {
 
     @PreAuthorize("hasAnyRole('RESTAURANT_OWNER','ADMIN')")
     View revoke(UUID restaurant, UUID id, SessionPrincipal actor) {
+        mfaAuthorization.requireFreshIfAdmin(actor);
         restaurants.details(restaurant, actor);
         return tx.execute(status -> {
             var invitation = requireInvitation(restaurant, id);

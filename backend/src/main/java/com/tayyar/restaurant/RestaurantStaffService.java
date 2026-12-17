@@ -3,6 +3,7 @@ package com.tayyar.restaurant;
 import static com.tayyar.restaurant.RestaurantOperationsDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
+import com.tayyar.auth.AdministratorMfaAuthorization;
 import com.tayyar.user.RestaurantStaffRoleService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,6 +17,7 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 @PreAuthorize("hasAnyRole('RESTAURANT_OWNER','ADMIN')")
 public class RestaurantStaffService {
+    private final AdministratorMfaAuthorization mfaAuthorization;
     private final RestaurantService restaurants;
     private final RestaurantStaffStore staff;
     private final RestaurantStaffRoleService roles;
@@ -27,7 +29,9 @@ public class RestaurantStaffService {
             RestaurantStaffStore staff,
             RestaurantStaffRoleService roles,
             Clock clock,
-            StaffInvitationStore invitationAudit) {
+            StaffInvitationStore invitationAudit,
+            AdministratorMfaAuthorization mfaAuthorization) {
+        this.mfaAuthorization = mfaAuthorization;
         this.restaurants = restaurants;
         this.staff = staff;
         this.roles = roles;
@@ -43,6 +47,7 @@ public class RestaurantStaffService {
 
     @Transactional
     public void remove(UUID restaurant, UUID user, SessionPrincipal actor) {
+        mfaAuthorization.requireFreshIfAdmin(actor);
         restaurants.details(restaurant, actor);
         if (!staff.lockUser(user) || !staff.lockStaffMembership(restaurant, user))
             throw RestaurantException.missing();

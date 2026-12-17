@@ -11,6 +11,8 @@ export function safeErrorMessage(error: unknown, fallback = 'Something went wron
   if (error.body?.code === 'INVALID_CREDENTIALS') return 'The email or password is incorrect.'
   if (error.body?.code === 'REGISTRATION_CONFLICT') return 'Registration could not be completed. Try signing in or use different details.'
   if (error.body?.code === 'SESSION_INVALID' || error.status === 401) return 'Your session has expired. Please sign in again.'
+  if (error.body?.code === 'ADMIN_MFA_FRESH_REQUIRED') return 'Confirm your password and passkey from Admin Passkeys before retrying.'
+  if (error.body?.code === 'ADMIN_MFA_REJECTED') return 'This verification step was rejected. Check the information and try again.'
   if (error.status === 403) return 'You do not have permission to perform this action.'
   if (error.status === 404) return 'The requested item could not be found.'
   if (error.status === 409) return 'This information changed. Refresh and try again.'

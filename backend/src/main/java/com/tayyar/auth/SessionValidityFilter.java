@@ -17,16 +17,19 @@ public class SessionValidityFilter extends OncePerRequestFilter {
     private final IdentityProperties properties;
     private final Clock clock;
     private final SecurityErrorWriter errors;
+    private final boolean administratorMfaRequired;
 
     public SessionValidityFilter(
             UserRepository users,
             IdentityProperties properties,
             Clock clock,
-            SecurityErrorWriter errors) {
+            SecurityErrorWriter errors,
+            boolean administratorMfaRequired) {
         this.users = users;
         this.properties = properties;
         this.clock = clock;
         this.errors = errors;
+        this.administratorMfaRequired = administratorMfaRequired;
     }
 
     @Override
@@ -43,7 +46,9 @@ public class SessionValidityFilter extends OncePerRequestFilter {
                                     principal
                                             .authenticatedAt()
                                             .plus(properties.absoluteLifetime()));
-            if (expired
+            boolean unsecuredAdministrator = administratorMfaRequired && principal.roles().contains(Role.ADMIN)
+                    && (principal.administratorProof() == null || principal.administratorProof().verifiedAt() == null);
+            if (expired || unsecuredAdministrator
                     || state.isEmpty()
                     || state.get().getStatus() != AccountStatus.ACTIVE
                     || state.get().getAuthVersion() != principal.authVersion()) {

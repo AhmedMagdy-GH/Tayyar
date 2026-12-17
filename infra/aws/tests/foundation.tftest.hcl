@@ -13,20 +13,22 @@ mock_provider "aws" {
 }
 
 variables {
-  environment             = "staging"
-  account_id              = "111122223333"
-  region                  = "eu-central-1"
-  availability_zones      = ["eu-central-1a", "eu-central-1b"]
-  network_cidr            = "10.90.0.0/16"
-  certificate_arn         = "arn:aws:acm:eu-central-1:111122223333:certificate/00000000-0000-0000-0000-000000000001"
-  runtime_secret_arn      = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/runtime-test00"
-  migration_secret_arn    = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/migration-test00"
-  staff_email_secret_arn  = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/resend-test00"
-  staff_email_origin      = "https://staging.tayyar.example"
-  staff_email_from        = "invitations@staging.tayyar.example"
-  alarm_topic_arn         = "arn:aws:sns:eu-central-1:111122223333:tayyar-stage-alarms"
-  database_instance_class = "db.t4g.medium"
-  database_engine_version = "18.1"
+  environment                     = "staging"
+  account_id                      = "111122223333"
+  region                          = "eu-central-1"
+  availability_zones              = ["eu-central-1a", "eu-central-1b"]
+  network_cidr                    = "10.90.0.0/16"
+  certificate_arn                 = "arn:aws:acm:eu-central-1:111122223333:certificate/00000000-0000-0000-0000-000000000001"
+  runtime_secret_arn              = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/runtime-test00"
+  migration_secret_arn            = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/migration-test00"
+  staff_email_secret_arn          = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:tayyar/staging/resend-test00"
+  staff_email_origin              = "https://staging.tayyar.example"
+  staff_email_from                = "invitations@staging.tayyar.example"
+  admin_mfa_platform_owner_id     = "00000000-0000-4000-8000-000000000001"
+  admin_mfa_security_approver_ids = ["00000000-0000-4000-8000-000000000002"]
+  alarm_topic_arn                 = "arn:aws:sns:eu-central-1:111122223333:tayyar-stage-alarms"
+  database_instance_class         = "db.t4g.medium"
+  database_engine_version         = "18.1"
 }
 
 run "staging_bootstrap" {

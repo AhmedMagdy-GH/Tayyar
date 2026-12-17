@@ -114,8 +114,11 @@ resource "aws_ecs_task_definition" "workload" {
         merge(local.backend_env, {
           SPRING_PROFILES_ACTIVE = each.key == "migration" ? "migrate,container-migrate" : "production"
           }, each.key == "backend" ? {
-          STAFF_EMAIL_FROM   = var.staff_email_from
-          STAFF_EMAIL_ORIGIN = var.staff_email_origin
+          STAFF_EMAIL_FROM             = var.staff_email_from
+          STAFF_EMAIL_ORIGIN           = var.staff_email_origin
+          ADMIN_MFA_ORIGIN             = var.staff_email_origin
+          ADMIN_MFA_PLATFORM_OWNER     = var.admin_mfa_platform_owner_id
+          ADMIN_MFA_SECURITY_APPROVERS = join(",", var.admin_mfa_security_approver_ids)
         } : {})
       ) : { name = key, value = value }
     ]
@@ -142,6 +145,13 @@ resource "aws_ecs_task_definition" "workload" {
     precondition {
       condition     = length(distinct([var.runtime_secret_arn, var.migration_secret_arn, var.staff_email_secret_arn])) == 3
       error_message = "Flyway, the application database role, and transactional email require separate Secrets Manager entries."
+    }
+    precondition {
+      condition = !contains(
+        [for id in var.admin_mfa_security_approver_ids : lower(id)],
+        lower(var.admin_mfa_platform_owner_id)
+      )
+      error_message = "Assisted recovery requires a security approver distinct from the platform owner."
     }
   }
 }

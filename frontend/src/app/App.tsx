@@ -16,6 +16,7 @@ import { FavoritesPage } from '../pages/FavoritesPage'
 import { AccountPage } from '../pages/AccountPage'
 import { RestaurantApplicationPage } from '../restaurant/RestaurantApplicationPage'
 import { AppErrorBoundary } from './AppErrorBoundary'
+import { AdministratorMfaPage } from '../admin/auth/AdministratorMfaPage'
 import { SessionBoundary } from './SessionBoundary'
 
 const DriverApp = lazy(() => import('../driver/DriverApp').then((module) => ({ default: module.DriverApp })))
@@ -41,6 +42,7 @@ export function App() {
       <Route path="/restaurants/:restaurantId" element={<RestaurantPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/admin-auth" element={<AdministratorMfaPage />} />
       <Route path="/staff-invitation" element={<StaffInvitationPage />} />
       <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
       <Route path="/addresses" element={<ProtectedRoute><AddressesPage /></ProtectedRoute>} />

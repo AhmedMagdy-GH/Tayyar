@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { authApi } from '../api/auth'
@@ -39,6 +39,28 @@ describe('LoginPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText('Admin workspace')).toBeInTheDocument()
     expect(screen.queryByText('Customer order')).not.toBeInTheDocument()
+  })
+
+  it('routes a password-authenticated administrator through passkey enrollment with their operator link', async () => {
+    const enrollmentHash = '#grant=' + 'L'.repeat(43)
+    vi.spyOn(authApi, 'login').mockResolvedValue()
+    vi.spyOn(authApi, 'currentUser').mockResolvedValue({
+      ...customer, roles: ['CUSTOMER'], administratorMfaPending: true, administratorMfaManaged: true,
+    })
+    function PasskeyDestination() {
+      const location = useLocation()
+      return <div>{location.hash === enrollmentHash ? 'Enrollment link retained' : 'Enrollment link missing'}</div>
+    }
+    renderApp(<Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/admin-auth" element={<PasskeyDestination />} />
+      <Route path="/admin" element={<div>Admin workspace</div>} />
+    </Routes>, undefined, [{ pathname: '/login', state: { from: '/admin-auth' + enrollmentHash } } as never])
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'admin@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'synthetic-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Enrollment link retained')).toBeInTheDocument()
+    expect(screen.queryByText('Admin workspace')).not.toBeInTheDocument()
   })
 
   it('renders the generic invalid-credentials response safely', async () => {

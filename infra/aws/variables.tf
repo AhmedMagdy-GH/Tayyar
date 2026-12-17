@@ -76,6 +76,28 @@ variable "staff_email_from" {
   }
 }
 
+variable "admin_mfa_platform_owner_id" {
+  type        = string
+  description = "Account ID of the independently designated platform owner."
+  validation {
+    condition     = can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.admin_mfa_platform_owner_id))
+    error_message = "Supply the approved platform owner's account UUID."
+  }
+}
+
+variable "admin_mfa_security_approver_ids" {
+  type        = list(string)
+  description = "Approved security approver account IDs. An empty list requires the offline procedure for a sole administrator."
+  default     = []
+  validation {
+    condition = alltrue([
+      for id in var.admin_mfa_security_approver_ids :
+      can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", id))
+    ])
+    error_message = "Supply security approver account UUIDs."
+  }
+}
+
 variable "database_instance_class" {
   type        = string
   description = "Operator-sized supported RDS PostgreSQL instance class."

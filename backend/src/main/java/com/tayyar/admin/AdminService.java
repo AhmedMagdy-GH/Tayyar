@@ -4,6 +4,7 @@ import static com.tayyar.admin.AdminDtos.*;
 
 import com.tayyar.auth.EmailAddress;
 import com.tayyar.auth.SessionPrincipal;
+import com.tayyar.auth.AdministratorMfaAuthorization;
 import com.tayyar.delivery.dispatch.DriverState;
 import com.tayyar.order.OrderService;
 import com.tayyar.order.OrderStatus;
@@ -22,13 +23,15 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 @PreAuthorize("hasRole('ADMIN')")
 class AdminService {
+    private final AdministratorMfaAuthorization mfaAuthorization;
     private final JdbcTemplate jdbc;
     private final AdminQuery query;
     private final OrderService orders;
     private final Clock clock;
     private final AdminAuditWriter audit;
 
-    AdminService(JdbcTemplate jdbc, AdminQuery query, OrderService orders, Clock clock, AdminAuditWriter audit) {
+    AdminService(JdbcTemplate jdbc, AdminQuery query, OrderService orders, Clock clock, AdminAuditWriter audit, AdministratorMfaAuthorization mfaAuthorization) {
+        this.mfaAuthorization = mfaAuthorization;
         this.jdbc = jdbc;
         this.query = query;
         this.orders = orders;
@@ -47,6 +50,7 @@ class AdminService {
 
     @Transactional
     UserSummary suspend(UUID id, SessionPrincipal actor, AccountCommand command) {
+        mfaAuthorization.requireFreshIfAdmin(actor);
         if (id.equals(actor.id())) throw AdminException.conflict("An administrator cannot suspend their own account");
         AccountStatus current = lockStatus(id);
         if (current != AccountStatus.ACTIVE) throw AdminException.conflict("Only an active account can be suspended");
@@ -60,6 +64,7 @@ class AdminService {
 
     @Transactional
     UserSummary reactivate(UUID id, SessionPrincipal actor, AccountCommand command) {
+        mfaAuthorization.requireFreshIfAdmin(actor);
         AccountStatus current = lockStatus(id);
         if (current != AccountStatus.SUSPENDED) throw AdminException.conflict("Only a suspended account can be reactivated");
         change(id, actor.id(), current, AccountStatus.ACTIVE, AdminAction.ACCOUNT_REACTIVATED, command.reason());

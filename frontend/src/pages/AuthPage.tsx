@@ -57,7 +57,13 @@ export function LoginPage() {
         retry: false,
         staleTime: 0,
       }).catch(() => null)
-      navigate(returnAfterLogin(intendedPath(state.from), user), { replace: true })
+      const destination = intendedPath(state.from)
+      if (user?.administratorMfaPending) {
+        const securityPage = destination.split(/[?#]/)[0] === '/admin-auth' ? destination : '/admin-auth'
+        navigate(securityPage, { replace: true, state: { returnTo: destination.startsWith('/admin/') ? destination : '/admin' } })
+        return
+      }
+      navigate(returnAfterLogin(destination, user), { replace: true })
     },
   })
 
