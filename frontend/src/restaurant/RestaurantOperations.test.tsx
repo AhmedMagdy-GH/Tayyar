@@ -309,6 +309,9 @@ it('keeps polling an empty visible queue, shows the first Order, and stops while
   const value = client(owner, contexts.slice(0, 1)); value.setQueryData(queryKeys.restaurantOrders('r1', null, null, 0), { items: [], page: 0, size: 20, total: 0 })
   renderApp(<App />, value, ['/restaurant/orders'])
   expect(screen.getByText('No orders match these filters.')).toBeInTheDocument()
+  const queue = screen.getByRole('table')
+  expect(queue.parentElement).toHaveClass('restaurant-orders-table')
+  expect(within(queue).getByRole('columnheader', { name: 'Branch' })).toHaveAttribute('scope', 'col')
   await act(async () => { await vi.advanceTimersByTimeAsync(15_001) })
   expect(screen.getByText(`#${order.order.id.slice(0, 8)}`)).toBeInTheDocument()
   const visibleCalls = orders.mock.calls.length
