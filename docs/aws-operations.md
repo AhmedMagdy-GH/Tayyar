@@ -57,6 +57,30 @@ ECS deployment circuit breakers stop an unhealthy service update and return it t
 
 If manual rollback is needed, record the failed revision, migration outcome and current service state. Select the last healthy schema-compatible task definitions for both services. Update the ECS services to those revisions, wait for each service to stabilize, and check frontend availability, API readiness, auth, and the affected order/payment telemetry. The target is 15 minutes from decision to restored healthy application traffic. If the database has received values incompatible with the prior code, deploy a compatible reader or use the approved controlled cutover. Application failure does not trigger a database restore.
 
+### Mixed-version compatibility rehearsal
+
+Record the current and candidate backend/frontend revisions, image digests and
+schema versions. ECS rolling replacement can overlap two task revisions. Before
+approving `migration_compatibility_reviewed`, run against the candidate schema and
+exercise both the active previous tasks and the candidate tasks, including server
+reads, frontend clients and existing sessions. [ECS rolling deployments](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html)
+
+Use synthetic rows that include `DELIVERY_FAILED`, `VOIDED`, failed assignments,
+`ORDER_DELIVERY_FAILED` and the V20 `ORDER_CANCELLED` notification and admin audit
+values. Read them through customer and support order detail, assignment history,
+notifications and admin audit. Include a new early cancellation and rejection,
+staff and administrator session checks against current policy, and a previous
+frontend loading after the new API has served traffic. The GitHub integration
+baseline `fcf1177` cannot deserialize the V17/V18 values. The original audited
+revision `691c399` predates the V20 cancellation notification value.
+
+If either previous reader fails, block rolling overlap. Rehearse a compatible
+reader-first deployment or an approved controlled cutover with incompatible tasks
+drained before enabling the new writes. Rehearse rollback after the new writes
+exist, using a reader proven against the persisted values and the current schema.
+Record request results, permitted sessions, restore and rollback timing, and
+evidence for the exact image pair in the release record.
+
 ## PostgreSQL backup and restore runbook
 
 Staging has seven days of PITR and production has 35. Both have weekly AWS Backup jobs with 90-day retention. Production requires an approved encrypted secondary recovery vault and deletion protection. Before a high-risk migration, authorize and record a manual snapshot and its recovery procedure.
