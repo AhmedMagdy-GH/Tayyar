@@ -42,6 +42,17 @@ attempt and prepare fresh browser sessions if verification must be retried.
 ```
 ## Application rollback runbook
 
+The migration profile sets a two-second PostgreSQL lock wait and a two-minute
+statement timeout on Flyway connections. These are initial release budgets.
+Rehearse each migration against projected tables with concurrent reads and writes.
+Record statement and lock durations, errors, and Flyway versions before and after
+the rehearsal. If a budget is exceeded, stop before the service rollout, inspect
+blockers and committed versions, then retry only after reviewing the cause. A
+migration batch can have previously committed versions even if a later version
+fails. Change the two settings together through `spring.flyway.init-sqls` only
+after the release review has approved and rehearsed the new budget. Keep applied
+migrations immutable.
+
 ECS deployment circuit breakers stop an unhealthy service update and return it to its prior verified task definition. Verify both services afterward because they update separately. The phased workflow captures prior service revisions before migration and checks that the expected revisions reached steady state. Keep approved prior task definitions and images available in ECR.
 
 If manual rollback is needed, record the failed revision, migration outcome and current service state. Select the last healthy schema-compatible task definitions for both services. Update the ECS services to those revisions, wait for each service to stabilize, and check frontend availability, API readiness, auth, and the affected order/payment telemetry. The target is 15 minutes from decision to restored healthy application traffic. If the database has received values incompatible with the prior code, deploy a compatible reader or use the approved controlled cutover. Application failure does not trigger a database restore.
