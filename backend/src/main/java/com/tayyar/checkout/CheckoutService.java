@@ -71,7 +71,7 @@ public class CheckoutService {
     public CheckoutDtos.Quote quote(SessionPrincipal actor, CheckoutDtos.Request input) {
         String promotionCode = validateSelections(input);
         lockCustomer(actor);
-        return prepare(actor, input, promotionCode).quote();
+        return prepare(actor, input, promotionCode, false).quote();
     }
 
     public static void validateKey(String key) {
@@ -102,7 +102,7 @@ public class CheckoutService {
         lockCustomer(actor);
         var previous = store.receipt(actor.id(), key);
         if (previous.isPresent()) return matchingReceipt(previous.get(), input, promotionCode);
-        var prepared = prepare(actor, input, promotionCode);
+        var prepared = prepare(actor, input, promotionCode, true);
         if (!prepared.quote().version().equals(input.quoteVersion()))
             throw CheckoutException.conflict(
                     "QUOTE_CONFIRMATION_REQUIRED",
@@ -186,7 +186,8 @@ public class CheckoutService {
         return receipt.summary();
     }
 
-    private Prepared prepare(SessionPrincipal actor, CheckoutDtos.Request input, String promotionCode) {
+    private Prepared prepare(SessionPrincipal actor, CheckoutDtos.Request input, String promotionCode,
+            boolean lockPromotionForPurchase) {
         if (input.paymentMethod() != PaymentMethod.CASH)
             throw CheckoutException.conflict(
                     "PAYMENT_METHOD_UNAVAILABLE", "CARD checkout is not available; select CASH");
@@ -231,7 +232,8 @@ public class CheckoutService {
         Instant pricedAt = clock.instant();
         PromotionEvaluator.Applied applied = promotionCode == null
                 ? null
-                : promotions.evaluate(branch.restaurantId(), actor.id(), promotionCode, subtotal, pricedAt);
+                : promotions.evaluate(branch.restaurantId(), actor.id(), promotionCode, subtotal, pricedAt,
+                        lockPromotionForPurchase);
         BigDecimal discount = applied == null
                 ? BigDecimal.ZERO.setScale(2) : applied.discount();
         try {

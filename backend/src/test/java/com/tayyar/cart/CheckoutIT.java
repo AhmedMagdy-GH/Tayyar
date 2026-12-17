@@ -1130,6 +1130,46 @@ VALUES (?,?,?,?,1,80,now(),now())
     }
 
     @Test
+    void previewReadsCommittedPromotionWhilePurchaseWaitsAndRechecks() throws Exception {
+        ready();
+        UUID promotion = promotion("PROVISIONAL", "FIXED_AMOUNT", null, "10", "0", null, 1L, null);
+        var input = request();
+        input.put("promotionCode", "PROVISIONAL");
+        var written = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var editor = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.update("UPDATE promotions SET fixed_amount=15,version=version+1 WHERE id=?", promotion);
+                written.countDown();
+                try {
+                    if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Promotion editor timed out");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }));
+            assertThat(written.await(5, TimeUnit.SECONDS)).isTrue();
+            var preview = body(pool.submit(() -> browser.send("POST", "/checkout/quote", input))
+                    .get(3, TimeUnit.SECONDS), 200);
+            assertThat(preview.get("discountTotal").decimalValue()).isEqualByComparingTo("10");
+            input.put("quoteVersion", preview.get("version").asText());
+            var purchase = pool.submit(() -> browser.send("POST", "/checkout", input));
+            assertThatThrownBy(() -> purchase.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            release.countDown();
+            editor.get(5, TimeUnit.SECONDS);
+            assertThat(body(purchase.get(5, TimeUnit.SECONDS), 409).get("code").asText())
+                    .isEqualTo("QUOTE_CONFIRMATION_REQUIRED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM promotion_redemptions WHERE promotion_id=?",
+                    Integer.class, promotion)).isZero();
+            intact();
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void checkoutRateLimitIsPerAuthenticatedCustomerAndSafe() throws Exception {
         ready();
         String raw = "checkout-user:" + customer;

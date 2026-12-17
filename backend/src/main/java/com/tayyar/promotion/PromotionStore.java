@@ -68,10 +68,10 @@ SELECT * FROM promotions WHERE restaurant_id=? ORDER BY created_at DESC,id DESC 
         return new Page(items, page, size, total);
     }
 
-    public Optional<Locked> lockByCode(UUID restaurant, String code) {
-        return jdbc.query("""
-SELECT * FROM promotions WHERE restaurant_id=? AND code=? FOR UPDATE
-""", (r, n) -> new Locked(
+    Optional<Definition> findByCode(UUID restaurant, String code, boolean lockForPurchase) {
+        String sql = "SELECT * FROM promotions WHERE restaurant_id=? AND code=?";
+        if (lockForPurchase) sql += " FOR UPDATE";
+        return jdbc.query(sql, (r, n) -> new Definition(
                 r.getObject("id", UUID.class), r.getObject("restaurant_id", UUID.class),
                 r.getString("code"), r.getString("name"), DiscountType.valueOf(r.getString("discount_type")),
                 r.getBigDecimal("percentage_value"), r.getBigDecimal("fixed_amount"),
@@ -112,7 +112,7 @@ AND NOT EXISTS (SELECT 1 FROM promotion_redemption_restorations restored WHERE r
                 """, redemption.getFirst(), at);
     }
 
-    public void redeem(Locked promotion, UUID customer, UUID order, BigDecimal discount, Instant now) {
+    public void redeem(Definition promotion, UUID customer, UUID order, BigDecimal discount, Instant now) {
         jdbc.update("""
 INSERT INTO order_promotion_snapshots(order_id,promotion_id,restaurant_id,code,name,discount_type,discount_total,created_at)
 VALUES (?,?,?,?,?,?,?,?)
@@ -147,7 +147,7 @@ INSERT INTO promotion_redemptions(id,promotion_id,customer_id,order_id,redeemed_
         return r.wasNull() ? null : value;
     }
 
-    public record Locked(UUID id, UUID restaurant, String code, String name, DiscountType type,
+    public record Definition(UUID id, UUID restaurant, String code, String name, DiscountType type,
             BigDecimal percentage, BigDecimal fixed, BigDecimal minimum, BigDecimal maximum,
             Instant starts, Instant ends, boolean active, Long totalLimit, Long customerLimit) {}
 
