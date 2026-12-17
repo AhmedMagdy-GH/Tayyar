@@ -143,16 +143,18 @@ class AdminQuery {
     private static String orderSelect() {
         return "SELECT o.id,o.customer_id,o.restaurant_id,r.name restaurant_name,o.branch_id,b.name branch_name," +
                 "o.status,o.version,o.final_total,o.currency,o.created_at,p.method payment_method,p.status payment_status,p.amount payment_amount," +
-                "p.currency payment_currency,da.id assignment_id,da.driver_id,da.status assignment_status,da.version assignment_version,da.assigned_at " +
+                "p.currency payment_currency,cash.collectible_amount,da.id assignment_id,da.driver_id,da.status assignment_status,da.version assignment_version,da.assigned_at " +
                 "FROM orders o JOIN restaurants r ON r.id=o.restaurant_id JOIN branches b ON b.id=o.branch_id " +
-                "LEFT JOIN LATERAL (SELECT method,status,amount,currency FROM payments WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) p ON true " +
+                "LEFT JOIN LATERAL (SELECT id,method,status,amount,currency FROM payments WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) p ON true " +
+                "LEFT JOIN cash_payment_collectibility cash ON cash.payment_id=p.id AND cash.order_id=o.id " +
                 "LEFT JOIN LATERAL (SELECT id,driver_id,status,version,assigned_at FROM delivery_assignments" +
                 " WHERE order_id=o.id ORDER BY (status='ACTIVE') DESC,assigned_at DESC,id DESC LIMIT 1) da ON true";
     }
 
     private OrderSummary mapOrder(ResultSet r, int n) throws SQLException {
         PaymentSummary payment = r.getString("payment_method") == null ? null : new PaymentSummary(r.getString("payment_method"),
-                PaymentStatus.valueOf(r.getString("payment_status")),r.getBigDecimal("payment_amount"),r.getString("payment_currency"));
+                PaymentStatus.valueOf(r.getString("payment_status")),r.getBigDecimal("payment_amount"),
+                r.getString("payment_currency"),r.getBigDecimal("collectible_amount"));
         OrderAssignmentSummary assignment = r.getObject("assignment_id",UUID.class) == null ? null : new OrderAssignmentSummary(
                 r.getObject("assignment_id",UUID.class),r.getObject("driver_id",UUID.class),r.getString("assignment_status"),
                 r.getLong("assignment_version"),r.getTimestamp("assigned_at").toInstant());

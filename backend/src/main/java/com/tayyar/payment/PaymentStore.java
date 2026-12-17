@@ -74,6 +74,14 @@ public class PaymentStore {
         return payments.size() == 1 ? Optional.of(payments.getFirst()) : Optional.empty();
     }
 
+    List<State> lockPendingCash(UUID orderId) {
+        return jdbc.query("""
+                SELECT id,method,status,version FROM payments
+                WHERE order_id=? AND method='CASH' AND status='PENDING'
+                ORDER BY id FOR UPDATE
+                """, this::mapState, orderId);
+    }
+
     private State mapState(ResultSet row, int number) throws SQLException {
         return new State(row.getObject("id", UUID.class),
                 PaymentMethod.valueOf(row.getString("method")),

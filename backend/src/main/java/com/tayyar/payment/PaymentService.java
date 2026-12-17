@@ -53,6 +53,14 @@ public class PaymentService implements PaymentFulfillment {
         return store.lockSingleForFulfillment(orderId);
     }
 
+    /** Called after the early order transition has acquired its write lock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void voidPendingCashForClosedOrder(UUID orderId, TransitionActor actor, String reason) {
+        for (var payment : store.lockPendingCash(orderId)) {
+            transition(payment, PaymentStatus.VOIDED, actor, reason);
+        }
+    }
+
     @Override
     @Transactional
     public View transition(
@@ -65,12 +73,16 @@ public class PaymentService implements PaymentFulfillment {
             throw PaymentException.invalid("Transition identity, status and actor are required");
         var state = store.state(id);
         if (state.version() != expectedVersion) throw PaymentException.conflict();
+        transition(state, target, actor, reason);
+        return store.details(id);
+    }
+
+    private void transition(State state, PaymentStatus target, TransitionActor actor, String reason) {
         PaymentRules.transition(state.method(), state.status(), target, reason);
         String normalizedReason = PaymentRules.optionalReason(reason);
         Instant now = clock.instant();
         store.transition(state, target, now);
-        store.history(id, state.status(), target, actor, normalizedReason, now);
-        return store.details(id);
+        store.history(state.id(), state.status(), target, actor, normalizedReason, now);
     }
 
     public View details(UUID id) {

@@ -3,6 +3,7 @@ package com.tayyar.order;
 import static com.tayyar.order.OrderOperationsDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
+import com.tayyar.payment.PaymentService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -18,12 +19,15 @@ public class CustomerOrderOperationsService {
     private final OrderOperationsAccess access;
     private final OrderOperationsQuery query;
     private final OrderService orders;
+    private final PaymentService payments;
 
     public CustomerOrderOperationsService(
-            OrderOperationsAccess access, OrderOperationsQuery query, OrderService orders) {
+            OrderOperationsAccess access, OrderOperationsQuery query, OrderService orders,
+            PaymentService payments) {
         this.access = access;
         this.query = query;
         this.orders = orders;
+        this.payments = payments;
     }
 
     public Page<Summary> list(SessionPrincipal actor, OrderStatus status, Window window) {
@@ -40,12 +44,14 @@ public class CustomerOrderOperationsService {
     public Summary cancel(SessionPrincipal actor, UUID order, Reason input) {
         access.customer(actor.id(), order);
         requireSource(order, OrderStatus.PLACED);
+        var identity = TransitionActor.user(actor);
         transition(
                 order,
                 input.version(),
                 OrderStatus.CANCELLED,
-                TransitionActor.user(actor),
+                identity,
                 input.reason());
+        payments.voidPendingCashForClosedOrder(order, identity, input.reason());
         return query.summary(order);
     }
 

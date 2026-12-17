@@ -237,6 +237,8 @@ class AdminOperationsIT extends PostgresIntegrationTest {
         JsonNode orderView = body(adminBrowser.send("GET", "/admin/orders/" + order, null), 200);
         assertThat(orderView.at("/order/version").asLong()).isZero();
         assertThat(orderView.at("/order/payment/status").asText()).isEqualTo("PENDING");
+        assertThat(orderView.at("/order/payment/cashCollectibleAmount").decimalValue())
+                .isEqualByComparingTo(orderView.at("/order/payment/amount").decimalValue());
         assertThat(orderView.at("/order/assignment/driverId").asText()).isEqualTo(driver.toString());
         assertThat(orderView.at("/deliveryAddress/street").asText()).isEqualTo("Customer Street");
         assertThat(orderView.toString()).doesNotContain("providerPaymentReference", "password", "session");
@@ -298,6 +300,11 @@ class AdminOperationsIT extends PostgresIntegrationTest {
             assertThat(result.at("/orderStatus").asText()).isEqualTo("CANCELLED");
             assertThat(result.at("/orderVersion").asLong()).isEqualTo(1);
             assertThat(result.at("/paymentStatus").asText()).isEqualTo("VOIDED");
+            var payment = body(adminBrowser.send("GET", "/admin/orders/" + cancellable, null), 200)
+                    .at("/order/payment");
+            assertThat(payment.at("/status").asText()).isEqualTo("VOIDED");
+            assertThat(payment.at("/amount").decimalValue()).isPositive();
+            assertThat(payment.at("/cashCollectibleAmount").decimalValue()).isZero();
             assertThat(body(adminBrowser.send("POST", path, command), 200)).isEqualTo(result);
             body(adminBrowser.send("POST", path, Map.of("orderVersion", 0, "reason", "Other reason")), 409);
 

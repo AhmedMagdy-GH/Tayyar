@@ -46,6 +46,7 @@ Use the dispositions and source evidence in [the independent validation](validat
 | Runbook | DOC-02 | Rollout checks now derive the required migration endpoint from the release image. Verified against the V22 migration inventory and populated upgrade. |
 | Current lifecycle | DOC-03 | Added a live order, payment, dispatch and notification reference and linked the historical design documents to it. Checked each outcome against its service and the current state machine. |
 | Measure or decide | BE-07, BE-10, FE-12, DB-02, PERF-01 | Require mixed traffic, large-tenant, computed CSS or retention policy evidence as appropriate. |
+| Early cash disposition | BE-08 follow-up | Product Owner approved voiding pending cash for future customer cancellations and restaurant rejections. The authorized order transition, payment status and audit writes, and existing notification behavior share one transaction. The support API and reconciliation view report collectible cash separately from payment face value. Legacy pending cash on closed orders is reported without a data rewrite. Six focused payment unit tests and 19 OrderOperationsIT methods passed on isolated PostgreSQL 18.6 using a disposable connection adapter. The official Docker gate and production legacy counts require independent evidence. |
 
 ## Environment and decisions
 

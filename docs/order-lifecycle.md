@@ -7,8 +7,8 @@ Amounts and purchase history remain on the original order and payment records.
 | Actor and action | Order outcome | Payment and dispatch | In-app notification |
 | --- | --- | --- | --- |
 | Customer confirms cash checkout | `PLACED` | A `PENDING` cash payment is created | None at checkout |
-| Customer cancels their `PLACED` order | `CANCELLED` | The early cancellation endpoint changes the order state only | None |
-| Restaurant rejects a `PLACED` order | `REJECTED` | The early rejection endpoint changes the order state only | Customer |
+| Customer cancels their `PLACED` order | `CANCELLED` | Pending cash becomes `VOIDED` with payment history | None |
+| Restaurant rejects a `PLACED` order | `REJECTED` | Pending cash becomes `VOIDED` with payment history | Customer |
 | Restaurant accepts, starts preparation, or marks an order ready | `ACCEPTED` then `PREPARING` then `READY_FOR_PICKUP` | Cash remains pending | Customer on each step |
 | Administrator assigns an available driver to a ready platform-delivery order | `READY_FOR_PICKUP` | Assignment becomes `ACTIVE` and driver becomes `BUSY` | Assigned driver |
 | Assigned driver confirms pickup | `OUT_FOR_DELIVERY` | Active assignment and pending cash are retained | Customer |

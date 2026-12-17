@@ -44,7 +44,8 @@ public final class AdminDtos {
             UUID id, String name, String description, RestaurantStatus status, long version,
             Instant createdAt, Instant updatedAt, List<BranchSummary> branches, boolean branchesTruncated) {}
 
-    public record PaymentSummary(String method, PaymentStatus status, BigDecimal amount, String currency) {}
+    public record PaymentSummary(String method, PaymentStatus status, BigDecimal amount,
+            String currency, BigDecimal cashCollectibleAmount) {}
     public record OrderAssignmentSummary(UUID assignmentId, UUID driverId, String status, long version, Instant assignedAt) {}
     public record OrderSummary(
             UUID id, UUID customerId, UUID restaurantId, String restaurantName, UUID branchId,

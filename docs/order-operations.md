@@ -167,6 +167,36 @@ The current [order lifecycle reference](order-lifecycle.md) describes delivery, 
 collection, administrator recovery, and notification behavior added after Module 12.
 Order histories use bounded offset pagination.
 
+### Cash disposition for early closure
+
+When a customer cancels or a restaurant rejects a `PLACED` order, the same transaction
+voids pending cash payments and records the reason, actor, timestamp and both states in
+payment history. The original payment ID, order ID, amount and currency remain available.
+The restaurant rejection notification commits with the order and payment history.
+Repeated or losing concurrent requests retain the existing HTTP 409 response. Collected
+cash, card payments and historical closures retain their recorded payment states.
+
+Admin support returns `cashCollectibleAmount` for cash payments. Reconciliation and settlement
+reports can use the same read-only view rather than summing orders or all pending payments.
+Aggregate by currency, and apply the reporting period or tenant scope before aggregating.
+
+```sql
+SELECT currency, sum(collectible_amount) AS cash_collectible,
+       count(*) FILTER (WHERE payment_status = 'VOIDED') AS voided_payment_count
+FROM cash_payment_collectibility
+GROUP BY currency;
+
+SELECT order_status, currency, count(DISTINCT order_id) AS legacy_orders,
+       count(*) AS legacy_pending_payments, sum(amount) AS legacy_pending_face_value
+FROM cash_payment_collectibility
+WHERE legacy_pending_closed_order
+GROUP BY order_status, currency;
+```
+
+The legacy face-value query supports reconciliation only. It represents zero collectible
+cash. Run it on an approved database using a read-only reporting identity and record the
+environment and as-of timestamp. Production counts require an authorized operator run.
+
 Recommended Conventional Commit:
 `feat(order): add customer and restaurant order operations`
 
