@@ -41,3 +41,12 @@ it('recovers from a render error above any workspace without requiring router pr
   expect(await screen.findByRole('heading', { name: 'Tayyar could not open this page' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Go to Tayyar home' })).toHaveAttribute('href', '/')
 })
+
+it('offers checkout recovery if a customer page module fails to load', async () => {
+  const CustomerPage = lazy(async () => { throw new Error('Chunk unavailable') })
+  render(<AppErrorBoundary><Suspense fallback="Loading page"><CustomerPage /></Suspense></AppErrorBoundary>,
+    { onCaughtError: () => undefined })
+  expect(await screen.findByRole('heading', { name: 'Tayyar could not open this page' })).toBeInTheDocument()
+  expect(screen.getByText(/reopen checkout to check an order attempt/i)).toBeInTheDocument()
+  expect(screen.queryByText('Chunk unavailable')).not.toBeInTheDocument()
+})

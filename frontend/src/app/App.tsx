@@ -4,21 +4,21 @@ import { HomePage } from '../pages/HomePage'
 import { RestaurantPage } from '../pages/RestaurantPage'
 import { LoginPage, RegisterPage } from '../pages/AuthPage'
 import { CartPage } from '../pages/CartPage'
-import { StaffInvitationPage } from '../pages/StaffInvitationPage'
-import { AddressesPage } from '../pages/AddressesPage'
 import { ProtectedRoute } from '../components/ProtectedRoute'
-import { CheckoutPage } from '../pages/CheckoutPage'
-import { OrderConfirmationPage } from '../pages/OrderConfirmationPage'
-import { OrdersPage } from '../pages/OrdersPage'
-import { OrderDetailPage } from '../pages/OrderDetailPage'
-import { NotificationsPage } from '../pages/NotificationsPage'
-import { FavoritesPage } from '../pages/FavoritesPage'
-import { AccountPage } from '../pages/AccountPage'
-import { RestaurantApplicationPage } from '../restaurant/RestaurantApplicationPage'
 import { AppErrorBoundary } from './AppErrorBoundary'
-import { AdministratorMfaPage } from '../admin/auth/AdministratorMfaPage'
 import { SessionBoundary } from './SessionBoundary'
 
+const AdministratorMfaPage = lazy(() => import('../admin/auth/AdministratorMfaPage').then((module) => ({ default: module.AdministratorMfaPage })))
+const StaffInvitationPage = lazy(() => import('../pages/StaffInvitationPage').then((module) => ({ default: module.StaffInvitationPage })))
+const AddressesPage = lazy(() => import('../pages/AddressesPage').then((module) => ({ default: module.AddressesPage })))
+const CheckoutPage = lazy(() => import('../pages/CheckoutPage').then((module) => ({ default: module.CheckoutPage })))
+const OrderConfirmationPage = lazy(() => import('../pages/OrderConfirmationPage').then((module) => ({ default: module.OrderConfirmationPage })))
+const OrdersPage = lazy(() => import('../pages/OrdersPage').then((module) => ({ default: module.OrdersPage })))
+const OrderDetailPage = lazy(() => import('../pages/OrderDetailPage').then((module) => ({ default: module.OrderDetailPage })))
+const NotificationsPage = lazy(() => import('../pages/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
+const FavoritesPage = lazy(() => import('../pages/FavoritesPage').then((module) => ({ default: module.FavoritesPage })))
+const AccountPage = lazy(() => import('../pages/AccountPage').then((module) => ({ default: module.AccountPage })))
+const RestaurantApplicationPage = lazy(() => import('../restaurant/RestaurantApplicationPage').then((module) => ({ default: module.RestaurantApplicationPage })))
 const DriverApp = lazy(() => import('../driver/DriverApp').then((module) => ({ default: module.DriverApp })))
 const RestaurantApp = lazy(() => import('../restaurant/RestaurantApp').then((module) => ({ default: module.RestaurantApp })))
 const AdminApp = lazy(() => import('../admin/AdminApp').then((module) => ({ default: module.AdminApp })))
@@ -37,7 +37,7 @@ function WorkspaceRoute({ workspace, children }: { workspace: string; children: 
 
 export function App() {
   return (
-    <SessionBoundary><Routes>
+    <SessionBoundary><Suspense fallback={<RouteLoading label="Loading page…" />}><Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/restaurants/:restaurantId" element={<RestaurantPage />} />
       <Route path="/login" element={<LoginPage />} />
@@ -58,6 +58,6 @@ export function App() {
       <Route path="/driver/*" element={<WorkspaceRoute workspace="Driver operations"><DriverApp /></WorkspaceRoute>} />
       <Route path="/admin/*" element={<WorkspaceRoute workspace="Admin operations"><AdminApp /></WorkspaceRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes></SessionBoundary>
+    </Routes></Suspense></SessionBoundary>
   )
 }
