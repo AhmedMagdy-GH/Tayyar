@@ -27,10 +27,12 @@ import java.util.UUID;
 @RequestMapping("/api/v1/admin-mfa")
 class AdministratorMfaController {
     private final AdministratorMfaService mfa;
+    private final AdministratorRecoveryService recovery;
     private final SessionLoginService sessions;
 
-    AdministratorMfaController(AdministratorMfaService mfa, SessionLoginService sessions) {
+    AdministratorMfaController(AdministratorMfaService mfa, AdministratorRecoveryService recovery, SessionLoginService sessions) {
         this.mfa = mfa;
+        this.recovery = recovery;
         this.sessions = sessions;
     }
 
@@ -117,18 +119,18 @@ class AdministratorMfaController {
     ResponseEntity<Map<String, UUID>> requestRecovery(@AuthenticationPrincipal SessionPrincipal actor,
             @RequestBody @Valid RecoveryRequest input) {
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
-                .body(Map.of("id", mfa.requestRecovery(actor, input.recoveryCode())));
+                .body(Map.of("id", recovery.requestRecovery(actor, input.recoveryCode())));
     }
 
     @GetMapping("/recovery")
     List<AdministratorMfaStore.PendingRecovery> pendingRecoveries(@AuthenticationPrincipal SessionPrincipal actor) {
-        return mfa.pendingRecoveries(actor);
+        return recovery.pendingRecoveries(actor);
     }
 
     @PostMapping("/recovery/{id}/approval")
     ResponseEntity<Void> approveRecovery(@AuthenticationPrincipal SessionPrincipal actor, @PathVariable UUID id,
             @RequestBody @Valid RecoveryApproval input) {
-        mfa.approveRecovery(actor, id, input.identityVerificationReason());
+        recovery.approveRecovery(actor, id, input.identityVerificationReason());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 

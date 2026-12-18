@@ -164,6 +164,12 @@ class AdministratorMfaIT extends PostgresIntegrationTest {
 
         var ownerSession = verifiedSession(owner, Instant.now());
         var securitySession = verifiedSession(security, Instant.now());
+        var unrelatedSession = verifiedSession(account("ADMIN"), Instant.now());
+        body(unrelatedSession.send("GET", MFA + "/recovery", null), 403);
+        body(unrelatedSession.send("POST", approve, reason), 403);
+        body(ownerSession.send("GET", MFA + "/recovery", null), 200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM administrator_mfa_recovery_approvals WHERE recovery_id=?",
+                Integer.class, request)).isZero();
         body(ownerSession.send("POST", approve, reason), 204);
         body(ownerSession.send("POST", approve, reason), 403);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM administrator_mfa_grants WHERE account_id=?", Integer.class, target.id()))

@@ -1,6 +1,8 @@
 package com.tayyar.auth.mfa;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -9,6 +11,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+@Component
+@Profile({"production", "admin-mfa"})
 final class AdministratorMfaStore {
     record Grant(UUID id, UUID accountId, String purpose, String boundSessionHash, String email,
                  String emailCodeHash, Instant codeExpires, Instant emailVerified) {}
