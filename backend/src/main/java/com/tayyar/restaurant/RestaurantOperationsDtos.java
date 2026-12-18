@@ -1,6 +1,5 @@
 package com.tayyar.restaurant;
 
-import com.tayyar.branch.BranchStatus;
 import com.tayyar.auth.EmailAddress;
 
 import jakarta.validation.constraints.Email;
@@ -17,7 +16,7 @@ public final class RestaurantOperationsDtos {
     public record BranchContext(
             UUID branchId,
             String branchName,
-            BranchStatus branchStatus,
+            String branchStatus,
             String operationalState) {}
 
     public record RestaurantContext(
@@ -33,13 +32,14 @@ public final class RestaurantOperationsDtos {
         }
     }
 
-    public record StaffBranch(UUID branchId, String branchName, BranchStatus branchStatus) {}
+    public record StaffBranch(UUID branchId, String branchName, String branchStatus) {}
 
     public record StaffView(
             UUID userId,
             String fullName,
             String email,
             Instant createdAt,
+            boolean accessVerified,
             List<StaffBranch> branches) {}
 
     public record StaffPage(List<StaffView> items, int page, int size, long total) {}

@@ -126,7 +126,7 @@ First-run bootstrap creates a database owned by `DB_MIGRATION_USERNAME` and a se
 `DB_USERNAME` login. It revokes public database access and public schema creation. The
 migration owner gets schema creation. The runtime role gets schema usage plus default DML
 and sequence privileges on objects subsequently created by the migration owner. It owns
-neither database, schema, Flyway history, nor tables and cannot create/drop schema objects.
+neither database, schema, Flyway history, nor tables and cannot create or drop schema objects. After each Flyway migration or no-op run, Tayyar revokes write privileges on Flyway history from the configured application runtime role and verifies it has no inherited write privileges. A shared runtime and migrator role fails this check.
 
 Passwords use explicit local-only Compose defaults or optional ignored `.env` overrides. The
 superuser password reaches only PostgreSQL.
@@ -136,7 +136,7 @@ future platform's secret manager/environment facility; `.env` is local-only.
 
 Production must run migration mode as a one-off, release-gating job before new replicas
 become ready. Never let every replica race to migrate. The job uses the migration identity,
-keeps clean disabled and auto-baseline disabled, completes V1-V15, and succeeds before the
+keeps clean and auto-baseline disabled, completes every application migration in the release image, and succeeds before the
 rollout. Replicas then run with only runtime credentials and Hibernate validation. A failed
 migration blocks deployment progression.
 
@@ -156,7 +156,9 @@ API/probe paths. Metrics, Prometheus, aggregate health, and other management rou
 network-restricted in addition to ADMIN authentication. A future internal scraper may use
 `/actuator/prometheus` with an approved internal identity. No monitoring server is deployed.
 
-## Provider-neutral deployment contract
+## Deployment contract
+
+The proposed AWS target, prerequisites, and unverified recovery gates are documented in the [AWS operations runbook](aws-operations.md).
 
 A future target must provide:
 
@@ -185,14 +187,14 @@ docker compose run --rm --no-deps --entrypoint java backend -version
 docker image inspect tayyar-backend:local
 docker history --no-trunc tayyar-backend:local
 
-# Only the JAR and compiled probe should appear
+# Expect the JAR, compiled probe, and verified RDS certificate bundle.
 docker compose run --rm --no-deps --entrypoint sh backend -c "find /opt/tayyar -maxdepth 3 -type f -print"
 
 # Expected output: f (runtime role cannot CREATE in public schema)
 docker compose exec postgres psql -U postgres -d tayyar -Atc `
   "SELECT has_schema_privilege('tayyar_app', 'public', 'CREATE');"
 
-# Expected: V1 through V15, all successful
+# Compare versions to the application migration files in the verified release image.
 docker compose exec postgres psql -U postgres -d tayyar -c `
   'SELECT installed_rank, version, success FROM flyway_schema_history ORDER BY installed_rank;'
 ```

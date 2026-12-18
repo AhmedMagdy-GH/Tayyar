@@ -457,6 +457,7 @@ class MenuIT extends PostgresIntegrationTest {
         var base = resolved(c);
         assertThat(base.get("effectivePrice").decimalValue()).isEqualByComparingTo("120.00");
         assertThat(base.get("effectiveAvailable").asBoolean()).isTrue();
+        assertThat(base.get("baseAvailable").asBoolean()).isTrue();
         String override = effective(c) + "/" + c.item() + "/override";
         body(
                 c.f().browser()
@@ -496,6 +497,43 @@ class MenuIT extends PostgresIntegrationTest {
         assertThat(resolved(c).get("effectiveAvailable").asBoolean()).isFalse();
         assertThat(c.f().browser().send("DELETE", item(c), Map.of("version", 5)).statusCode())
                 .isEqualTo(405);
+    }
+
+    @Test
+    void categoryPageKeepsRowsAndVersionFromTheSameSnapshot() throws Exception {
+        var catalog = catalog();
+        var fixture = catalog.f();
+        var path = menu(fixture) + "/categories";
+        long before = body(fixture.browser().send("GET", menu(fixture), null), 200).get("version").asLong();
+        var reader = login(fixture.owner().email());
+        var selectedVersion = new CountDownLatch(1);
+        var writerCommitted = new CountDownLatch(1);
+        doAnswer(call -> {
+            selectedVersion.countDown();
+            assertThat(writerCommitted.await(10, TimeUnit.SECONDS)).isTrue();
+            return call.callRealMethod();
+        }).when(journal).categories(any(Menu.class), any(MenuDtos.Window.class));
+
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            var pending = pool.submit(() -> reader.send("GET", path, null));
+            assertThat(selectedVersion.await(10, TimeUnit.SECONDS)).isTrue();
+            var written = body(fixture.browser().send("POST", path,
+                    Map.of("name", "Concurrent category", "version", before)), 201);
+            writerCommitted.countDown();
+
+            var original = body(pending.get(15, TimeUnit.SECONDS), 200);
+            assertThat(original.get("version").asLong()).isEqualTo(before);
+            assertThat(original.get("total").asLong()).isEqualTo(1);
+            assertThat(original.toString()).doesNotContain("Concurrent category");
+            var fresh = body(reader.send("GET", path, null), 200);
+            assertThat(fresh.get("version").asLong()).isEqualTo(written.get("version").asLong());
+            assertThat(fresh.get("total").asLong()).isEqualTo(2);
+            assertThat(fresh.toString()).contains("Concurrent category");
+        } finally {
+            writerCommitted.countDown();
+            pool.shutdownNow();
+        }
     }
 
     @Test
@@ -605,6 +643,27 @@ class MenuIT extends PostgresIntegrationTest {
                                 .get("id")
                                 .asText())
                 .isEqualTo(item2.toString());
+    }
+
+    @Test
+    void movesOneItemAcrossThePageBoundaryWithTheCurrentMenuVersion() throws Exception {
+        var c = catalog();
+        jdbc.update("""
+                INSERT INTO menu_items(id,category_id,restaurant_id,name,base_price,position,created_at,updated_at)
+                SELECT gen_random_uuid(),?,?,'Item ' || n,1,n,now(),now() FROM generate_series(1,100) n
+                """, c.category(), c.f().restaurant());
+        var browser = c.f().browser();
+        String items = menu(c.f()) + "/categories/" + c.category() + "/items";
+        UUID boundary = id(body(browser.send("GET", items + "?page=1&size=100", null), 200)
+                .get("items").get(0));
+        String move = items + "/" + boundary + "/position";
+        body(browser.send("PUT", move, Map.of("direction", "UP", "version", 2)), 200);
+        assertThat(id(body(browser.send("GET", items + "?size=100", null), 200)
+                .get("items").get(99))).isEqualTo(boundary);
+        body(browser.send("PUT", move, Map.of("direction", "DOWN", "version", 2)), 409);
+        body(browser.send("PUT", items + "/" + c.item() + "/position",
+                Map.of("direction", "UP", "version", 3)), 400);
+        assertThat(version(c)).isEqualTo(3);
     }
 
     @Test

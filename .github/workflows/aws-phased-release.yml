@@ -1,0 +1,148 @@
+name: AWS phased release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [staging, production]
+        required: true
+      staging_run_id:
+        description: Successful staging workflow run for the identical release
+        type: string
+      migration_compatibility_reviewed:
+        description: The selected migration bundle and previous app compatibility were reviewed
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tayyar-aws-release-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    uses: ./.github/workflows/aws-release-preflight.yml
+
+  deploy:
+    if: inputs.migration_compatibility_reviewed
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.target }}
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    env:
+      DEPLOY_TARGET: ${{ inputs.target }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_RELEASE_RESOURCES: ${{ vars.TAYYAR_RELEASE_RESOURCES }}
+      STAGING_EVIDENCE: staging-evidence/release-evidence.json
+      STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Download evidence of the identical staged revision
+        id: staged
+        if: inputs.target == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$STAGING_RUN_ID" =~ ^[0-9]+$ ]]
+          run=$(gh run view "$STAGING_RUN_ID" --repo "$GITHUB_REPOSITORY" --json attempt,conclusion,headSha,workflowName)
+          attempt=$(jq -er --arg sha "$GITHUB_SHA" '
+            select(.conclusion=="success" and .headSha==$sha and .workflowName=="AWS phased release") | .attempt
+          ' <<< "$run")
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'attempt=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
+          gh run download "$STAGING_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "tayyar-staging-verification-$attempt" --dir staging-evidence
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Verify the environment, evidence, and selected image digests
+        id: images
+        env:
+          STAGING_RUN_ATTEMPT: ${{ steps.staged.outputs.attempt }}
+        run: bash infra/aws/deploy.sh prepare
+      - name: Pull the exact release candidates and check their source revision
+        env:
+          REGISTRY: ${{ steps.images.outputs.registry }}
+          FRONTEND_IMAGE: ${{ steps.images.outputs.frontend_image }}
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend_image }}
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+          for image in "$FRONTEND_IMAGE" "$BACKEND_IMAGE"; do
+            docker pull "$image"
+            test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$GITHUB_SHA"
+          done
+      - name: Scan the exact frontend image before ECS rollout
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: ${{ steps.images.outputs.frontend_image }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Scan the exact backend image before ECS rollout
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: ${{ steps.images.outputs.backend_image }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Migrate and roll out verified task definitions
+        env:
+          STAGING_RUN_ATTEMPT: ${{ steps.staged.outputs.attempt }}
+        run: bash infra/aws/deploy.sh
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        if: inputs.target == 'staging'
+        with:
+          name: tayyar-staging-deployment
+          path: release-evidence.json
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-staging:
+    if: inputs.target == 'staging'
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging-verification
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tayyar-staging-deployment
+          path: staging-deployment
+      - name: Check the current staged release review
+        env:
+          TAYYAR_PRIVILEGED_REVIEW: ${{ vars.TAYYAR_PRIVILEGED_REVIEW }}
+        run: bash infra/aws/staging-evidence.sh review
+      - name: Run staged authorization and business checks
+        shell: pwsh
+        env:
+          DEPLOY_TARGET: staging
+          TAYYAR_STAGING_ORIGIN: ${{ vars.TAYYAR_STAGING_ORIGIN }}
+          TAYYAR_SMOKE_FIXTURE: ${{ vars.TAYYAR_SMOKE_FIXTURE }}
+          TAYYAR_SMOKE_SESSIONS: ${{ secrets.TAYYAR_SMOKE_SESSIONS }}
+        run: ./infra/aws/staging-smoke.ps1
+      - name: Record completed verification for this release
+        env:
+          TAYYAR_PRIVILEGED_REVIEW: ${{ vars.TAYYAR_PRIVILEGED_REVIEW }}
+        run: bash infra/aws/staging-evidence.sh attest
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: tayyar-staging-verification-${{ github.run_attempt }}
+          path: release-evidence.json
+          if-no-files-found: error
+          retention-days: 30

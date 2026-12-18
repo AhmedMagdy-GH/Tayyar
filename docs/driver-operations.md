@@ -1,20 +1,18 @@
 # Delivery and Driver Operations — Module 13 checkpoint
 
-Status: implemented; verification is recorded below. This module extends the Order
-lifecycle from `READY_FOR_PICKUP` through `OUT_FOR_DELIVERY` and `DELIVERED` for
-platform delivery. It adds Driver operational state, explicit ADMIN assignment,
-assigned-Driver reads and atomic CASH collection. It does not add card-provider
-integration, refunds, GPS/live tracking, routing, notifications or frontend UI.
+The [current lifecycle reference](order-lifecycle.md) records customer, restaurant,
+driver, and administrator outcomes. This page pairs current driver API and recovery
+instructions with the historical Module 13 design and verification.
 
-## Schema and v1 rules
+## Historical Module 13 schema
 
 V11 adds `driver_profiles`, `delivery_assignments`, `driver_state_history` and
 `delivery_assignment_history`. V1–V10 are unchanged. All identifiers are UUIDs and
 times are `timestamptz`. Profiles and assignments have optimistic versions. Partial
 unique indexes enforce one ACTIVE assignment per Order and one ACTIVE assignment per
 Driver. This is the v1 compatibility rule: one Driver may carry only one active
-delivery. Reassignment is deferred, so an assignment progresses only `ACTIVE ->
-COMPLETED`.
+delivery. V11 introduced `ACTIVE → COMPLETED`. V17 added `ACTIVE → FAILED` for
+administrator recovery.
 
 Foreign keys retain Driver, Order and actor records; no historical delivery record is
 cascade-deleted. Database triggers protect immutable profile identity, assignment
@@ -38,6 +36,7 @@ AVAILABLE`. A BUSY Driver cannot change state through the self-service state rou
 | DRIVER | POST | `/api/v1/driver/profile/offline` | Explicit `AVAILABLE -> OFFLINE` |
 | DRIVER | GET | `/api/v1/driver/orders?page=0&size=20` | Bounded own ACTIVE assignment queue |
 | DRIVER | GET | `/api/v1/driver/orders/{orderId}` | Read own active assigned Order |
+| DRIVER | GET | `/api/v1/driver/orders/{orderId}/completion-receipt` | Read own completed delivery receipt |
 | DRIVER | POST | `/api/v1/driver/orders/{orderId}/pickup` | `READY_FOR_PICKUP -> OUT_FOR_DELIVERY` |
 | DRIVER | POST | `/api/v1/driver/orders/{orderId}/deliver` | `OUT_FOR_DELIVERY -> DELIVERED` |
 
@@ -73,6 +72,11 @@ User contact data is deliberately not substituted.
 Another Driver's assignment and forged/inaccessible resource identifiers receive safe
 404 behavior. Repeating delivery against the same Driver's completed assignment gives
 a deterministic 409; another Driver still receives 404.
+
+After an interrupted completion response, the driver can read a private receipt with
+the order ID, completion timestamp, payment method and recorded paid status. A receipt
+exists only for that driver's successfully completed delivery. Active, failed and
+foreign assignments return 404. Receipt responses use `Cache-Control: no-store`.
 
 ## Pickup, delivery and CASH
 
@@ -126,10 +130,17 @@ versions, unknown JSON/query fields, pagination abuse, Payment amount/status inj
 duplicate cash collection and suspended sessions. This is a scoped code and integration
 review rather than penetration-test certification.
 
-Failed delivery, customer refusal, cash discrepancy, returns, partial delivery,
-reattempts, post-pickup reassignment, restaurant-operated delivery, live location,
-routing, notifications, refunds and card-provider processing remain deferred pending
-approved product rules.
+An administrator can close an assigned order that could not be picked up or delivered
+using `POST /api/v1/admin/delivery-assignments/orders/{orderId}/fail`. Submit the current
+`orderVersion` and `assignmentVersion`, a `reason`, and `noCashCollected: true`.
+The admin order detail returns both versions and keeps the assignment visible after it closes.
+The command records the failed delivery, voids the uncollected Cash Payment, closes the
+assignment, makes the Driver available, and notifies the customer in one transaction.
+The same administrator can retry the same command and receive its original result.
+
+Cash discrepancies, returns, partial delivery, reattempts, post-pickup reassignment,
+restaurant-operated delivery, live location, routing, refunds and card-provider
+processing remain deferred pending approved product rules.
 
 ## Query/performance review
 
@@ -172,7 +183,7 @@ reports contain suite details.
 
 V11, Driver/assignment enums, DTOs, exception handling, persistence/query components,
 profile/assignment/Order services and four explicit controllers were added under
-`com.tayyar.delivery`. Security routing, README, and the PostgreSQL integration suite
+`com.tayyar.delivery.dispatch`. Security routing, README, and the PostgreSQL integration suite
 were updated or added.
 
 Recommended Conventional Commit:

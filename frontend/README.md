@@ -1,12 +1,14 @@
-# Tayyar frontend — Phase 7
+# Tayyar frontend
 
-Responsive customer discovery and restaurant menu experience built from the approved Stitch direction. The Stitch presentation shell was intentionally excluded; the implementation is a native React application.
+The React application serves customers, restaurant teams, drivers, and platform admins.
 
 ## Run locally
 
+Use Node.js 24 and [pnpm 12.29.0](https://github.com/pnpm/pnpm/releases/tag/v12.29.0). Install the standalone release for your platform and place its executable on PATH. Start the backend using the [repository quick start](../README.md#quick-start-with-docker).
+
 ```bash
-npm install
-npm run dev
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run dev
 ```
 
 The Vite development server proxies `/api` to `http://localhost:8080`. Override the backend origin with `TAYYAR_API_ORIGIN` or the browser-facing prefix with `VITE_API_BASE_URL`.
@@ -15,6 +17,7 @@ The Vite development server proxies `/api` to `http://localhost:8080`. Override 
 - Explicit visual preview: `http://localhost:5173/?demo=true`
 
 The preview mode is intentionally URL-gated and displays a persistent notice so local presentation content cannot be mistaken for server data.
+Use same-origin HTTPS outside localhost for browser authentication with Secure session cookies.
 
 ## Implemented scope
 
@@ -37,7 +40,20 @@ The preview mode is intentionally URL-gated and displays a persistent notice so 
 - Active-assignment discovery, pickup/destination snapshots, branch phone, delivery instructions, and server-authoritative CASH collection amount
 - Versioned pickup and delivery commands with authoritative refetches, explicit stale-conflict handling, no automatic mutation retries, and confirmed completion state
 - Controlled Driver polling (15 seconds active, 20 seconds waiting, stopped while hidden/offline/terminal)
-- Lazy Driver and Restaurant operations route boundaries to keep both areas out of the initial customer entry chunk
+- Restaurant operations at `/restaurant`, including branch settings, menu management, staff, and orders
+- Platform administration at `/admin`, including users, applications, restaurants, orders, driver oversight, and audit records
+- Lazy restaurant, driver, and admin routes
+
+Menu management keeps its API, request and response types, cache keys, forms, and styles in `src/restaurant/menu/`.
+
+## Verification
+
+Run `pnpm run lint`, `pnpm test`, `pnpm run build`, and `pnpm audit --audit-level high` before merging frontend changes.
+
+`pnpm-lock.yaml` is the authoritative dependency lock. CI and Docker use the same
+checksum-pinned pnpm release and a frozen install with lifecycle scripts disabled.
+The migrated lock preserves the previous npm dependency versions and integrity
+hashes, including the checksummed package containing the optional bundled WASM files.
 
 Protected customer routes include `/cart`, `/addresses`, `/checkout`, `/orders`, `/notifications`, `/favorites`, and `/account`. They require a real customer session and preserve a safe intended route through login. `/driver`, `/driver/deliveries`, and `/driver/deliveries/:orderId` require the DRIVER role and never ask for a Driver/user identifier.
 
@@ -53,4 +69,4 @@ Demo mode remains visual-only for unsupported discovery metadata. It does not fa
 
 ## Deliberately deferred
 
-Profile editing and Admin dashboards remain outside this phase. Driver history, item/package summaries, customer contact details, live location, routing, ETA prediction, failure/reattempt flows, and restaurant-operated delivery are omitted because the current Driver APIs do not expose or support them.
+Profile editing, driver history, item/package summaries, customer contact details, live location, routing, ETA prediction, delivery reattempts, and restaurant-operated delivery are deferred.

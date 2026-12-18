@@ -2,12 +2,16 @@ package com.tayyar.payment;
 
 import static com.tayyar.payment.PaymentDtos.*;
 
+import com.tayyar.payment.PaymentFulfillment.State;
+
 import com.tayyar.order.TransitionActor;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
@@ -21,8 +25,6 @@ public class PaymentStore {
     }
 
     record Terms(BigDecimal amount, String currency) {}
-
-    record State(UUID id, PaymentMethod method, PaymentStatus status, long version) {}
 
     public Terms terms(UUID order) {
         return jdbc
@@ -58,16 +60,32 @@ public class PaymentStore {
         return jdbc
                 .query(
                         "SELECT id,method,status,version FROM payments WHERE id=?",
-                        (row, number) ->
-                                new State(
-                                        row.getObject("id", UUID.class),
-                                        PaymentMethod.valueOf(row.getString("method")),
-                                        PaymentStatus.valueOf(row.getString("status")),
-                                        row.getLong("version")),
-                        id)
+                        this::mapState, id)
                 .stream()
                 .findFirst()
                 .orElseThrow(PaymentException::missing);
+    }
+
+    Optional<State> lockSingleForFulfillment(UUID orderId) {
+        var payments = jdbc.query(
+                "SELECT id,method,status,version FROM payments WHERE order_id=?"
+                        + " ORDER BY created_at DESC,id DESC LIMIT 2 FOR UPDATE",
+                this::mapState, orderId);
+        return payments.size() == 1 ? Optional.of(payments.getFirst()) : Optional.empty();
+    }
+
+    List<State> lockPendingCash(UUID orderId) {
+        return jdbc.query("""
+                SELECT id,method,status,version FROM payments
+                WHERE order_id=? AND method='CASH' AND status='PENDING'
+                ORDER BY id FOR UPDATE
+                """, this::mapState, orderId);
+    }
+
+    private State mapState(ResultSet row, int number) throws SQLException {
+        return new State(row.getObject("id", UUID.class),
+                PaymentMethod.valueOf(row.getString("method")),
+                PaymentStatus.valueOf(row.getString("status")), row.getLong("version"));
     }
 
     public void transition(State state, PaymentStatus target, Instant now) {

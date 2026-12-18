@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -18,16 +18,18 @@ export function Message({ children, success = false }: { children?: ReactNode; s
 export function Empty({ children = 'No matching records.' }: { children?: ReactNode }) { return <div className="admin-empty">{children}</div> }
 export function Pager({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (page: number) => void }) { const pages = Math.max(1, Math.ceil(total / size)); return <nav className="admin-pager" aria-label="Pagination"><button disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button><span>Page {page + 1} of {pages} · {total} records</span><button disabled={page + 1 >= pages} onClick={() => onPage(page + 1)}>Next</button></nav> }
 
-export function ReasonDialog({ title, description, confirmLabel, pending, required = true, onCancel, onConfirm }: { title: string; description: string; confirmLabel: string; pending: boolean; required?: boolean; onCancel: () => void; onConfirm: (reason: string) => void }) {
+export function ReasonDialog({ title, description, confirmLabel, confirmStatement, pending, required = true, onCancel, onConfirm }: { title: string; description: string; confirmLabel: string; confirmStatement?: string; pending: boolean; required?: boolean; onCancel: () => void; onConfirm: (reason: string) => void }) {
   const first = useRef<HTMLTextAreaElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
+  const [confirmed, setConfirmed] = useState(false)
   const schema = z.object({ reason: required ? z.string().trim().min(1, 'Enter a reason.').max(1000, 'Reason must be 1,000 characters or fewer.') : z.string().trim().max(1000, 'Reason must be 1,000 characters or fewer.') })
   const { register, handleSubmit, formState: { errors } } = useForm<{ reason: string }>({ resolver: zodResolver(schema), defaultValues: { reason: '' } })
   useEffect(() => { trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; first.current?.focus(); return () => trigger.current?.focus() }, [])
   const field = register('reason')
-  return <div className="dialog-backdrop" role="presentation"><form className="admin-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-dialog-title" onKeyDown={(event) => handleDialogKeyboard(event, onCancel, pending)} onSubmit={handleSubmit((value) => onConfirm(value.reason.trim()))}>
+  return <div className="dialog-backdrop" role="presentation"><form className="admin-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-dialog-title" onKeyDown={(event) => handleDialogKeyboard(event, onCancel, pending)} onSubmit={handleSubmit((value) => { if (!confirmStatement || confirmed) onConfirm(value.reason.trim()) })}>
     <h2 id="admin-dialog-title">{title}</h2><p>{description}</p><label>Reason{required ? '' : ' (optional)'}<textarea {...field} ref={(node) => { field.ref(node); first.current = node }} aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'reason-error' : undefined} maxLength={1000} /></label>{errors.reason && <span id="reason-error" className="field-error">{errors.reason.message}</span>}
-    <div className="admin-dialog__actions"><button type="button" onClick={onCancel} disabled={pending}>Cancel</button><button className="danger" disabled={pending}>{pending ? 'Confirming…' : confirmLabel}</button></div>
+    {confirmStatement && <label><input type="checkbox" checked={confirmed} disabled={pending} onChange={(event) => setConfirmed(event.target.checked)} />{confirmStatement}</label>}
+    <div className="admin-dialog__actions"><button type="button" onClick={onCancel} disabled={pending}>Cancel</button><button className="danger" disabled={pending || Boolean(confirmStatement && !confirmed)}>{pending ? 'Confirming…' : confirmLabel}</button></div>
   </form></div>
 }
 

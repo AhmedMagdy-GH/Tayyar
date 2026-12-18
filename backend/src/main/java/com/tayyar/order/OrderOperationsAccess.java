@@ -81,11 +81,13 @@ public class OrderOperationsAccess {
     }
 
     private boolean assigned(UUID actor, UUID restaurant, UUID branch, boolean lock) {
-        String suffix = lock ? " FOR KEY SHARE" : "";
+        String suffix = lock ? " FOR KEY SHARE OF a" : "";
         return !jdbc.query(
-                        "SELECT user_id FROM branch_staff_assignments WHERE restaurant_id=? AND"
-                                + " branch_id=? AND user_id=?"
-                                + suffix,
+                        """
+                        SELECT a.user_id FROM branch_staff_assignments a
+                        JOIN verified_restaurant_staff v ON v.restaurant_id=a.restaurant_id AND v.user_id=a.user_id
+                        WHERE a.restaurant_id=? AND a.branch_id=? AND a.user_id=?
+                        """ + suffix,
                         (row, number) -> row.getObject(1, UUID.class),
                         restaurant,
                         branch,
@@ -96,8 +98,13 @@ public class OrderOperationsAccess {
     private boolean assignedToRestaurant(UUID actor, UUID restaurant) {
         return Boolean.TRUE.equals(
                 jdbc.queryForObject(
-                        "SELECT EXISTS(SELECT 1 FROM branch_staff_assignments WHERE"
-                                + " restaurant_id=? AND user_id=?)",
+                        """
+                        SELECT EXISTS(
+                            SELECT 1 FROM branch_staff_assignments a
+                            JOIN verified_restaurant_staff v ON v.restaurant_id=a.restaurant_id AND v.user_id=a.user_id
+                            WHERE a.restaurant_id=? AND a.user_id=?
+                        )
+                        """,
                         Boolean.class,
                         restaurant,
                         actor));

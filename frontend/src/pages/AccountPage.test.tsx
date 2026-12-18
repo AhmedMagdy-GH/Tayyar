@@ -32,7 +32,7 @@ it('shows only supported account fields and no fake editing controls', () => {
 
 it('logs out from account and clears customer-scoped cache', async () => {
   const value = client()
-  value.setQueryData(queryKeys.favoritesAll, { items: [], page: 0, size: 100, total: 0 })
+  value.setQueryData(queryKeys.favoriteMembership(['r1']), { savedRestaurantIds: ['r1'] })
   value.setQueryData(queryKeys.restaurantContext, [{ restaurantId: 'private-restaurant' }])
   value.setQueryData(queryKeys.driverOrders, { items: [{ destination: { street: 'Private address' } }] })
   value.setQueryData(queryKeys.adminUser('private-user'), { email: 'private@example.com' })
@@ -41,7 +41,7 @@ it('logs out from account and clears customer-scoped cache', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
   await waitFor(() => expect(logout).toHaveBeenCalledOnce())
   expect(value.getQueryData(queryKeys.currentUser)).toBeNull()
-  expect(value.getQueryData(queryKeys.favoritesAll)).toBeUndefined()
+  expect(value.getQueryData(queryKeys.favoriteMembership(['r1']))).toBeUndefined()
   expect(value.getQueryData(queryKeys.restaurantContext)).toBeUndefined()
   expect(value.getQueryData(queryKeys.driverOrders)).toBeUndefined()
   expect(value.getQueryData(queryKeys.adminUser('private-user'))).toBeUndefined()

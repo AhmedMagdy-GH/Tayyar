@@ -18,6 +18,8 @@ export type RestaurantFilters = {
   openNow?: boolean
 }
 
+export class MenuVersionChanged extends Error {}
+
 export const discoveryApi = {
   restaurants(filters: RestaurantFilters = {}) {
     return request<Page<Restaurant>>(`/discovery/restaurants?${params({ page: 0, size: 20, ...filters })}`)
@@ -25,23 +27,34 @@ export const discoveryApi = {
   restaurant(id: string) {
     return request<Restaurant>(`/discovery/restaurants/${id}`)
   },
-  branches(restaurantId: string, location: { zoneId?: string; addressId?: string } = {}) {
+  branches(restaurantId: string, location: { zoneId?: string; addressId?: string; page?: number } = {}) {
     return request<Page<Branch>>(
-      `/discovery/restaurants/${restaurantId}/branches?${params({ page: 0, size: 100, ...location })}`,
+      `/discovery/restaurants/${restaurantId}/branches?${params({ page: 0, size: 20, ...location })}`,
     )
   },
-  menu(restaurantId: string, branchId: string) {
-    return request<Menu>(
+  async menu(restaurantId: string, branchId: string, options: {
+    page?: number; itemPage?: number; categoryId?: string; expectedVersion?: number
+  } = {}) {
+    const { expectedVersion, ...paging } = options
+    const menu = await request<Menu>(
       `/discovery/restaurants/${restaurantId}/branches/${branchId}/menu?${params({
         page: 0,
-        size: 100,
+        size: 20,
         itemPage: 0,
-        itemSize: 100,
+        itemSize: 20,
         availableOnly: false,
+        ...paging,
       })}`,
     )
+    if (expectedVersion !== undefined && menu.version !== expectedVersion) throw new MenuVersionChanged()
+    return menu
   },
-  zones() {
-    return request<Page<Zone>>('/discovery/delivery-zones?page=0&size=100')
+  zones(page = 0) {
+    return request<Page<Zone>>(`/discovery/delivery-zones?${params({ page, size: 100 })}`)
+  },
+  selectedZones(ids: string[]) {
+    const selection = new URLSearchParams()
+    ids.forEach((id) => selection.append('zoneId', id))
+    return request<Zone[]>(`/discovery/delivery-zones/selection?${selection}`)
   },
 }

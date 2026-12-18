@@ -15,7 +15,7 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 @PreAuthorize("hasAnyRole('RESTAURANT_OWNER','ADMIN')")
-public class RestaurantService {
+public class RestaurantService implements ManagedRestaurantAccess {
     private final RestaurantRepository restaurants;
     private final RestaurantJournal journal;
     private final Clock clock;
@@ -28,9 +28,12 @@ public class RestaurantService {
     }
 
     public RestaurantView details(UUID id, SessionPrincipal actor) {
-        checkAccess(id, actor);
-        return RestaurantView.from(
-                restaurants.findById(id).orElseThrow(RestaurantException::missing));
+        return RestaurantView.from(managedRestaurant(id, actor));
+    }
+
+    @Override
+    public RestaurantStatus requireStatus(UUID id, SessionPrincipal actor) {
+        return managedRestaurant(id, actor).getStatus();
     }
 
     public Page<RestaurantView> list(SessionPrincipal actor, Window window) {
@@ -75,8 +78,17 @@ public class RestaurantService {
     }
 
     private void checkAccess(UUID id, SessionPrincipal actor) {
+        requireManagementScope(id, actor);
+        if (!restaurants.existsById(id)) throw RestaurantException.missing();
+    }
+
+    private Restaurant managedRestaurant(UUID id, SessionPrincipal actor) {
+        requireManagementScope(id, actor);
+        return restaurants.findById(id).orElseThrow(RestaurantException::missing);
+    }
+
+    private void requireManagementScope(UUID id, SessionPrincipal actor) {
         if (!actor.roles().contains(Role.ADMIN) && !journal.isOwner(id, actor.id()))
             throw RestaurantException.missing();
-        if (!restaurants.existsById(id)) throw RestaurantException.missing();
     }
 }

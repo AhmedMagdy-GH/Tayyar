@@ -1,6 +1,7 @@
 import http from 'k6/http';
 import { check, group } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
+import { summaryOutputs } from './summary.js';
 
 const BASE = __ENV.BASE_URL || 'http://backend:8080';
 const API = `${BASE}/api/v1`;
@@ -61,11 +62,10 @@ function login(email) {
   const r = http.post(`${API}/auth/session`, JSON.stringify({ email, password: PASSWORD }), {
     jar, headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': first.json('token') }, tags: { operation: 'login' },
   });
-  if (r.status !== 204) throw new Error(`Login failed for ${email}: ${r.status} ${r.body}`);
+  if (r.status !== 204) throw new Error(`Login failed: ${r.status}`);
   const second = http.get(`${API}/auth/csrf`, { jar, tags: { operation: 'csrf' } });
   if (second.status !== 200) throw new Error(`post-login CSRF failed for ${email}: ${second.status}`);
   const stored = jar.cookiesForURL(`${API}/users/me`);
-  if (__ENV.DEBUG==='1') console.log(`cookies=${JSON.stringify(stored)}`);
   const sessionCookie = stored.SESSION && stored.SESSION[0] ? stored.SESSION[0] : null;
   return { cookie: sessionCookie, token: second.json('token') };
 }
@@ -80,7 +80,10 @@ export function setup() {
   if (scenario === 'delivery') return { sessions: Array.from({length:10},(_,i)=>login(`load-driver-${i+1}@example.test`)) };
   if (scenario === 'ratelimit' || scenario === 'idempotency' || scenario === 'cart_checkout_race') {
     const session = login('load-customer-1@example.test');
-    return { sessions: [session], prepared: prepareCart(session, 1) };
+    const cart = prepareCart(session, 1);
+    const quote = requestQuote(session, checkoutSelections(cart));
+    if (quote.status !== 200) throw new Error('checkout quote setup failed: ' + quote.status);
+    return { sessions: [session], prepared: { ...cart, quoteVersion: quote.json('version') } };
   }
   return { sessions: Array.from({length:20},(_,i)=>login(`load-customer-${i+1}@example.test`)) };
 }
@@ -91,14 +94,31 @@ function prepareCart(session, customer) {
   if (cart.status === 204) {
     cart = http.post(`${API}/cart/items`, JSON.stringify({ branchId:id('00000000',3001), menuItemId:id('00000000',6001), quantity:1 }), p);
   }
-  if (![200,201].includes(cart.status)) throw new Error(`cart preparation failed ${customer}: ${cart.status} ${cart.body}`);
+  if (![200,201].includes(cart.status)) throw new Error(`cart preparation failed: ${cart.status}`);
   const value = cart.json();
   return { cartId:value.id, cartVersion:value.version, savedAddressId:id('00000000',9000+customer), itemId:value.items[0].id, itemVersion:value.items[0].version };
 }
+function checkoutSelections(cart, promotionCode) {
+  const selection = { cartId:cart.cartId, cartVersion:cart.cartVersion, savedAddressId:cart.savedAddressId, paymentMethod:'CASH' };
+  if (promotionCode) selection.promotionCode = promotionCode;
+  return selection;
+}
+function requestQuote(session, selection) {
+  return http.post(API + '/checkout/quote', JSON.stringify(selection), params(session, 'checkout_quote'));
+}
 function doCheckout(session, customer, promotionCode, key, prepared) {
   const cart = prepared || prepareCart(session, customer);
-  const body = { cartId:cart.cartId, cartVersion:cart.cartVersion, savedAddressId:cart.savedAddressId, paymentMethod:'CASH' };
-  if (promotionCode) body.promotionCode = promotionCode;
+  const body = checkoutSelections(cart, promotionCode);
+  if (prepared) {
+    body.quoteVersion = prepared.quoteVersion;
+  } else {
+    const quote = requestQuote(session, body);
+    if (quote.status !== 200) {
+      classify(quote, [409,429]);
+      return quote;
+    }
+    body.quoteVersion = quote.json('version');
+  }
   const p = params(session, 'checkout');
   p.headers['Idempotency-Key'] = key;
   const r = http.post(`${API}/checkout`, JSON.stringify(body), p);
@@ -130,7 +150,7 @@ function authenticated(data) {
   const s=data.sessions[(__VU-1)%data.sessions.length], p=params(s,'auth_read');
   const urls=['/users/me','/users/me/addresses?page=0&size=20','/cart','/orders?page=0&size=20','/notifications?page=0&size=20','/favorites?page=0&size=20'];
   const responses=http.batch(urls.map((path,i)=>['GET',API+path,null,{...p,tags:{operation:`auth_read_${i}`}}]));
-  if (__ENV.DEBUG==='1' && __VU===1 && __ITER===0) console.log(`session-length=${s.cookie.length} statuses=${responses.map(r=>r.status).join(',')} first=${responses[0].body}`);
+  if (__ENV.DEBUG==='1' && __VU===1 && __ITER===0) console.log(`statuses=${responses.map(r=>r.status).join(',')}`);
   responses.forEach((r,i)=>classify(r,i===2?[200,204]:[200]));
 }
 function cart(data) {
@@ -186,4 +206,8 @@ export default function(data) {
   if(scenario==='cart_checkout_race')return cartCheckoutRace(data);
   if(scenario==='accept_cancel_race')return acceptCancelRace(data);
   if(scenario==='ratelimit')return ratelimit(data); throw new Error(`Unknown scenario ${scenario}`);
+}
+
+export function handleSummary(data) {
+  return summaryOutputs(data, __ENV.SUMMARY_PATH);
 }

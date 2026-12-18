@@ -164,6 +164,7 @@ public class CartService {
         if (!"ACTIVE".equals(effective.restaurantStatus())
                 || !"ACTIVE".equals(effective.branchStatus()))
             throw CartException.conflict("Restaurant or branch is not accepting new cart items");
+        if (!effective.deliveryModel().supportsCheckout()) throw CartException.unsupportedDelivery();
         if (!effective.available())
             throw CartException.conflict("Menu item is not currently available");
         return effective;

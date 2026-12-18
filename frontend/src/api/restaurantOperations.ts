@@ -1,9 +1,8 @@
 import { mutate, request } from './client'
 import type {
-  BranchProfileInput, BranchSchedule, DeliveryRule, DeliveryRuleInput, EffectiveItem, Geography,
-  ManagedBranch, ManagedCategory, ManagedItem, ManagedMenu, Page, RestaurantOperationsContext,
-  RestaurantOrderDetails, RestaurantOrderSummary, RestaurantStaff, RestaurantView, Snapshot,
-  VersionedPage, RestaurantApplication,
+  BranchProfileInput, BranchSchedule, DeliveryRule, DeliveryRuleInput, Geography,
+  ManagedBranch, Page, RestaurantOperationsContext,
+  RestaurantOrderDetails, RestaurantOrderSummary, RestaurantStaff, RestaurantView, RestaurantApplication,
 } from './contracts'
 
 const json = (value: unknown) => JSON.stringify(value)
@@ -17,7 +16,8 @@ export const restaurantOperationsApi = {
   updateRestaurant: (restaurantId: string, input: { name: string; description: string; version: number }) =>
     mutate<RestaurantView>(`/restaurants/${restaurantId}`, { method: 'PUT', body: json(input) }),
 
-  branches: (restaurantId: string) => request<Page<ManagedBranch>>(`/restaurants/${restaurantId}/branches${page}`),
+  branches: (restaurantId: string, index = 0, size = 100) =>
+    request<Page<ManagedBranch>>(`/restaurants/${restaurantId}/branches?page=${index}&size=${size}`),
   createBranch: (restaurantId: string, profile: BranchProfileInput) =>
     mutate<ManagedBranch>(`/restaurants/${restaurantId}/branches`, { method: 'POST', body: json(profile) }),
   updateBranch: (restaurantId: string, branchId: string, profile: BranchProfileInput, version: number) =>
@@ -28,29 +28,6 @@ export const restaurantOperationsApi = {
   updateHours: (restaurantId: string, branchId: string, schedule: BranchSchedule) =>
     mutate<BranchSchedule>(`/restaurants/${restaurantId}/branches/${branchId}/hours`, { method: 'PUT', body: json(schedule) }),
 
-  menu: (restaurantId: string) => request<ManagedMenu>(`/restaurants/${restaurantId}/menu`),
-  createMenu: (restaurantId: string, name: string) => mutate<ManagedMenu>(`/restaurants/${restaurantId}/menu`, { method: 'POST', body: json({ name }) }),
-  updateMenu: (restaurantId: string, input: { name: string; active: boolean; version: number }) => mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu`, { method: 'PUT', body: json(input) }),
-  categories: (restaurantId: string) => request<VersionedPage<ManagedCategory>>(`/restaurants/${restaurantId}/menu/categories${page}`),
-  createCategory: (restaurantId: string, input: { name: string; description: string; version: number }) =>
-    mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories`, { method: 'POST', body: json(input) }),
-  category: (restaurantId: string, categoryId: string) => request<Snapshot<ManagedCategory>>(`/restaurants/${restaurantId}/menu/categories/${categoryId}`),
-  updateCategory: (restaurantId: string, categoryId: string, input: { name: string; description: string; active: boolean; version: number }) =>
-    mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/${categoryId}`, { method: 'PUT', body: json(input) }),
-  reorderCategories: (restaurantId: string, ids: string[], version: number) => mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/order`, { method: 'PUT', body: json({ ids, version }) }),
-  items: (restaurantId: string, categoryId: string) => request<VersionedPage<ManagedItem>>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items${page}`),
-  createItem: (restaurantId: string, categoryId: string, input: { name: string; description: string; basePrice: string; available: boolean; version: number }) =>
-    mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items`, { method: 'POST', body: json(input) }),
-  item: (restaurantId: string, itemId: string) => request<Snapshot<ManagedItem>>(`/restaurants/${restaurantId}/menu/items/${itemId}`),
-  updateItem: (restaurantId: string, itemId: string, input: { name: string; description: string; basePrice: string; available: boolean; active: boolean; version: number }) =>
-    mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/items/${itemId}`, { method: 'PUT', body: json(input) }),
-  reorderItems: (restaurantId: string, categoryId: string, ids: string[], version: number) => mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/menu/categories/${categoryId}/items/order`, { method: 'PUT', body: json({ ids, version }) }),
-  effectiveItems: (restaurantId: string, branchId: string) => request<VersionedPage<EffectiveItem>>(`/restaurants/${restaurantId}/branches/${branchId}/menu/items${page}`),
-  setOverride: (restaurantId: string, branchId: string, itemId: string, input: { available: boolean | null; price: string | null; version: number }) =>
-    mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/branches/${branchId}/menu/items/${itemId}/override`, { method: 'PUT', body: json(input) }),
-  removeOverride: (restaurantId: string, branchId: string, itemId: string, version: number) =>
-    mutate<{ id: string; version: number }>(`/restaurants/${restaurantId}/branches/${branchId}/menu/items/${itemId}/override`, { method: 'DELETE', body: json({ version }) }),
-
   cities: () => request<Page<Geography>>('/geography/cities?page=0&size=100'),
   zones: (cityId: string) => request<Page<Geography>>(`/geography/delivery-zones?cityId=${encodeURIComponent(cityId)}&page=0&size=100`),
   deliveryRules: (restaurantId: string, branchId: string) => request<Page<DeliveryRule>>(`/restaurants/${restaurantId}/branches/${branchId}/delivery-zones${page}`),
@@ -59,8 +36,8 @@ export const restaurantOperationsApi = {
   updateDeliveryRule: (restaurantId: string, branchId: string, zoneId: string, rule: DeliveryRuleInput, version: number) =>
     mutate<DeliveryRule>(`/restaurants/${restaurantId}/branches/${branchId}/delivery-zones/${zoneId}`, { method: 'PUT', body: json({ rule, version }) }),
 
-  staff: (restaurantId: string) => request<Page<RestaurantStaff>>(`/restaurants/${restaurantId}/staff${page}`),
-  addStaff: (restaurantId: string, email: string) => mutate<RestaurantStaff>(`/restaurants/${restaurantId}/staff`, { method: 'POST', body: json({ email }) }),
+  staff: (restaurantId: string, index = 0, size = 100) =>
+    request<Page<RestaurantStaff>>(`/restaurants/${restaurantId}/staff?page=${index}&size=${size}`),
   removeStaff: (restaurantId: string, userId: string) => mutate<void>(`/restaurants/${restaurantId}/staff/${userId}`, { method: 'DELETE' }),
   assignStaff: (restaurantId: string, branchId: string, userId: string, version: number) =>
     mutate<ManagedBranch>(`/restaurants/${restaurantId}/branches/${branchId}/staff/${userId}`, { method: 'PUT', body: json({ version }) }),

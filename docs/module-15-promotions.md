@@ -4,9 +4,9 @@
 
 Promotions are restaurant-scoped and code-based. A Checkout may select at most one code. V1 does
 not include platform-wide or automatic promotions, stacking, branch/item/category targeting,
-BOGO, loyalty, referrals, subscriptions, or a customer preview endpoint. Checkout is the sole
-customer validation surface so that an earlier informational result cannot be mistaken for a
-reservation.
+BOGO, loyalty, referrals, or subscriptions. Customers can preview the current discount through
+the [checkout quote](checkout.md#api-contract). Checkout revalidates eligibility and records
+redemption with the order. A quote does not reserve a redemption.
 
 Restaurant owners can create, list, read, and update promotions for restaurants they own. Admins
 can manage restaurant promotions through the same restaurant-scoped routes. Staff, customers,

@@ -33,7 +33,16 @@ public class AddressController {
     @PostMapping
     public ResponseEntity<View> create(
             @AuthenticationPrincipal SessionPrincipal actor, @Valid @RequestBody Profile input) {
-        var result = service.create(actor, input);
+        return created(service.create(actor, input));
+    }
+
+    @PostMapping("/with-zone")
+    public ResponseEntity<View> createWithZone(
+            @AuthenticationPrincipal SessionPrincipal actor, @Valid @RequestBody CreateWithZone input) {
+        return created(service.createWithZone(actor, input));
+    }
+
+    private ResponseEntity<View> created(View result) {
         return ResponseEntity.created(URI.create("/api/v1/users/me/addresses/" + result.id()))
                 .body(result);
     }
@@ -49,6 +58,14 @@ public class AddressController {
             @PathVariable UUID id,
             @Valid @RequestBody Edit input) {
         return service.edit(actor, id, input);
+    }
+
+    @PutMapping("/{id}/with-zone")
+    public View editWithZone(
+            @AuthenticationPrincipal SessionPrincipal actor,
+            @PathVariable UUID id,
+            @Valid @RequestBody EditWithZone input) {
+        return service.editWithZone(actor, id, input);
     }
 
     @DeleteMapping("/{id}")

@@ -1,5 +1,5 @@
 import { mutate, request } from './client'
-import type { AdminApplicationDecision, AdminApplicationSubmission, AdminAuditRecord, AdminDeliveryAssignment, AdminDriver, AdminDriverProfile, AdminOrder, AdminOrderDetails, AdminRestaurant, AdminRestaurantDetail, AdminRestaurantHistory, AdminUser, ManagedBranch, Page, RestaurantApplication } from './contracts'
+import type { AdminApplicationDecision, AdminApplicationSubmission, AdminAuditRecord, AdminOrder, AdminOrderDetails, AdminRestaurant, AdminRestaurantDetail, AdminRestaurantHistory, AdminUser, ManagedBranch, Page, RestaurantApplication } from './contracts'
 
 const json = (value: unknown) => JSON.stringify(value)
 const url = (path: string, values: Record<string, string | number | undefined>) => { const params = new URLSearchParams(); Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') params.set(key, String(value)) }); return `${path}?${params}` }
@@ -20,8 +20,5 @@ export const adminApi = {
   decideApplication: (id: string, outcome: 'APPROVED' | 'REJECTED', version: number, reason?: string) => mutate<RestaurantApplication>(`/admin/restaurant-applications/${id}/decisions`, { method: 'POST', body: json({ outcome, version, reason: reason || null }) }),
   orders: (filters: { status?: string; restaurantId?: string; branchId?: string; customerId?: string; page: number; size?: number }) => request<Page<AdminOrder>>(url('/admin/orders', { ...filters, size: filters.size ?? 20 })),
   order: (id: string) => request<AdminOrderDetails>(`/admin/orders/${id}`),
-  drivers: (filters: { accountStatus?: string; state?: string; page: number; size?: number }) => request<Page<AdminDriver>>(url('/admin/drivers', { ...filters, size: filters.size ?? 20 })),
-  provisionDriver: (userId: string) => mutate<AdminDriverProfile>('/admin/drivers', { method: 'POST', body: json({ userId }) }),
-  assignDriver: (orderId: string, driverId: string, orderVersion: number) => mutate<AdminDeliveryAssignment>('/admin/delivery-assignments', { method: 'POST', body: json({ orderId, driverId, orderVersion }) }),
   audit: (filters: { action?: string; targetType?: string; targetId?: string; actorId?: string; page: number; size?: number }) => request<Page<AdminAuditRecord>>(url('/admin/audit-log', { ...filters, size: filters.size ?? 20 })),
 }

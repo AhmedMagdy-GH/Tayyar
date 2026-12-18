@@ -21,7 +21,7 @@ public class CartExceptionHandler {
                 .header("Cache-Control", "no-store")
                 .body(
                         new ApiError(
-                                ex.status().name(),
+                                ex.code(),
                                 ex.getMessage(),
                                 Instant.now(),
                                 request.getRequestURI(),

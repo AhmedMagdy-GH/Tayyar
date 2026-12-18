@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { adminApi } from '../api/admin'
+import type { AdminRestaurantDetail } from '../api/contracts'
+import { restaurantOperationsApi } from '../api/restaurantOperations'
 import { ApiError } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import { Empty, Loading, Message, PageHeader, Pager, ReasonDialog, Status, conflictMessage, formatDateTime } from './shared'
@@ -20,5 +22,48 @@ export function AdminRestaurantPage() {
   if (query.isPending) return <Loading label="Loading restaurant detail…" />
   if (query.isError) return <Message>{conflictMessage(query.error, 'Restaurant detail could not be loaded.')}</Message>
   const restaurant = query.data
-  return <><Link className="admin-back" to="/admin/restaurants">← Restaurants</Link><PageHeader title={restaurant.name} description={restaurant.description} actions={<button className={restaurant.status === 'ACTIVE' ? 'admin-danger' : 'admin-primary'} onClick={() => { setMessage(null); setConfirming(true) }}>{restaurant.status === 'ACTIVE' ? 'Suspend restaurant' : 'Reactivate restaurant'}</button>} />{message && <Message>{message}</Message>}<section className="admin-detail"><dl><div><dt>Status</dt><dd><Status value={restaurant.status} /></dd></div><div><dt>Version</dt><dd>{restaurant.version}</dd></div><div><dt>Created</dt><dd>{formatDateTime(restaurant.createdAt)}</dd></div><div><dt>Updated</dt><dd>{formatDateTime(restaurant.updatedAt)}</dd></div></dl></section><section className="admin-section"><h2>Branches</h2><div className="admin-card-grid">{restaurant.branches.map((branch) => <article className="admin-list-card" key={branch.id}><Status value={branch.paused ? 'PAUSED' : branch.status} /><h3>{branch.name}</h3><p>{branch.city}</p><small className="admin-mono">{branch.id}</small></article>)}</div>{!restaurant.branches.length && <Empty>No branches returned.</Empty>}</section><section className="admin-section"><h2>Status history</h2>{history.isPending ? <Loading /> : history.isError ? <Message>History could not be loaded.</Message> : <><div className="admin-timeline">{history.data.items.map((item) => <article key={item.id}><Status value={item.newStatus} /><strong>{item.previousStatus} → {item.newStatus}</strong><p>{item.reason}</p><small>{formatDateTime(item.changedAt)} · actor {item.actorId}</small></article>)}</div>{!history.data.items.length && <Empty>No status changes recorded.</Empty>}<Pager page={history.data.page} size={history.data.size} total={history.data.total} onPage={setHistoryPage} /></>}</section>{confirming && <ReasonDialog title={`${restaurant.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'} this restaurant?`} description="This affects platform availability. The current server version will be checked before the status changes." confirmLabel={restaurant.status === 'ACTIVE' ? 'Suspend restaurant' : 'Reactivate restaurant'} pending={mutation.isPending} onCancel={() => setConfirming(false)} onConfirm={(reason) => mutation.mutate(reason)} />}</>
+  return <><Link className="admin-back" to="/admin/restaurants">← Restaurants</Link><PageHeader title={restaurant.name} description={restaurant.description} actions={<button className={restaurant.status === 'ACTIVE' ? 'admin-danger' : 'admin-primary'} onClick={() => { setMessage(null); setConfirming(true) }}>{restaurant.status === 'ACTIVE' ? 'Suspend restaurant' : 'Reactivate restaurant'}</button>} />{message && <Message>{message}</Message>}<section className="admin-detail"><dl><div><dt>Status</dt><dd><Status value={restaurant.status} /></dd></div><div><dt>Version</dt><dd>{restaurant.version}</dd></div><div><dt>Created</dt><dd>{formatDateTime(restaurant.createdAt)}</dd></div><div><dt>Updated</dt><dd>{formatDateTime(restaurant.updatedAt)}</dd></div></dl></section><AdminRestaurantBranches key={restaurantId} restaurant={restaurant} /><section className="admin-section"><h2>Status history</h2>{history.isPending ? <Loading /> : history.isError ? <Message>History could not be loaded.</Message> : <><div className="admin-timeline">{history.data.items.map((item) => <article key={item.id}><Status value={item.newStatus} /><strong>{item.previousStatus} → {item.newStatus}</strong><p>{item.reason}</p><small>{formatDateTime(item.changedAt)} · actor {item.actorId}</small></article>)}</div>{!history.data.items.length && <Empty>No status changes recorded.</Empty>}<Pager page={history.data.page} size={history.data.size} total={history.data.total} onPage={setHistoryPage} /></>}</section>{confirming && <ReasonDialog title={`${restaurant.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'} this restaurant?`} description="This affects platform availability. The current server version will be checked before the status changes." confirmLabel={restaurant.status === 'ACTIVE' ? 'Suspend restaurant' : 'Reactivate restaurant'} pending={mutation.isPending} onCancel={() => setConfirming(false)} onConfirm={(reason) => mutation.mutate(reason)} />}</>
+}
+
+function AdminRestaurantBranches({ restaurant }: { restaurant: AdminRestaurantDetail }) {
+  const [page, setPage] = useState(0)
+  const branches = useQuery({
+    queryKey: queryKeys.adminRestaurantBranches(restaurant.id, page),
+    queryFn: () => restaurantOperationsApi.branches(restaurant.id, page, 20),
+    enabled: restaurant.branchesTruncated === true,
+    retry: false,
+  })
+  const currentPage = restaurant.branchesTruncated ? branches.data : undefined
+  const rows = currentPage?.items.map(({ id, status, paused, profile }) => ({
+    id, status, paused, name: profile.name, city: profile.city,
+  })) ?? restaurant.branches
+
+  return (
+    <section className="admin-section">
+      <h2>Branches</h2>
+      {restaurant.branchesTruncated && branches.isPending ? <Loading /> : (
+        <>
+          {restaurant.branchesTruncated && branches.isError && (
+            <>
+              <Message>The branch page could not be loaded. Showing the overview preview.</Message>
+              <button type="button" onClick={() => void branches.refetch()}>Retry branch page</button>
+              {page > 0 && <button type="button" onClick={() => setPage(0)}>Return to first branch page</button>}
+            </>
+          )}
+          <div className="admin-card-grid">
+            {rows.map((branch) => (
+              <article className="admin-list-card" key={branch.id}>
+                <Status value={branch.paused ? 'PAUSED' : branch.status} />
+                <h3>{branch.name}</h3>
+                <p>{branch.city}</p>
+                <small className="admin-mono">{branch.id}</small>
+              </article>
+            ))}
+          </div>
+          {!rows.length && <Empty>No branches returned.</Empty>}
+          {currentPage && <Pager page={currentPage.page} size={currentPage.size} total={currentPage.total} onPage={setPage} />}
+        </>
+      )}
+    </section>
+  )
 }

@@ -117,20 +117,19 @@
             "avg": 0.6260741842890543
         }
     },
-    "setup_data": {},
     "root_group": {
-            "name": "",
-            "path": "",
-            "id": "d41d8cd98f00b204e9800998ecf8427e",
-            "groups": {},
-            "checks": {
-                    "health 200": {
-                        "path": "::health 200",
-                        "id": "8e4f90a842a57472549a6b2cf699032d",
-                        "passes": 118287,
-                        "fails": 0,
-                        "name": "health 200"
-                    }
-                }
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "health 200": {
+                "path": "::health 200",
+                "id": "8e4f90a842a57472549a6b2cf699032d",
+                "passes": 118287,
+                "fails": 0,
+                "name": "health 200"
+            }
         }
+    }
 }

@@ -3,6 +3,7 @@ package com.tayyar.cart;
 import static com.tayyar.cart.CartDtos.*;
 
 import com.tayyar.branch.BranchReadSql;
+import com.tayyar.branch.DeliveryModel;
 import com.tayyar.menu.MenuReadSql;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,7 +17,7 @@ import java.util.*;
 
 /** Current cart state is loaded in two bounded, scalar statements. */
 @Repository
-public class CartQuery {
+class CartQuery {
     static final int MAX_LINES = 100;
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -138,6 +139,7 @@ WHERE ci.cart_id=:cart ORDER BY ci.created_at,ci.id LIMIT :limit
             UUID item,
             String restaurantStatus,
             String branchStatus,
+            DeliveryModel deliveryModel,
             BigDecimal price,
             boolean available) {}
 
@@ -146,7 +148,7 @@ WHERE ci.cart_id=:cart ORDER BY ci.created_at,ci.id LIMIT :limit
                 jdbc.query(
                         """
 SELECT b.id AS branch_id,b.restaurant_id,i.id AS item_id,r.status AS restaurant_status,
-       b.status AS branch_status,%s AS effective_price,%s AS effective_available
+       b.status AS branch_status,b.delivery_model,%s AS effective_price,%s AS effective_available
 FROM branches b JOIN restaurants r ON r.id=b.restaurant_id
 JOIN menu_items i ON i.restaurant_id=b.restaurant_id AND i.id=:item
 JOIN menu_categories c ON c.id=i.category_id
@@ -163,6 +165,7 @@ WHERE b.id=:branch
                                         row.getObject("item_id", UUID.class),
                                         row.getString("restaurant_status"),
                                         row.getString("branch_status"),
+                                        DeliveryModel.valueOf(row.getString("delivery_model")),
                                         row.getBigDecimal("effective_price"),
                                         row.getBoolean("effective_available")));
         if (rows.isEmpty()) throw CartException.missing();

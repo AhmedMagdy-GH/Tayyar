@@ -130,6 +130,18 @@ class PromotionsIT extends PostgresIntegrationTest {
         body(ownerBrowser.send("POST", path, forged), 400);
     }
 
+    @Test
+    void databaseRequiresTheAmountForEachPromotionType() {
+        for (String type : java.util.List.of("PERCENTAGE", "FIXED_AMOUNT")) {
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO promotions(id,restaurant_id,code,name,discount_type,created_at,updated_at)
+                    VALUES (?,?,?,'Missing amount',?,now(),now())
+                    """, UUID.randomUUID(), restaurant, "MISSING-AMOUNT", type))
+                    .rootCause().isInstanceOfSatisfying(java.sql.SQLException.class,
+                            error -> assertThat(error.getSQLState()).isEqualTo("23514"));
+        }
+    }
+
     @Test void rejectsInvalidDefinitionsAndNormalizedDuplicates() throws Exception {
         String path = "/restaurants/" + restaurant + "/promotions";
         body(ownerBrowser.send("POST", path, percentage("Duplicate")), 201);

@@ -86,13 +86,13 @@ public class CustomerAddress {
         label = input.label();
         street = input.street();
         building = input.building();
-        floor = input.floor();
-        apartment = input.apartment();
-        landmark = input.landmark();
-        instructions = input.instructions();
+        floor = nonBlankOrNull(input.floor());
+        apartment = nonBlankOrNull(input.apartment());
+        landmark = nonBlankOrNull(input.landmark());
+        instructions = nonBlankOrNull(input.instructions());
         city = input.city();
-        region = input.region();
-        postalCode = input.postalCode();
+        region = nonBlankOrNull(input.region());
+        postalCode = nonBlankOrNull(input.postalCode());
         countryCode = input.countryCode();
         latitude = input.latitude();
         longitude = input.longitude();
@@ -100,6 +100,10 @@ public class CustomerAddress {
         street = street.strip();
         building = building.strip();
         city = city.strip();
+    }
+
+    private static String nonBlankOrNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     public void checkVersion(long expected) {
@@ -130,13 +134,13 @@ public class CustomerAddress {
                         label,
                         street,
                         building,
-                        floor,
-                        apartment,
-                        landmark,
-                        instructions,
+                        nonBlankOrNull(floor),
+                        nonBlankOrNull(apartment),
+                        nonBlankOrNull(landmark),
+                        nonBlankOrNull(instructions),
                         city,
-                        region,
-                        postalCode,
+                        nonBlankOrNull(region),
+                        nonBlankOrNull(postalCode),
                         countryCode,
                         latitude,
                         longitude),

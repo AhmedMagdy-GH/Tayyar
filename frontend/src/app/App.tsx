@@ -1,21 +1,24 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { HomePage } from '../pages/HomePage'
 import { RestaurantPage } from '../pages/RestaurantPage'
 import { LoginPage, RegisterPage } from '../pages/AuthPage'
 import { CartPage } from '../pages/CartPage'
-import { AddressesPage } from '../pages/AddressesPage'
 import { ProtectedRoute } from '../components/ProtectedRoute'
-import { CheckoutPage } from '../pages/CheckoutPage'
-import { OrderConfirmationPage } from '../pages/OrderConfirmationPage'
-import { OrdersPage } from '../pages/OrdersPage'
-import { OrderDetailPage } from '../pages/OrderDetailPage'
-import { NotificationsPage } from '../pages/NotificationsPage'
-import { FavoritesPage } from '../pages/FavoritesPage'
-import { AccountPage } from '../pages/AccountPage'
-import { RestaurantApplicationPage } from '../restaurant/RestaurantApplicationPage'
+import { AppErrorBoundary } from './AppErrorBoundary'
 import { SessionBoundary } from './SessionBoundary'
 
+const AdministratorMfaPage = lazy(() => import('../admin/auth/AdministratorMfaPage').then((module) => ({ default: module.AdministratorMfaPage })))
+const StaffInvitationPage = lazy(() => import('../pages/StaffInvitationPage').then((module) => ({ default: module.StaffInvitationPage })))
+const AddressesPage = lazy(() => import('../pages/AddressesPage').then((module) => ({ default: module.AddressesPage })))
+const CheckoutPage = lazy(() => import('../pages/CheckoutPage').then((module) => ({ default: module.CheckoutPage })))
+const OrderConfirmationPage = lazy(() => import('../pages/OrderConfirmationPage').then((module) => ({ default: module.OrderConfirmationPage })))
+const OrdersPage = lazy(() => import('../pages/OrdersPage').then((module) => ({ default: module.OrdersPage })))
+const OrderDetailPage = lazy(() => import('../pages/OrderDetailPage').then((module) => ({ default: module.OrderDetailPage })))
+const NotificationsPage = lazy(() => import('../pages/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
+const FavoritesPage = lazy(() => import('../pages/FavoritesPage').then((module) => ({ default: module.FavoritesPage })))
+const AccountPage = lazy(() => import('../pages/AccountPage').then((module) => ({ default: module.AccountPage })))
+const RestaurantApplicationPage = lazy(() => import('../restaurant/RestaurantApplicationPage').then((module) => ({ default: module.RestaurantApplicationPage })))
 const DriverApp = lazy(() => import('../driver/DriverApp').then((module) => ({ default: module.DriverApp })))
 const RestaurantApp = lazy(() => import('../restaurant/RestaurantApp').then((module) => ({ default: module.RestaurantApp })))
 const AdminApp = lazy(() => import('../admin/AdminApp').then((module) => ({ default: module.AdminApp })))
@@ -24,13 +27,23 @@ function RouteLoading({ label }: { label: string }) {
   return <div className="session-loading" role="status" aria-live="polite"><span className="loader" /> {label}</div>
 }
 
+function WorkspaceRoute({ workspace, children }: { workspace: string; children: ReactNode }) {
+  return (
+    <AppErrorBoundary workspace={workspace}>
+      <Suspense fallback={<RouteLoading label={`Loading ${workspace}…`} />}>{children}</Suspense>
+    </AppErrorBoundary>
+  )
+}
+
 export function App() {
   return (
-    <SessionBoundary><Routes>
+    <SessionBoundary><Suspense fallback={<RouteLoading label="Loading page…" />}><Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/restaurants/:restaurantId" element={<RestaurantPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/admin-auth" element={<AdministratorMfaPage />} />
+      <Route path="/staff-invitation" element={<StaffInvitationPage />} />
       <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
       <Route path="/addresses" element={<ProtectedRoute><AddressesPage /></ProtectedRoute>} />
       <Route path="/checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
@@ -41,10 +54,10 @@ export function App() {
       <Route path="/favorites" element={<ProtectedRoute><FavoritesPage /></ProtectedRoute>} />
       <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/restaurant-application" element={<ProtectedRoute><RestaurantApplicationPage /></ProtectedRoute>} />
-      <Route path="/restaurant/*" element={<Suspense fallback={<RouteLoading label="Loading restaurant operations…" />}><RestaurantApp /></Suspense>} />
-      <Route path="/driver/*" element={<Suspense fallback={<RouteLoading label="Loading Driver operations…" />}><DriverApp /></Suspense>} />
-      <Route path="/admin/*" element={<Suspense fallback={<RouteLoading label="Loading Admin operations…" />}><AdminApp /></Suspense>} />
+      <Route path="/restaurant/*" element={<WorkspaceRoute workspace="Restaurant operations"><RestaurantApp /></WorkspaceRoute>} />
+      <Route path="/driver/*" element={<WorkspaceRoute workspace="Driver operations"><DriverApp /></WorkspaceRoute>} />
+      <Route path="/admin/*" element={<WorkspaceRoute workspace="Admin operations"><AdminApp /></WorkspaceRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes></SessionBoundary>
+    </Routes></Suspense></SessionBoundary>
   )
 }

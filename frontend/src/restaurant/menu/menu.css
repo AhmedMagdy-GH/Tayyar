@@ -1,0 +1,23 @@
+.menu-items { display: grid; }
+.menu-items article { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 0; border-bottom: 1px solid var(--border); }
+.menu-items article:last-child { border-bottom: 0; }
+.menu-items p { margin: 3px 0; color: var(--muted); }
+.menu-item-meta { display: grid; justify-items: end; gap: 7px; white-space: nowrap; font-size: 10px; }
+
+.inline-editor { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 10px; align-items: end; margin-top: 15px; padding: 15px; border-radius: 12px; background: #f8f6f3; }
+
+.inline-editor label { display: grid; gap: 6px; color: #56585b; font-size: 9px; font-weight: 800; }
+
+.inline-editor input, .inline-editor select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #ddd8d1; border-radius: 10px; background: white; color: var(--dark); font: 500 11px "Plus Jakarta Sans Variable"; }
+
+.inline-editor button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: white; color: #56585c; font-size: 9px; font-weight: 800; }
+
+@media (max-width: 768px) {
+  .inline-editor { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 520px) {
+  .menu-items article { align-items: flex-start; flex-direction: column; }
+  .menu-item-meta { justify-items: start; }
+  .inline-editor { grid-template-columns: 1fr; }
+}

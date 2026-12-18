@@ -127,49 +127,5 @@
             },
             "value": 0
         }
-    },
-    "setup_data": {
-        "sessions": [
-            {
-                "cookie": "YjU2YTQ1MTktNTlmZi00YjgzLTljYWMtZTQwNjkzNTAwMTk5",
-                "token": "MaAz5oI7tuFWaascrEnpg8brBAn3MOVS9y_laFulVFQjZFfyB5cG0OcDh9R7WJgqz2Td5_HZKWvBBYR_xUrUDWOTZzBHUm_B"
-            },
-            {
-                "cookie": "MzZiODVhZTItYjUxYy00Y2I3LTg5OGMtNzQzNDRjZmMyZmE2",
-                "token": "3nrOIIi43TvsWTPhN1LPmp82aK1yh1CMPsazdvDX5bEZf31Juhz6EOyB6g_BalLZVn_7raxTRZUT5GOhD6XQFZPv1NIgSBt_"
-            },
-            {
-                "cookie": "ZGE5ODM0MmQtNjcxOC00N2RkLTg2MjEtOTBjZWY0MDljZWMx",
-                "token": "ghhn5ili1aSd0Y6OvG1fDR55NYcHma5IbUr-ba3YIONiTDsxtSlUgk1U5Zewt-i6iUBrOn8fGOVhqZ9lWivKW8zrRtVVfV9V"
-            },
-            {
-                "cookie": "ZjFhYjc3MDYtMjJhOS00ZGY4LWJmM2QtMjdiZWUzMzFmM2Q2",
-                "token": "CK3UXqrngQn8l1V_beCQlWy2r9WZ07nx7wdDtp7MxHyeyP1MPJ_tPZnRtmjRpzAZW82kpF7Xguyu6ozc2DJ6gqavoh77rMl9"
-            },
-            {
-                "cookie": "YWMwMjllM2QtMTczZC00NDFmLWFhNmItOWRhNWFlODc3OTgy",
-                "token": "19-PlJ__X0maOtpoVi7Kw2lpZmY4n01NzJuV4FLUev2hJMOnsue68q-bbHq3D7tdbgP-oVpRS18I-ylg9K-h1zHkSpzDRfaW"
-            },
-            {
-                "cookie": "OTVhMGZkMzMtOWMxYi00Yjg3LTg3OWYtYTQ0OTMwM2Q2ZWFl",
-                "token": "D4eRQWEaLzlIcG1inuGcITBUMDx9qyharFCe4fT43cXYnBB4a7PzJQR7TABlRAgHqMyoFQdmHV1NyB93nTOq1MOb6vbr-CJL"
-            },
-            {
-                "cookie": "ZTE4ODJiMzUtMzYwOC00MTYwLThhZTItYWFkNmM0MzE2ZTYx",
-                "token": "7XcO51WWiK174cVQlkCMKUuCX-CrKYYwVUjEJP81pTBDfLEziEE51jOuuZRW0vBnp224SnnnctiYELMdYiz2F50ClFMiTIJW"
-            },
-            {
-                "token": "79zr2HdW3Hqb0n1OEG6VGGMcUiPyb3lkt2Cyz4QhoB6cf-jti-_cvkUy7Bm2txwoIUOhIAUlf0KRDRtJh1XUq7QQkXusTYyO",
-                "cookie": "YTRmYWFlMDYtYjdmNi00ZjVjLWIyNTUtMThlMzFjOTEwNTFi"
-            },
-            {
-                "cookie": "YTkwMTRjMjAtYmM2My00ODE3LWJmMDItZWJkNGY5NjEzYWYy",
-                "token": "7pI92nLrxJW_yt-fa1xra0ShAekTas6n8MiuVe0zAWyTMrf53vAJ4kXf9vSS_LuqCnFfXnLELNFyDPiKxfCWZ45WOF3xAoHM"
-            },
-            {
-                "cookie": "NTJjOThiZGUtNWQ3Yy00NzAyLWFlNjItYTQyNzBhZjEzNjNj",
-                "token": "yOfklEzg6BwvvwSoYDTUFzVgloFysNenS4qaVOGWB9NIyML_qtPQ8HvTiSoCjTyZBRngdAFXu-ARiLOKcrivYtOmZeQurqPN"
-            }
-        ]
     }
 }

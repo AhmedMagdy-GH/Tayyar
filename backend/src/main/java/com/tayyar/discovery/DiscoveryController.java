@@ -50,13 +50,19 @@ public class DiscoveryController {
             @RequestParam MultiValueMap<String, String> params) {
         var p =
                 new DiscoveryParameters(
-                        params, Set.of("page", "size", "itemPage", "itemSize", "availableOnly"));
+                        params, Set.of("page", "size", "itemPage", "itemSize", "categoryId", "availableOnly"));
         return service.menu(
                 restaurant,
                 branch,
                 p.window(),
                 new Window(p.integer("itemPage", 0), p.integer("itemSize", 20)),
+                p.uuid("categoryId"),
                 p.bool("availableOnly", false));
+    }
+
+    @GetMapping("/delivery-zones/selection")
+    public List<Zone> selectedZones(@RequestParam("zoneId") List<UUID> ids) {
+        return service.selectedZones(ids);
     }
 
     @GetMapping("/delivery-zones")

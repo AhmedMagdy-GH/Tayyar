@@ -2,6 +2,7 @@ package com.tayyar.restaurant;
 
 import static com.tayyar.restaurant.RestaurantDtos.*;
 
+import com.tayyar.auth.AdministratorMfaAuthorization;
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.user.*;
 import com.tayyar.notification.NotificationService;
@@ -24,6 +25,7 @@ public class ApplicationService {
     private final RestaurantOwnerRoleService roles;
     private final Clock clock;
     private final NotificationService notifications;
+    private final AdministratorMfaAuthorization mfaAuthorization;
 
     public ApplicationService(
             ApplicationRepository applications,
@@ -31,13 +33,15 @@ public class ApplicationService {
             RestaurantJournal journal,
             RestaurantOwnerRoleService roles,
             Clock clock,
-            NotificationService notifications) {
+            NotificationService notifications,
+            AdministratorMfaAuthorization mfaAuthorization) {
         this.applications = applications;
         this.restaurants = restaurants;
         this.journal = journal;
         this.roles = roles;
         this.clock = clock;
         this.notifications = notifications;
+        this.mfaAuthorization = mfaAuthorization;
     }
 
     @PreAuthorize("hasRole('CUSTOMER')")
@@ -68,6 +72,7 @@ public class ApplicationService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public ApplicationView review(UUID id, SessionPrincipal actor, Review input) {
+        mfaAuthorization.requireFreshIfAdmin(actor);
         var application = applications.lockById(id).orElseThrow(RestaurantException::missing);
         if (application.getApplicantId().equals(actor.id()))
             throw new AccessDeniedException("Self-review is prohibited");

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -50,8 +51,15 @@ public class DiscoveryService {
     }
 
     public Menu menu(
-            UUID restaurant, UUID branch, Window categories, Window items, boolean availableOnly) {
-        return query.menu(restaurant, branch, categories, items, availableOnly);
+            UUID restaurant, UUID branch, Window categories, Window items,
+            UUID category, boolean availableOnly) {
+        return query.menu(restaurant, branch, categories, items, category, availableOnly);
+    }
+
+    public List<Zone> selectedZones(List<UUID> ids) {
+        if (ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(id -> id == null))
+            throw DiscoveryException.invalid("Provide between one and 100 delivery zone IDs");
+        return query.selectedZones(ids.stream().distinct().toList());
     }
 
     public Page<Zone> zones(UUID city, Window w) {

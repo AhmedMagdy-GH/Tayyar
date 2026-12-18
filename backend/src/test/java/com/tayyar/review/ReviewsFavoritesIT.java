@@ -168,6 +168,32 @@ class ReviewsFavoritesIT extends PostgresIntegrationTest {
                 .get("total").asLong()).isEqualTo(1);
     }
 
+    @Test void membershipIncludesFavoritesOutsideTheFirstPageAndIsCustomerScoped() throws Exception {
+        jdbc.update("INSERT INTO favorites(customer_id,restaurant_id,created_at) VALUES (?,?,now() - interval '1 day')",
+                customer, restaurant);
+        for (int i = 0; i < 100; i++) {
+            UUID newer = restaurant(owner);
+            branch(newer);
+            jdbc.update("INSERT INTO favorites(customer_id,restaurant_id,created_at) VALUES (?,?,now())",
+                    customer, newer);
+        }
+        var first = body(customerBrowser.send("GET", "/favorites?size=100", null), 200);
+        assertThat(first.get("total").asInt()).isEqualTo(101);
+        first.get("items").forEach(item -> assertThat(item.get("restaurantId").asText()).isNotEqualTo(restaurant.toString()));
+
+        String url = "/favorites/membership?restaurantId=" + restaurant;
+        String unknown = "&restaurantId=" + UUID.randomUUID();
+        var membership = body(customerBrowser.send("GET", url + unknown, null), 200).get("savedRestaurantIds");
+        assertThat(membership.size()).isEqualTo(1);
+        assertThat(membership.get(0).asText()).isEqualTo(restaurant.toString());
+        assertThat(body(foreignBrowser.send("GET", url, null), 200).get("savedRestaurantIds").size()).isZero();
+        body(ownerBrowser.send("GET", url, null), 403);
+        assertThat(new Browser().send("GET", url, null).statusCode()).isEqualTo(401);
+        body(customerBrowser.send("GET", url + String.join("", Collections.nCopies(100, unknown)), null), 400);
+        body(customerBrowser.send("DELETE", "/favorites/" + restaurant, null), 204);
+        assertThat(body(customerBrowser.send("GET", url, null), 200).get("savedRestaurantIds").size()).isZero();
+    }
+
     @Test void favoritesAreIdempotentPrivateAndBounded() throws Exception {
         body(customerBrowser.send("PUT", "/favorites/" + restaurant, null), 204);
         body(customerBrowser.send("PUT", "/favorites/" + restaurant, null), 204);

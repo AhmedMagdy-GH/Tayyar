@@ -31,6 +31,13 @@ that requires pristine carts/orders. The runner clears only the isolated test
 database's rate-limit observation rows between separately reported scenarios;
 the `ratelimit` scenario itself does not clear them during its run.
 
+Reports in `results/` contain metrics, groups and checks. The custom summary
+export intentionally excludes k6 setup data, which holds temporary test session
+cookies and CSRF tokens. Use the runner's `SUMMARY_PATH` and custom summary
+handler rather than the legacy `--summary-export` option. The historical
+metrics were preserved when their setup payloads were removed. Verify the export
+contract with `node --test load-tests/summary.test.mjs`.
+
 Inspect database state with:
 
 ```powershell

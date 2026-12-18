@@ -17,6 +17,11 @@ public class BranchJournal {
         this.jdbc = jdbc;
     }
 
+    public DeliveryModel lockForPurchase(UUID branch) {
+        return DeliveryModel.valueOf(jdbc.queryForObject(
+                "SELECT delivery_model FROM branches WHERE id=? FOR SHARE", String.class, branch));
+    }
+
     public void validateTimezone(String zone) {
         if (!Boolean.TRUE.equals(
                 jdbc.queryForObject(
@@ -77,17 +82,23 @@ public class BranchJournal {
                             .toList());
     }
 
-    public boolean activeUser(UUID user) {
-        var result =
-                jdbc.queryForList(
-                        "SELECT status FROM users WHERE id=? FOR UPDATE", String.class, user);
-        return result.size() == 1 && result.getFirst().equals("ACTIVE");
+    boolean activeUserForAssignment(UUID actor, UUID user) {
+        return jdbc.query("""
+                SELECT id,status FROM users WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE
+                """, (row, number) -> user.equals(row.getObject("id", UUID.class))
+                        && "ACTIVE".equals(row.getString("status")), actor, user)
+                .contains(true);
     }
 
     public boolean member(UUID restaurant, UUID user) {
         return !jdbc.queryForList(
-                        "SELECT user_id FROM restaurant_memberships WHERE restaurant_id=? AND"
-                                + " user_id=? FOR KEY SHARE",
+                        """
+                        SELECT m.user_id FROM restaurant_memberships m WHERE m.restaurant_id=? AND m.user_id=?
+                        AND (m.membership_type='OWNER' OR EXISTS (
+                            SELECT 1 FROM verified_restaurant_staff v
+                            WHERE v.restaurant_id=m.restaurant_id AND v.user_id=m.user_id
+                        )) FOR KEY SHARE OF m
+                        """,
                         UUID.class,
                         restaurant,
                         user)

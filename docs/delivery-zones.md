@@ -60,6 +60,10 @@ invalid data 400; duplicate definitions/relationships and stale versions 409.
 Create returns 201. Updates use PUT full replacement rather than ambiguous partial
 patch semantics. No DELETE endpoints are offered for geography or branch rules.
 
+Branch rule responses include the zone and city names alongside the immutable
+`deliveryZoneId`. Configured rules retain their labels when the current city
+selector or a geography results page omits the configured zone.
+
 City create:
 
 ```json
@@ -272,7 +276,7 @@ foreign keys, immutable references and database uniqueness/check constraints.
 
 ## Changed-file manifest
 
-New production package `backend/src/main/java/com/tayyar/delivery/`:
+Delivery zone package `backend/src/main/java/com/tayyar/delivery/zone/`:
 
 - BranchDeliveryZone.java, BranchDeliveryZoneRepository.java
 - City.java, CityRepository.java
@@ -285,8 +289,8 @@ New production package `backend/src/main/java/com/tayyar/delivery/`:
 Other new files:
 
 - backend/src/main/resources/db/migration/V7__create_delivery_zones.sql
-- backend/src/test/java/com/tayyar/delivery/DeliveryRulesTests.java
-- backend/src/test/java/com/tayyar/delivery/DeliveryZonesIT.java
+- backend/src/test/java/com/tayyar/delivery/zone/DeliveryRulesTests.java
+- backend/src/test/java/com/tayyar/delivery/zone/DeliveryZonesIT.java
 - docs/delivery-zones.md
 
 Modified:

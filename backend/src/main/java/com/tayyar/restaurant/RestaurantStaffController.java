@@ -17,16 +17,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/restaurants/{restaurantId}/staff")
 public class RestaurantStaffController {
     private final RestaurantStaffService service;
+    private final StaffInvitationService invitations;
 
-    public RestaurantStaffController(RestaurantStaffService service) {
+    public RestaurantStaffController(RestaurantStaffService service, StaffInvitationService invitations) {
         this.service = service;
+        this.invitations = invitations;
     }
 
     @GetMapping
@@ -39,18 +40,12 @@ public class RestaurantStaffController {
     }
 
     @PostMapping
-    public ResponseEntity<StaffView> create(
+    public ResponseEntity<StaffInvitationDtos.View> invite(
             @PathVariable UUID restaurantId,
             @AuthenticationPrincipal SessionPrincipal actor,
             @Valid @RequestBody CreateStaff input) {
-        var result = service.create(restaurantId, actor, input);
-        return ResponseEntity.created(
-                        URI.create(
-                                "/api/v1/restaurants/"
-                                        + restaurantId
-                                        + "/staff/"
-                                        + result.userId()))
-                .body(result);
+        var request = new StaffInvitationDtos.Create(input.email(), StaffInvitationDtos.Role.STAFF, java.util.List.of());
+        return ResponseEntity.accepted().body(invitations.create(restaurantId, actor, request));
     }
 
     @DeleteMapping("/{userId}")

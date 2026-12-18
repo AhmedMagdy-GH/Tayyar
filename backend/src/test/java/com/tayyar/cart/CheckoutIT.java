@@ -9,6 +9,7 @@ import com.tayyar.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.jdbc.core.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -40,10 +41,8 @@ class CheckoutIT extends PostgresIntegrationTest {
     @Autowired PasswordEncoder passwords;
     @Autowired PlatformTransactionManager transactions;
     @MockitoSpyBean CartStore store;
-    @MockitoSpyBean com.tayyar.checkout.CheckoutStore checkoutStore;
     @MockitoSpyBean com.tayyar.order.OrderStore orderStore;
     @MockitoSpyBean com.tayyar.payment.PaymentService paymentStore;
-    @MockitoSpyBean CartValidationLocks validationLocks;
     @Autowired com.tayyar.order.OrderService orders;
     @MockitoSpyBean java.time.Clock clock;
 
@@ -169,7 +168,7 @@ class CheckoutIT extends PostgresIntegrationTest {
         jdbc.update(
                 """
 INSERT INTO branches(id,restaurant_id,name,address_line1,city,country_code,timezone,delivery_model,status,created_at,updated_at)
-VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE',now(),now())
+VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',now(),now())
 """,
                 id,
                 restaurantId,
@@ -233,6 +232,7 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
     @Test
     void successfulCheckoutReadQueryCountDoesNotGrowWithCartLines() throws Exception {
         ready();
+        approvedRequest = approveQuote(browser, request());
         clearInvocations(jdbc);
         checkout(201);
         long single = readCalls();
@@ -249,6 +249,7 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
                             200);
         }
         browser.key = UUID.randomUUID().toString();
+        approvedRequest = approveQuote(browser, request());
         clearInvocations(jdbc);
         checkout(201);
         long multiple = readCalls();
@@ -288,8 +289,10 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
 
     UUID city, zone, address, rule;
     JsonNode cart;
+    Map<String, Object> approvedRequest;
 
     void ready() throws Exception {
+        approvedRequest = null;
         city = UUID.randomUUID();
         zone = UUID.randomUUID();
         address = UUID.randomUUID();
@@ -343,8 +346,16 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
         return UUID.fromString(cart.get("id").asText());
     }
 
+    Map<String, Object> approveQuote(Browser customerBrowser, Map<String, Object> input) throws Exception {
+        var quote = body(customerBrowser.send("POST", "/checkout/quote", input), 200);
+        input.put("quoteVersion", quote.get("version").asText());
+        return input;
+    }
+
     JsonNode checkout(int status) throws Exception {
-        return body(browser.send("POST", "/checkout", request()), status);
+        if ((status == 201 || status == 500) && approvedRequest == null)
+            approvedRequest = approveQuote(browser, request());
+        return body(browser.send("POST", "/checkout", approvedRequest == null ? request() : approvedRequest), status);
     }
 
     UUID promotion(String code, String type, String percentage, String fixed,
@@ -378,6 +389,94 @@ INSERT INTO promotions(id,restaurant_id,code,name,discount_type,percentage_value
                                 Integer.class,
                                 customer))
                 .isZero();
+    }
+
+    @Test
+    void rejectsAnUnsupportedDeliveryModelWithoutConsumingTheCartOrKey() throws Exception {
+        ready();
+        jdbc.update("UPDATE branches SET delivery_model='RESTAURANT_DELIVERY' WHERE id=?", branch);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("DELIVERY_MODEL_UNAVAILABLE");
+        intact();
+
+        jdbc.update("UPDATE branches SET delivery_model='TAYYAR_DELIVERY' WHERE id=?", branch);
+        checkout(201);
+    }
+
+    @Test
+    void branchCannotSwitchAwayFromTayyarDeliveryUntilItsOrderCloses() throws Exception {
+        ready();
+        var order = checkout(201);
+        var admin = login(accountRow("ADMIN"));
+        String path = "/restaurants/" + restaurant + "/branches/" + branch;
+        var current = body(admin.send("GET", path, null), 200);
+        var profile = (tools.jackson.databind.node.ObjectNode) current.get("profile");
+        profile.put("deliveryModel", "RESTAURANT_DELIVERY");
+        var edit = Map.of("profile", profile, "version", current.get("version").asLong());
+
+        body(admin.send("PUT", path, edit), 409);
+        body(browser.send("POST", "/orders/" + order.get("orderId").asText() + "/cancel",
+                Map.of("version", 0, "reason", "Cancelled by customer")), 200);
+        assertThat(body(admin.send("PUT", path, edit), 200).get("profile").get("deliveryModel").asText())
+                .isEqualTo("RESTAURANT_DELIVERY");
+    }
+
+    @Test
+    void quoteReturnsCurrentCashTermsWithoutConsumingTheCart() throws Exception {
+        ready();
+        var before = body(browser.send("POST", "/checkout/quote", request()), 200);
+        assertThat(before.get("merchandiseSubtotal").decimalValue()).isEqualByComparingTo("80");
+        assertThat(before.get("finalTotal").decimalValue()).isEqualByComparingTo("100");
+        assertThat(before.get("version").asText()).matches("[0-9a-f]{64}");
+        jdbc.update("UPDATE branch_delivery_zones SET delivery_fee=25 WHERE id=?", rule);
+        var after = body(browser.send("POST", "/checkout/quote", request()), 200);
+        assertThat(after.get("finalTotal").decimalValue()).isEqualByComparingTo("105");
+        assertThat(after.get("version").asText()).isNotEqualTo(before.get("version").asText());
+        assertThat(jdbc.queryForObject("SELECT status FROM carts WHERE id=?", String.class, cartId()))
+                .isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE customer_id=?",
+                Integer.class, customer)).isZero();
+    }
+
+    @Test
+    void checkoutRequiresTheReviewedFeeAndDiscountAndReplaysCommittedTerms() throws Exception {
+        ready();
+        var id = promotion("REVIEW", "FIXED_AMOUNT", null, "10", "0", null, null, null);
+        var input = request();
+        input.put("promotionCode", "REVIEW");
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("QUOTE_CONFIRMATION_REQUIRED");
+        approveQuote(browser, input);
+        jdbc.update("UPDATE branch_delivery_zones SET delivery_fee=25 WHERE id=?", rule);
+        jdbc.update("UPDATE promotions SET fixed_amount=15,version=version+1 WHERE id=?", id);
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("QUOTE_CONFIRMATION_REQUIRED");
+        intact();
+
+        input.remove("quoteVersion");
+        approveQuote(browser, input);
+        var committed = body(browser.send("POST", "/checkout", input), 201);
+        assertThat(committed.get("deliveryFee").decimalValue()).isEqualByComparingTo("25");
+        assertThat(committed.get("discountTotal").decimalValue()).isEqualByComparingTo("15");
+        assertThat(committed.get("finalTotal").decimalValue()).isEqualByComparingTo("90");
+        assertThat(body(browser.send("POST", "/checkout", input), 201)).isEqualTo(committed);
+        input.put("quoteVersion", "0".repeat(64));
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("IDEMPOTENCY_MISMATCH");
+    }
+
+    @Test
+    void validatesTheFinalAmountAfterDiscount() throws Exception {
+        ready();
+        jdbc.update("UPDATE menu_items SET base_price=9999999990.00 WHERE id=?", item);
+        jdbc.update("UPDATE cart_items SET acknowledged_unit_price=9999999990.00 WHERE cart_id=?", cartId());
+        promotion("CAP", "FIXED_AMOUNT", null, "20", "0", null, null, null);
+        assertThat(body(browser.send("POST", "/checkout/quote", request()), 409).get("code").asText())
+                .isEqualTo("TOTAL_OUT_OF_RANGE");
+        var input = request();
+        input.put("promotionCode", "CAP");
+        approveQuote(browser, input);
+        var placed = body(browser.send("POST", "/checkout", input), 201);
+        assertThat(placed.get("finalTotal").decimalValue()).isEqualByComparingTo("9999999990.00");
     }
 
     @Test
@@ -470,6 +569,7 @@ INSERT INTO promotions(id,restaurant_id,code,name,discount_type,percentage_value
         ready();
         UUID promotion = promotion("SAVE50", "FIXED_AMOUNT", null, "50", "60", null, 1L, 1L);
         var input = request(); input.put("promotionCode", "  save50  ");
+        approveQuote(browser, input);
         var result = body(browser.send("POST", "/checkout", input), 201);
         UUID order = UUID.fromString(result.get("orderId").asText());
         assertThat(result.get("merchandiseSubtotal").decimalValue()).isEqualByComparingTo("80");
@@ -529,6 +629,8 @@ VALUES (?,?,?,?,1,80,now(),now())
         secondInput.put("cartId", secondCart); secondInput.put("cartVersion", 0);
         secondInput.put("savedAddressId", secondAddress); secondInput.put("paymentMethod", "CASH");
         secondInput.put("promotionCode", "LASTSLOT");
+        approveQuote(browser, firstInput);
+        approveQuote(secondBrowser, secondInput);
         var responses = race(
                 () -> browser.send("POST", "/checkout", firstInput),
                 () -> secondBrowser.send("POST", "/checkout", secondInput));
@@ -543,18 +645,21 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void invalidAndStaleCartsDoNotCreateOrders() throws Exception {
         ready();
+        var reviewed = approveQuote(browser, request());
         var input = request();
         input.put("cartId", UUID.randomUUID());
         body(browser.send("POST", "/checkout", input), 404);
-        input = request();
+        input = new HashMap<>(reviewed);
         input.put("cartVersion", 999);
-        body(browser.send("POST", "/checkout", input), 409);
+        assertThat(body(browser.send("POST", "/checkout", input), 409).get("code").asText())
+                .isEqualTo("STALE_CART");
         intact();
         jdbc.update("DELETE FROM cart_items WHERE cart_id=?", cartId());
-        checkout(409);
+        approvedRequest = reviewed;
+        assertThat(checkout(409).get("code").asText()).isEqualTo("EMPTY_CART");
         intact();
         jdbc.update("UPDATE carts SET status='ABANDONED' WHERE id=?", cartId());
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("STALE_CART");
     }
 
     @Test
@@ -575,7 +680,7 @@ VALUES (?,?,?,?,1,80,now(),now())
                 branch,
                 item,
                 restaurant);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("PRICE_RECONFIRMATION_REQUIRED");
         intact();
         cart =
                 body(
@@ -595,33 +700,34 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void allAvailabilityAndOperatingStatesBlockCheckout() throws Exception {
         ready();
+        approvedRequest = approveQuote(browser, request());
         for (String table : List.of("restaurant_menus", "menu_categories", "menu_items")) {
             UUID id =
                     table.equals("restaurant_menus")
                             ? menu
                             : table.equals("menu_categories") ? category : item;
             jdbc.update("UPDATE " + table + " SET active=false WHERE id=?", id);
-            checkout(409);
+            assertThat(checkout(409).get("code").asText()).isEqualTo("ITEM_UNAVAILABLE");
             intact();
             jdbc.update("UPDATE " + table + " SET active=true WHERE id=?", id);
         }
         jdbc.update("UPDATE menu_items SET available=false WHERE id=?", item);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("ITEM_UNAVAILABLE");
         intact();
         jdbc.update("UPDATE menu_items SET available=true WHERE id=?", item);
         jdbc.update("UPDATE branches SET status='INACTIVE' WHERE id=?", branch);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
         jdbc.update("UPDATE branches SET status='ACTIVE',paused=true WHERE id=?", branch);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
         jdbc.update("UPDATE branches SET paused=false WHERE id=?", branch);
         jdbc.update("UPDATE restaurants SET status='SUSPENDED' WHERE id=?", restaurant);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
         jdbc.update("UPDATE restaurants SET status='ACTIVE' WHERE id=?", restaurant);
         jdbc.update("DELETE FROM branch_opening_hours WHERE branch_id=?", branch);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("BRANCH_NOT_ACCEPTING");
         intact();
     }
 
@@ -644,24 +750,51 @@ VALUES (?,?,?,?,1,80,now(),now())
         address = foreignAddress;
         checkout(404);
         address = own;
+        approvedRequest = approveQuote(browser, request());
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=null WHERE id=?", address);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("ADDRESS_ZONE_REQUIRED");
         intact();
         jdbc.update("UPDATE customer_addresses SET delivery_zone_id=? WHERE id=?", zone, address);
         jdbc.update("UPDATE cities SET active=false WHERE id=?", city);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("UPDATE cities SET active=true WHERE id=?", city);
         jdbc.update("UPDATE delivery_zones SET active=false WHERE id=?", zone);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("UPDATE delivery_zones SET active=true WHERE id=?", zone);
         jdbc.update("UPDATE branch_delivery_zones SET enabled=false WHERE id=?", rule);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
         intact();
         jdbc.update("DELETE FROM branch_delivery_zones WHERE id=?", rule);
-        checkout(409);
+        assertThat(checkout(409).get("code").asText()).isEqualTo("NOT_SERVICEABLE");
+        intact();
+    }
+
+    @Test
+    void checkoutNormalizesLegacyBlankOptionalAddressFields() throws Exception {
+        ready();
+        jdbc.update("UPDATE customer_addresses SET apartment=?, instructions=?, postal_code=? WHERE id=?",
+                "   ", "\t ", "", address);
+        var receipt = checkout(201);
+        var snapshot = jdbc.queryForMap(
+                "SELECT apartment,instructions,postal_code,street FROM order_address_snapshots WHERE order_id=?",
+                UUID.fromString(receipt.get("orderId").asText()));
+        assertThat(snapshot).containsEntry("apartment", null).containsEntry("instructions", null)
+                .containsEntry("postal_code", null).containsEntry("street", "Original Street");
+        assertThat(checkout(201)).isEqualTo(receipt);
+    }
+
+    @Test
+    void quoteAndPurchaseRejectInvalidLegacyRequiredAddressBeforeAnyWrite() throws Exception {
+        ready();
+        var reviewed = approveQuote(browser, request());
+        jdbc.update("UPDATE customer_addresses SET street=? WHERE id=?", "\t", address);
+        assertThat(body(browser.send("POST", "/checkout/quote", request()), 409).get("code").asText())
+                .isEqualTo("INVALID_SAVED_ADDRESS");
+        assertThat(body(browser.send("POST", "/checkout", reviewed), 409).get("code").asText())
+                .isEqualTo("INVALID_SAVED_ADDRESS");
         intact();
     }
 
@@ -672,12 +805,15 @@ VALUES (?,?,?,?,1,80,now(),now())
         card.put("paymentMethod", "CARD");
         assertThat(body(browser.send("POST", "/checkout", card), 409).get("code").asText())
                 .isEqualTo("PAYMENT_METHOD_UNAVAILABLE");
+        var reviewed = approveQuote(browser, request());
         jdbc.update(
                 "UPDATE branch_delivery_zones SET minimum_order=90,delivery_fee=100 WHERE id=?",
                 rule);
-        checkout(409);
+        approvedRequest = reviewed;
+        assertThat(checkout(409).get("code").asText()).isEqualTo("MINIMUM_ORDER_NOT_MET");
         intact();
         jdbc.update("UPDATE branch_delivery_zones SET minimum_order=80 WHERE id=?", rule);
+        approvedRequest = approveQuote(browser, request());
         assertThat(checkout(201).get("finalTotal").decimalValue()).isEqualByComparingTo("180");
     }
 
@@ -793,8 +929,8 @@ VALUES (?,?,?,?,1,80,now(),now())
                                     inv.callRealMethod();
                                     throw new IllegalStateException("injected");
                                 })
-                        .when(checkoutStore)
-                        .consume(any(), any());
+                        .when(store)
+                        .consume(any(), anyLong(), any());
             checkout(500);
             intact();
             assertThat(
@@ -804,7 +940,7 @@ VALUES (?,?,?,?,1,80,now(),now())
                                     Integer.class,
                                     customer))
                     .isZero();
-            reset(orderStore, paymentStore, checkoutStore);
+            reset(orderStore, paymentStore, store);
         }
         checkout(201);
     }
@@ -812,14 +948,15 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void concurrentIdenticalKeysReturnSameOrder() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         var other = new Browser();
         other.cookie = browser.cookie;
         other.token = browser.token;
         other.key = browser.key;
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
-                        () -> other.send("POST", "/checkout", request()));
+                        () -> browser.send("POST", "/checkout", approved),
+                        () -> other.send("POST", "/checkout", approved));
         var first = body(results.get(0), 201);
         assertThat(body(results.get(1), 201)).isEqualTo(first);
         assertThat(
@@ -833,14 +970,15 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void concurrentDifferentKeysConsumeCartOnlyOnce() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         var other = new Browser();
         other.cookie = browser.cookie;
         other.token = browser.token;
         other.key = UUID.randomUUID().toString();
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
-                        () -> other.send("POST", "/checkout", request()));
+                        () -> browser.send("POST", "/checkout", approved),
+                        () -> other.send("POST", "/checkout", approved));
         assertThat(results.stream().map(HttpResponse::statusCode).toList())
                 .containsExactlyInAnyOrder(201, 409);
         assertThat(
@@ -854,11 +992,12 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void quantityMutationRacingCheckoutHasOneWinner() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         String line = cart.get("items").get(0).get("id").asText();
         var change = Map.of("quantity", 2, "cartId", cartId(), "cartVersion", 0, "itemVersion", 0);
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
+                        () -> browser.send("POST", "/checkout", approved),
                         () -> browser.send("PATCH", "/cart/items/" + line, change));
         if (results.get(0).statusCode() == 201)
             assertThat(results.get(1).statusCode()).isIn(404, 409);
@@ -872,6 +1011,7 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void replacementRacingCheckoutHasOneWinner() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         UUID otherBranch = branch(restaurant, "Other");
         var replace =
                 Map.of(
@@ -887,7 +1027,7 @@ VALUES (?,?,?,?,1,80,now(),now())
                         0);
         var results =
                 race(
-                        () -> browser.send("POST", "/checkout", request()),
+                        () -> browser.send("POST", "/checkout", approved),
                         () -> browser.send("POST", "/cart/replace", replace));
         if (results.get(0).statusCode() == 201)
             assertThat(results.get(1).statusCode()).isIn(404, 409);
@@ -931,21 +1071,22 @@ VALUES (?,?,?,?,1,80,now(),now())
     @Test
     void concurrentConfigurationWritersCannotChangeLockedPurchaseInputs() throws Exception {
         ready();
+        var approved = approveQuote(browser, request());
         var locked = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         doAnswer(
                         inv -> {
-                            inv.callRealMethod();
+                            Object consumed = inv.callRealMethod();
                             locked.countDown();
                             if (!release.await(10, TimeUnit.SECONDS))
                                 throw new IllegalStateException("timeout");
-                            return null;
+                            return consumed;
                         })
-                .when(checkoutStore)
-                .consume(any(), any());
+                .when(store)
+                .consume(any(), anyLong(), any());
         var pool = Executors.newFixedThreadPool(4);
         try {
-            var checkout = pool.submit(() -> browser.send("POST", "/checkout", request()));
+            var checkout = pool.submit(() -> browser.send("POST", "/checkout", approved));
             assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
             var price =
                     pool.submit(
@@ -984,7 +1125,47 @@ VALUES (?,?,?,?,1,80,now(),now())
         } finally {
             release.countDown();
             pool.shutdownNow();
-            reset(checkoutStore);
+            reset(store);
+        }
+    }
+
+    @Test
+    void previewReadsCommittedPromotionWhilePurchaseWaitsAndRechecks() throws Exception {
+        ready();
+        UUID promotion = promotion("PROVISIONAL", "FIXED_AMOUNT", null, "10", "0", null, 1L, null);
+        var input = request();
+        input.put("promotionCode", "PROVISIONAL");
+        var written = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var editor = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.update("UPDATE promotions SET fixed_amount=15,version=version+1 WHERE id=?", promotion);
+                written.countDown();
+                try {
+                    if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Promotion editor timed out");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }));
+            assertThat(written.await(5, TimeUnit.SECONDS)).isTrue();
+            var preview = body(pool.submit(() -> browser.send("POST", "/checkout/quote", input))
+                    .get(3, TimeUnit.SECONDS), 200);
+            assertThat(preview.get("discountTotal").decimalValue()).isEqualByComparingTo("10");
+            input.put("quoteVersion", preview.get("version").asText());
+            var purchase = pool.submit(() -> browser.send("POST", "/checkout", input));
+            assertThatThrownBy(() -> purchase.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            release.countDown();
+            editor.get(5, TimeUnit.SECONDS);
+            assertThat(body(purchase.get(5, TimeUnit.SECONDS), 409).get("code").asText())
+                    .isEqualTo("QUOTE_CONFIRMATION_REQUIRED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM promotion_redemptions WHERE promotion_id=?",
+                    Integer.class, promotion)).isZero();
+            intact();
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
         }
     }
 
@@ -1006,10 +1187,94 @@ VALUES (?,?,?,?,1,80,now(),now())
     }
 
     @Test
+    void concurrencyRecoveryMatchesTheCheckoutOperation() throws Exception {
+        ready();
+        doThrow(new ConcurrencyFailureException("private SQL details")).when(store).lockCustomer(customer);
+
+        var quote = body(browser.send("POST", "/checkout/quote", request()), 409);
+        assertThat(quote.get("code").asText()).isEqualTo("CONCURRENT_CHANGE");
+        assertThat(quote.get("message").asText()).contains("new quote").doesNotContain("idempotency key");
+        var purchase = body(browser.send("POST", "/checkout", request()), 409);
+        assertThat(purchase.get("code").asText()).isEqualTo("CONCURRENT_CHANGE");
+        assertThat(purchase.get("message").asText()).contains("same idempotency key");
+    }
+
+    @Test
+    void oldReceiptStillReplaysAfterCancellationAndCannotPurchaseANewCart() throws Exception {
+        ready();
+        var original = approveQuote(browser, request());
+        var key = browser.key;
+        var receipt = body(browser.send("POST", "/checkout", original), 201);
+        var order = receipt.get("orderId").asText();
+        body(browser.send("POST", "/orders/" + order + "/cancel",
+                Map.of("version", 0, "reason", "Synthetic cancellation")), 200);
+
+        // Advance well past every proposed online retention period and establish a fresh login.
+        doReturn(Instant.parse("2034-09-11T09:00:00Z")).when(clock).instant();
+        browser = login(customer);
+        browser.key = key;
+        assertThat(body(browser.send("POST", "/checkout", original), 201)).isEqualTo(receipt);
+
+        cart = first();
+        var newCart = approveQuote(browser, request());
+        assertThat(body(browser.send("POST", "/checkout", newCart), 409).get("code").asText())
+                .isEqualTo("IDEMPOTENCY_MISMATCH");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE customer_id=?", Integer.class, customer))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM checkout_receipts WHERE customer_id=? AND idempotency_key=?",
+                Integer.class, customer, key)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM carts WHERE id=?", String.class, cartId())).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT status FROM payments WHERE order_id=?", String.class, UUID.fromString(order)))
+                .isEqualTo("VOIDED");
+    }
+
+    @Test
+    void committedReceiptIsRecoverableAtPurchaseQuotaAndLookupRemainsBounded() throws Exception {
+        ready();
+        var reviewed = approveQuote(browser, request());
+        var purchaseBucket = throttleBucket("checkout-user:" + customer);
+        saturate(purchaseBucket, 19);
+        var committed = body(browser.send("POST", "/checkout", reviewed), 201);
+        assertThat(body(browser.send("POST", "/checkout", reviewed), 201)).isEqualTo(committed);
+
+        var different = new HashMap<>(reviewed);
+        different.put("savedAddressId", UUID.randomUUID());
+        assertThat(body(browser.send("POST", "/checkout", different), 409).get("code").asText())
+                .isEqualTo("IDEMPOTENCY_MISMATCH");
+        assertThat(jdbc.queryForObject("SELECT attempts FROM auth_rate_limits WHERE key_hash=?",
+                Integer.class, purchaseBucket)).isEqualTo(20);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE customer_id=?",
+                Integer.class, customer)).isEqualTo(1);
+
+        String committedKey = browser.key;
+        browser.key = UUID.randomUUID().toString();
+        body(browser.send("POST", "/checkout", reviewed), 429);
+        browser.key = committedKey;
+
+        saturate(throttleBucket("checkout-receipt-user:" + customer), 120);
+        var capped = browser.send("POST", "/checkout", reviewed);
+        body(capped, 429);
+        assertThat(capped.headers().firstValue("Retry-After")).contains("900");
+    }
+
+    private String throttleBucket(String scope) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(scope.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private void saturate(String key, int attempts) {
+        jdbc.update("""
+                INSERT INTO auth_rate_limits(key_hash,window_started,attempts) VALUES (?,now(),?)
+                ON CONFLICT (key_hash) DO UPDATE SET attempts=EXCLUDED.attempts
+                """, key, attempts);
+    }
+
+    @Test
     void checkoutWaitsForEarlierConfigurationWritersAndRevalidatesCommittedValues()
             throws Exception {
         ready();
         for (String field : List.of("price", "availability", "serviceability")) {
+            var reviewed = approveQuote(browser, request());
             var written = new CountDownLatch(1);
             var release = new CountDownLatch(1);
             var pool = Executors.newFixedThreadPool(2);
@@ -1051,12 +1316,19 @@ VALUES (?,?,?,?,1,80,now(),now())
                                                             }
                                                         }));
                 assertThat(written.await(10, TimeUnit.SECONDS)).isTrue();
-                var pending = pool.submit(() -> browser.send("POST", "/checkout", request()));
+                var pending = pool.submit(() -> browser.send("POST", "/checkout", reviewed));
                 assertThatThrownBy(() -> pending.get(150, TimeUnit.MILLISECONDS))
                         .isInstanceOf(TimeoutException.class);
                 release.countDown();
                 writer.get(10, TimeUnit.SECONDS);
-                body(pending.get(15, TimeUnit.SECONDS), 409);
+                String expectedCode = switch (field) {
+                    case "price" -> "PRICE_RECONFIRMATION_REQUIRED";
+                    case "availability" -> "ITEM_UNAVAILABLE";
+                    case "serviceability" -> "NOT_SERVICEABLE";
+                    default -> throw new AssertionError("Unexpected writer " + field);
+                };
+                assertThat(body(pending.get(15, TimeUnit.SECONDS), 409).get("code").asText())
+                        .isEqualTo(expectedCode);
                 intact();
             } finally {
                 release.countDown();

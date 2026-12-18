@@ -1,5 +1,6 @@
 package com.tayyar.address;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
@@ -28,6 +29,15 @@ public final class AddressDtos {
                     BigDecimal longitude) {}
 
     public record Edit(@NotNull @Valid Profile profile, @NotNull @PositiveOrZero Long version) {}
+
+    public record ZoneChange(@JsonProperty(required = true) UUID deliveryZoneId) {}
+
+    public record CreateWithZone(@NotNull @Valid Profile profile, @NotNull @Valid ZoneChange zone) {}
+
+    public record EditWithZone(
+            @NotNull @Valid Profile profile,
+            @NotNull @PositiveOrZero Long version,
+            @NotNull @Valid ZoneChange zone) {}
 
     public record VersionInput(@NotNull @PositiveOrZero Long version) {}
 

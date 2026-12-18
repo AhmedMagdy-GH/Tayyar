@@ -83,6 +83,7 @@ public final class DiscoveryDtos {
             String timezone,
             boolean openNow,
             String state,
+            boolean supportsCheckout,
             Boolean serviceable,
             BigDecimal deliveryFee,
             BigDecimal minimumOrder,
@@ -100,7 +101,7 @@ public final class DiscoveryDtos {
     public record Category(UUID id, String name, String description, Page<Item> items) {}
 
     public record Menu(
-            UUID id, UUID branchId, String name, String currency, Page<Category> categories) {}
+            UUID id, UUID branchId, String name, String currency, long version, Page<Category> categories) {}
 
     public record Zone(UUID id, String name, UUID cityId, String cityName) {}
 }

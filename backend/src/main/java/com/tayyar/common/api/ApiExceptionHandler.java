@@ -6,6 +6,8 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -48,6 +50,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                     HttpStatus.PAYLOAD_TOO_LARGE, headers, request, List.of());
         }
         return response("BAD_REQUEST", "Bad Request", status, headers, request, List.of());
+    }
+
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    ResponseEntity<Object> concurrentChange(ConcurrencyFailureException ex, ServletWebRequest request) {
+        var headers = new HttpHeaders();
+        headers.setCacheControl(CacheControl.noStore());
+        return response("CONCURRENT_CHANGE", "The data changed concurrently. Reload the latest state before retrying.",
+                HttpStatus.CONFLICT, headers, request, List.of());
     }
 
     @ExceptionHandler(Exception.class)

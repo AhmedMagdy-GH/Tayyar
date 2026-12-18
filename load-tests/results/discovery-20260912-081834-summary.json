@@ -5,14 +5,14 @@
         "path": "",
         "id": "d41d8cd98f00b204e9800998ecf8427e",
         "groups": {
-                "discovery": {
-                    "checks": {},
-                    "name": "discovery",
-                    "path": "::discovery",
-                    "id": "e88b3e719552f7bba694081214717f7a",
-                    "groups": {}
-                }
+            "discovery": {
+                "checks": {},
+                "name": "discovery",
+                "path": "::discovery",
+                "id": "e88b3e719552f7bba694081214717f7a",
+                "groups": {}
             }
+        }
     },
     "metrics": {
         "vus": {
@@ -198,6 +198,5 @@
             "p(95)": 31.982079849999987,
             "p(99)": 47.96052476
         }
-    },
-    "setup_data": {}
+    }
 }

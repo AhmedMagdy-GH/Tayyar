@@ -124,19 +124,6 @@
             "max": 214.668872
         }
     },
-    "setup_data": {
-        "prepared": {
-            "savedAddressId": "00000000-0000-0000-0000-000000009001",
-            "cartId": "ef1533ae-28e4-4f89-809f-e00d305343da",
-            "cartVersion": 0
-        },
-        "sessions": [
-            {
-                "cookie": "OGVjZDZmYmYtZTFiNi00MjlmLTljNWYtMWFiY2UyNmRhODQ0",
-                "token": "jhb-hAC2Yf8WWzRr_3O_uu6ioLfX0R6xsYzWqs9cDrWMKnHR7XPI4TXSVs47PVFZnF6Lj4_HjY-1sC-c073vzPs6PYe7TxDl"
-            }
-        ]
-    },
     "root_group": {
         "name": "",
         "path": "",

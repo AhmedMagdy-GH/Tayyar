@@ -4,6 +4,7 @@ public enum PaymentStatus {
     PENDING,
     AUTHORIZED,
     PAID,
+    VOIDED,
     FAILED,
     REFUNDED
 }

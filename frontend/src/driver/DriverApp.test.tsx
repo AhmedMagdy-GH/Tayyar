@@ -133,7 +133,36 @@ describe('Driver delivery transitions', () => {
     expect(screen.queryByRole('heading', { name: 'Delivery complete' })).not.toBeInTheDocument()
   })
 
+  it('recovers a completed delivery after an uncertain POST without repeating the handoff', async () => {
+    vi.spyOn(driverOperationsApi, 'profile').mockResolvedValue(profile('AVAILABLE'))
+    vi.spyOn(driverOperationsApi, 'order').mockResolvedValueOnce(outOrder).mockRejectedValue(new ApiError('not found', 404))
+    const deliver = vi.spyOn(driverOperationsApi, 'deliver').mockRejectedValue(new TypeError('Response lost'))
+    const receipt = vi.spyOn(driverOperationsApi, 'completionReceipt').mockResolvedValue({
+      orderId: outOrder.orderId, completedAt: '2026-09-13T10:05:00Z', paymentMethod: 'CASH', paymentStatus: 'PAID',
+    })
+    renderApp(<App />, driverClient(), ['/driver/deliveries/' + outOrder.orderId])
+    fireEvent.click(await screen.findByRole('button', { name: 'Complete delivery' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, complete delivery' }))
+    expect(await screen.findByRole('heading', { name: 'Delivery complete' })).toBeInTheDocument()
+    expect(screen.getByText(/^Cash.*Paid$/)).toBeInTheDocument()
+    expect(receipt).toHaveBeenCalledExactlyOnceWith(outOrder.orderId)
+    expect(deliver).toHaveBeenCalledTimes(1)
+  })
+
+  it('confirms the recorded outcome when returning to a closed delivery link', async () => {
+    vi.spyOn(driverOperationsApi, 'profile').mockResolvedValue(profile('BUSY'))
+    vi.spyOn(driverOperationsApi, 'order').mockRejectedValue(new ApiError('not found', 404))
+    vi.spyOn(driverOperationsApi, 'completionReceipt').mockResolvedValue({
+      orderId: outOrder.orderId, completedAt: '2026-09-13T10:05:00Z', paymentMethod: 'CASH', paymentStatus: 'PAID',
+    })
+    renderApp(<App />, driverClient(), ['/driver/deliveries/' + outOrder.orderId])
+    expect(await screen.findByRole('heading', { name: 'Delivery complete' })).toBeInTheDocument()
+    expect(screen.getByText(/^Cash.*Paid$/)).toBeInTheDocument()
+    expect(screen.queryByText('Driver status')).not.toBeInTheDocument()
+  })
+
   it('handles a terminal or foreign delivery as unavailable', async () => {
+    vi.spyOn(driverOperationsApi, 'completionReceipt').mockRejectedValue(new ApiError('not found', 404))
     vi.spyOn(driverOperationsApi, 'profile').mockResolvedValue(profile('AVAILABLE'))
     vi.spyOn(driverOperationsApi, 'order').mockRejectedValue(new ApiError('not found', 404))
     renderApp(<App />, driverClient(), [`/driver/deliveries/${readyOrder.orderId}`])

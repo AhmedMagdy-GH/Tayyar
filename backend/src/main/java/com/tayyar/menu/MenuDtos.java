@@ -51,6 +51,10 @@ public final class MenuDtos {
             @NotNull @Size(max = 500) List<@NotNull UUID> ids,
             @NotNull @PositiveOrZero Long version) {}
 
+    public enum Direction { UP, DOWN }
+
+    public record MoveItem(@NotNull Direction direction, @NotNull @PositiveOrZero Long version) {}
+
     public record VersionInput(@NotNull @PositiveOrZero Long version) {}
 
     public record Mutation(UUID id, long version) {}
@@ -84,6 +88,7 @@ public final class MenuDtos {
             String name,
             String description,
             BigDecimal basePrice,
+            boolean baseAvailable,
             BigDecimal priceOverride,
             Boolean availabilityOverride,
             BigDecimal effectivePrice,

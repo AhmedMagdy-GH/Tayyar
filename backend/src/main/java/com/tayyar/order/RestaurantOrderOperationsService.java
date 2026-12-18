@@ -4,9 +4,11 @@ import static com.tayyar.order.OrderOperationsDtos.*;
 
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.notification.NotificationService;
+import com.tayyar.payment.PaymentService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -19,14 +21,16 @@ public class RestaurantOrderOperationsService {
     private final OrderOperationsQuery query;
     private final OrderService orders;
     private final NotificationService notifications;
+    private final PaymentService payments;
 
     public RestaurantOrderOperationsService(
             OrderOperationsAccess access, OrderOperationsQuery query, OrderService orders,
-            NotificationService notifications) {
+            NotificationService notifications, PaymentService payments) {
         this.access = access;
         this.query = query;
         this.orders = orders;
         this.notifications = notifications;
+        this.payments = payments;
     }
 
     public Page<Summary> queue(
@@ -39,6 +43,7 @@ public class RestaurantOrderOperationsService {
         return query.queue(actor.id(), owner, restaurant, branch, status, window);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Details details(SessionPrincipal actor, UUID order) {
         access.order(actor, order, false);
         return query.details(order);
@@ -89,7 +94,11 @@ public class RestaurantOrderOperationsService {
         if (query.status(order) != source)
             throw OrderOperationsException.conflict("Order transition is not allowed");
         try {
-            orders.transition(order, version, target, TransitionActor.user(actor), reason);
+            var identity = TransitionActor.user(actor);
+            orders.transition(order, version, target, identity, reason);
+            if (target == OrderStatus.REJECTED) {
+                payments.voidPendingCashForClosedOrder(order, identity, reason);
+            }
             notifications.orderTransition(order, target);
         } catch (OrderException exception) {
             throw OrderOperationsException.conflict("Order changed or transition is not allowed");

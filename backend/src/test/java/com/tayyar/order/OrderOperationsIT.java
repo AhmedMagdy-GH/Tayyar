@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.net.*;
 import java.net.http.*;
 import java.nio.file.*;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -64,7 +65,8 @@ class OrderOperationsIT extends PostgresIntegrationTest {
         HttpResponse<String> send(String method, String path, Object input) throws Exception {
             var request =
                     HttpRequest.newBuilder(
-                            URI.create("http://localhost:" + port + "/api/v1" + path));
+                            URI.create("http://localhost:" + port + "/api/v1" + path))
+                            .timeout(Duration.ofSeconds(10));
             if (cookie != null) request.header("Cookie", cookie);
             if (token != null) request.header("X-CSRF-TOKEN", token);
             if (input != null) request.header("Content-Type", "application/json");
@@ -99,7 +101,7 @@ class OrderOperationsIT extends PostgresIntegrationTest {
         restaurant = restaurant(owner, "Operations Kitchen");
         branch = branch(restaurant, "Primary");
         secondBranch = branch(restaurant, "Secondary");
-        member(restaurant, staff);
+        verifiedStaff(restaurant, staff);
         jdbc.update(
                 "INSERT INTO branch_staff_assignments VALUES (?,?,?,?,now())",
                 branch,
@@ -138,7 +140,7 @@ class OrderOperationsIT extends PostgresIntegrationTest {
         UUID mixed = account("RESTAURANT_OWNER", "RESTAURANT_STAFF");
         UUID owned = restaurant(mixed, "Mixed user's owned kitchen");
         UUID ownedBranch = branch(owned, "Owned branch");
-        jdbc.update("INSERT INTO restaurant_memberships VALUES (?,?,'STAFF',now())", restaurant, mixed);
+        verifiedStaff(restaurant, mixed);
         jdbc.update("INSERT INTO branch_staff_assignments VALUES (?,?,?,?,now())", branch, restaurant, mixed, owner);
         var assigned = create(customer, restaurant, branch, OrderStatus.PLACED);
         var unassigned = create(customer, restaurant, secondBranch, OrderStatus.PLACED);
@@ -202,6 +204,14 @@ class OrderOperationsIT extends PostgresIntegrationTest {
                 "INSERT INTO restaurant_memberships VALUES (?,?,'OWNER',now())",
                 restaurantId,
                 user);
+    }
+
+    void verifiedStaff(UUID restaurantId, UUID user) {
+        jdbc.update("UPDATE users SET email_verified_at=now() WHERE id=?", user);
+        jdbc.update("""
+                INSERT INTO restaurant_memberships(restaurant_id,user_id,membership_type,created_at,staff_verification_epoch)
+                SELECT ?,id,'STAFF',now(),email_verification_epoch FROM users WHERE id=?
+                """, restaurantId, user);
     }
 
     UUID branch(UUID restaurantId, String name) {
@@ -394,6 +404,7 @@ class OrderOperationsIT extends PostgresIntegrationTest {
     @Test
     void customerCanCancelOnlyPlacedOrderAndHistoryIsAppended() throws Exception {
         var placed = create(customer, restaurant, branch, OrderStatus.PLACED);
+        var payment = paymentFor(placed.order().id());
         JsonNode result =
                 body(
                         customerBrowser.send(
@@ -411,12 +422,7 @@ class OrderOperationsIT extends PostgresIntegrationTest {
                                 customer,
                                 "Changed my mind"))
                 .isEqualTo(1);
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT status FROM payments WHERE order_id=?",
-                                String.class,
-                                placed.order().id()))
-                .isEqualTo("PENDING");
+        assertCashVoided(payment, customer, "Changed my mind");
         for (OrderStatus status :
                 List.of(
                         OrderStatus.ACCEPTED,
@@ -434,6 +440,60 @@ class OrderOperationsIT extends PostgresIntegrationTest {
                 customerBrowser.send(
                         "POST", "/orders/" + placed.order().id() + "/cancel", reason(0, "Again")),
                 409);
+        assertCashVoided(payment, customer, "Changed my mind");
+    }
+
+    private PaymentDtos.View paymentFor(UUID order) {
+        return payments.details(jdbc.queryForObject("SELECT id FROM payments WHERE order_id=?", UUID.class, order));
+    }
+
+    private void assertCashVoided(PaymentDtos.View original, UUID actor, String reason) {
+        var updated = payments.details(original.id());
+        assertThat(updated.orderId()).isEqualTo(original.orderId());
+        assertThat(updated.amount()).isEqualByComparingTo(original.amount());
+        assertThat(updated.currency()).isEqualTo(original.currency());
+        assertThat(updated.createdAt()).isEqualTo(original.createdAt());
+        assertThat(updated.status()).isEqualTo(PaymentStatus.VOIDED);
+        assertThat(updated.version()).isEqualTo(original.version() + 1);
+        assertThat(payments.history(original.id())).hasSize(2).anySatisfy(entry -> {
+            assertThat(entry.previousStatus()).isEqualTo(PaymentStatus.PENDING);
+            assertThat(entry.newStatus()).isEqualTo(PaymentStatus.VOIDED);
+            assertThat(entry.actorKind()).isEqualTo(TransitionActor.Kind.USER);
+            assertThat(entry.actorId()).isEqualTo(actor);
+            assertThat(entry.reason()).isEqualTo(reason);
+            assertThat(entry.occurredAt()).isEqualTo(updated.updatedAt());
+        });
+    }
+
+    @Test
+    void earlyClosurePreservesCollectedAndNonCashPayments() throws Exception {
+        var order = create(customer, restaurant, branch, OrderStatus.PLACED).order().id();
+        var cash = paymentFor(order);
+        var collected = payments.transition(cash.id(), cash.version(), PaymentStatus.PAID,
+                TransitionActor.system(), null);
+        var card = payments.create(new PaymentDtos.Create(order, PaymentMethod.CARD, "synthetic", "card-1"),
+                TransitionActor.system());
+        body(customerBrowser.send("POST", "/orders/" + order + "/cancel", reason(0, "Cancelled")), 200);
+        assertThat(payments.details(cash.id())).isEqualTo(collected);
+        assertThat(payments.details(card.id())).isEqualTo(card);
+    }
+
+    @Test
+    void cashReportSeparatesLiveBalanceVoidsAndHistoricalTerminalPending() throws Exception {
+        var open = create(customer, restaurant, branch, OrderStatus.PLACED).order().id();
+        var closed = create(customer, restaurant, branch, OrderStatus.PLACED).order().id();
+        var legacy = create(customer, restaurant, branch, OrderStatus.PLACED).order().id();
+        orders.transition(legacy, 0, OrderStatus.REJECTED, TransitionActor.system(), "Historical rejection");
+        body(customerBrowser.send("POST", "/orders/" + closed + "/cancel", reason(0, "Cancelled")), 200);
+        var totals = jdbc.queryForMap("""
+                SELECT sum(collectible_amount) AS collectible,
+                       count(*) FILTER (WHERE payment_status='VOIDED') AS voided,
+                       count(*) FILTER (WHERE legacy_pending_closed_order) AS legacy
+                FROM cash_payment_collectibility WHERE order_id IN (?, ?, ?) GROUP BY currency
+                """, open, closed, legacy);
+        assertThat((BigDecimal) totals.get("collectible")).isEqualByComparingTo(paymentFor(open).amount());
+        assertThat(totals).containsEntry("voided", 1L).containsEntry("legacy", 1L);
+        assertThat(paymentFor(legacy).status()).isEqualTo(PaymentStatus.PENDING);
     }
 
     @Test
@@ -597,7 +657,9 @@ class OrderOperationsIT extends PostgresIntegrationTest {
                                 + secondBranch,
                         null),
                 404);
-        Browser unassignedStaff = login(account("RESTAURANT_STAFF"));
+        UUID unassignedAccount = account("RESTAURANT_STAFF");
+        verifiedStaff(restaurant, unassignedAccount);
+        Browser unassignedStaff = login(unassignedAccount);
         body(
                 unassignedStaff.send("GET", "/restaurant-orders?restaurantId=" + restaurant, null),
                 404);
@@ -658,6 +720,24 @@ class OrderOperationsIT extends PostgresIntegrationTest {
         assertThat(responses.stream().map(HttpResponse::statusCode).toList())
                 .containsExactlyInAnyOrder(200, 409);
         assertThat(orders.history(order.order().id())).hasSize(2);
+        var expectedPayment = orders.details(order.order().id()).order().status() == OrderStatus.CANCELLED
+                ? PaymentStatus.VOIDED : PaymentStatus.PENDING;
+        assertThat(paymentFor(order.order().id()).status()).isEqualTo(expectedPayment);
+    }
+
+    @Test
+    void cancelVersusRejectVoidsCashExactlyOnce() throws Exception {
+        var order = create(customer, restaurant, branch, OrderStatus.PLACED).order().id();
+        var payment = paymentFor(order);
+        var results = race(
+                () -> customerBrowser.send("POST", "/orders/" + order + "/cancel", reason(0, "Customer cancelled")),
+                () -> ownerBrowser.send("POST", path(order, "reject"), reason(0, "Restaurant rejected")));
+        assertThat(results.stream().map(HttpResponse::statusCode)).containsExactlyInAnyOrder(200, 409);
+        boolean rejected = results.get(1).statusCode() == 200;
+        assertCashVoided(payment, rejected ? owner : customer,
+                rejected ? "Restaurant rejected" : "Customer cancelled");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE related_entity_id=?",
+                Integer.class, order)).isEqualTo(rejected ? 1 : 0);
     }
 
     @Test
@@ -702,10 +782,13 @@ class OrderOperationsIT extends PostgresIntegrationTest {
         doThrow(new IllegalStateException("injected notification failure"))
                 .when(notificationStore)
                 .insert(any(), any(), anyString(), anyString(), any(), any(), anyString(), any());
-        body(ownerBrowser.send("POST", path(order.order().id(), "accept"), version(0)), 500);
+        body(ownerBrowser.send("POST", path(order.order().id(), "reject"), reason(0, "Rollback")), 500);
         reset(notificationStore);
         assertThat(orders.details(order.order().id()).order().status()).isEqualTo(OrderStatus.PLACED);
         assertThat(orders.history(order.order().id())).hasSize(1);
+        var payment = paymentFor(order.order().id());
+        assertThat(payment.status()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(payments.history(payment.id())).hasSize(1);
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM notifications WHERE related_entity_id=?",
                 Integer.class, order.order().id())).isZero();
