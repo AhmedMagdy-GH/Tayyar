@@ -11,6 +11,7 @@ import com.tayyar.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,7 +48,7 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
     int port;
 
     @Autowired ObjectMapper json;
-    @Autowired JdbcTemplate jdbc;
+    @MockitoSpyBean JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired PlatformTransactionManager transactions;
     @MockitoBean TransactionalEmailDelivery emailDelivery;
@@ -64,6 +65,49 @@ class RestaurantOperationsIT extends PostgresIntegrationTest {
     }
 
     private final HttpClient http = HttpClient.newHttpClient();
+
+    @Test
+    void staffPageKeepsCountMembersAndGrantsInOneReadSnapshot() throws Exception {
+        var owner = account("RESTAURANT_OWNER");
+        var staff = account("CUSTOMER");
+        UUID restaurant = restaurant(owner.id(), "Snapshot kitchen");
+        UUID assignedBranch = branch(restaurant, "Assigned branch");
+        var reader = login(owner);
+        var writer = login(owner);
+        addStaff(reader, restaurant, staff);
+        body(writer.send("PUT", branchStaffPath(restaurant, assignedBranch, staff.id()), Map.of("version", 0)), 200);
+
+        var counted = new CountDownLatch(1);
+        var writerCommitted = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            var total = invocation.callRealMethod();
+            counted.countDown();
+            if (!writerCommitted.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Writer did not commit");
+            return total;
+        }).when(jdbc).queryForObject(eq("SELECT count(*) FROM restaurant_memberships WHERE restaurant_id=? AND membership_type='STAFF'"),
+                eq(Long.class), eq(restaurant));
+
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            var page = pool.submit(() -> body(reader.send("GET", staffPath(restaurant) + "?size=20", null), 200));
+            assertThat(counted.await(10, TimeUnit.SECONDS)).isTrue();
+            body(writer.send("DELETE", staffPath(restaurant) + "/" + staff.id(), null), 204);
+            writerCommitted.countDown();
+            var snapshot = page.get(10, TimeUnit.SECONDS);
+            assertThat(snapshot.get("total").asInt()).isEqualTo(1);
+            assertThat(snapshot.get("items").size()).isEqualTo(1);
+            var member = snapshot.get("items").get(0);
+            assertThat(member.get("userId").asText()).isEqualTo(staff.id().toString());
+            assertThat(member.get("branches").get(0).get("branchId").asText()).isEqualTo(assignedBranch.toString());
+
+            var fresh = body(reader.send("GET", staffPath(restaurant) + "?size=20", null), 200);
+            assertThat(fresh.get("total").asInt()).isZero();
+            assertThat(fresh.get("items").size()).isZero();
+        } finally {
+            writerCommitted.countDown();
+            pool.shutdownNow();
+        }
+    }
 
     @Test
     void contextRequiresAnOperationalRoleAndOwnersSeeOnlyOwnedRestaurants() throws Exception {

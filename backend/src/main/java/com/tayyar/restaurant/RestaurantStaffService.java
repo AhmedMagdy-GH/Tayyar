@@ -8,6 +8,7 @@ import com.tayyar.user.RestaurantStaffRoleService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -39,6 +40,7 @@ public class RestaurantStaffService {
         this.invitationAudit = invitationAudit;
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public StaffPage list(
             UUID restaurant, SessionPrincipal actor, RestaurantDtos.Window window) {
         restaurants.details(restaurant, actor);
