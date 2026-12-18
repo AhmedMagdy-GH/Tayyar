@@ -61,8 +61,8 @@ it('invites staff by normalized email without presenting an active membership', 
   vi.mocked(staffInvitationsApi.list).mockResolvedValueOnce({ items: [], page: 0, size: 20, total: 0 })
     .mockResolvedValue({ items: [invitation], page: 0, size: 20, total: 1 })
   const value = client(owner, contexts.slice(0, 1))
-  value.setQueryData(queryKeys.staff('r1'), { items: [], page: 0, size: 100, total: 0 })
-  value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+  value.setQueryData(queryKeys.staffPage('r1', 0, 20), { items: [], page: 0, size: 20, total: 0 })
+  value.setQueryData(queryKeys.branchPage('r1', 0, 20), { items: [branch], page: 0, size: 20, total: 1 })
   renderApp(<App />, value, ['/restaurant/staff'])
   fireEvent.change(await screen.findByLabelText('Email'), { target: { value: '  NOUR@EXAMPLE.COM ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send staff invitation' }))
@@ -74,8 +74,8 @@ it('invites staff by normalized email without presenting an active membership', 
 it('keeps invitation errors visible in the invitation panel', async () => {
   vi.spyOn(staffInvitationsApi, 'create').mockRejectedValue(new ApiError('Invitation state changed', 409))
   const value = client(owner, contexts.slice(0, 1))
-  value.setQueryData(queryKeys.staff('r1'), { items: [], page: 0, size: 100, total: 0 })
-  value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+  value.setQueryData(queryKeys.staffPage('r1', 0, 20), { items: [], page: 0, size: 20, total: 0 })
+  value.setQueryData(queryKeys.branchPage('r1', 0, 20), { items: [branch], page: 0, size: 20, total: 1 })
   renderApp(<App />, value, ['/restaurant/staff'])
   fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'nour@example.com' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send staff invitation' }))
@@ -84,15 +84,66 @@ it('keeps invitation errors visible in the invitation panel', async () => {
 
 it('assigns a member to a branch using the authoritative branch version', async () => {
   vi.spyOn(restaurantOperationsApi, 'assignStaff').mockResolvedValue({ ...branch, version: 4 })
-  const value = client(owner, contexts.slice(0, 1)); value.setQueryData(queryKeys.staff('r1'), { items: [member], page: 0, size: 100, total: 1 }); value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+  const value = client(owner, contexts.slice(0, 1)); value.setQueryData(queryKeys.staffPage('r1', 0, 20), { items: [member], page: 0, size: 20, total: 1 }); value.setQueryData(queryKeys.branchPage('r1', 0, 20), { items: [branch], page: 0, size: 20, total: 1 })
   renderApp(<App />, value, ['/restaurant/staff'])
   fireEvent.click(await screen.findByRole('checkbox', { name: /Maadi/ }))
   await waitFor(() => expect(restaurantOperationsApi.assignStaff).toHaveBeenCalledWith('r1', 'b1', 'u1', 3))
 })
 
+it('bounds the assignment matrix and reaches staff and branches beyond the first page', async () => {
+  const people = Array.from({ length: 101 }, (_, i) => ({ ...member, userId: `staff-${i + 1}`, fullName: `Staff member ${i + 1}` }))
+  const locations = Array.from({ length: 101 }, (_, i) => ({ ...branch, id: `branch-${i + 1}`, version: i + 2,
+    profile: { ...branch.profile, name: `Assignment location ${i + 1}` } }))
+  people[100].branches = [{ branchId: locations[100].id, branchName: locations[100].profile.name, branchStatus: 'ACTIVE' }]
+  const staff = vi.spyOn(restaurantOperationsApi, 'staff').mockImplementation(async (_, page = 0, size = 100) => ({
+    items: people.slice(page * size, (page + 1) * size), page, size, total: people.length,
+  }))
+  const branches = vi.spyOn(restaurantOperationsApi, 'branches').mockImplementation(async (_, page = 0, size = 100) => ({
+    items: locations.slice(page * size, (page + 1) * size), page, size, total: locations.length,
+  }))
+  const unassign = vi.spyOn(restaurantOperationsApi, 'unassignStaff').mockResolvedValue(locations[100])
+  renderApp(<App />, client(owner, contexts.slice(0, 1)), ['/restaurant/staff'])
+  await screen.findByRole('heading', { name: 'Staff member 1' })
+  expect(screen.getAllByRole('checkbox')).toHaveLength(400)
+  expect(screen.queryByRole('heading', { name: 'Staff member 101' })).not.toBeInTheDocument()
+  for (let index = 1; index <= 5; index++) {
+    fireEvent.click(screen.getByRole('button', { name: 'Next staff page' }))
+    await screen.findByRole('heading', { name: `Staff member ${index * 20 + 1}` })
+  }
+  for (let index = 1; index <= 5; index++) {
+    fireEvent.click(screen.getByRole('button', { name: 'Next branch page' }))
+    await screen.findByRole('checkbox', { name: new RegExp(`Assignment location ${index * 20 + 1} `) })
+  }
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+  const lateAssignment = screen.getByRole('checkbox', { name: /Assignment location 101 / })
+  expect(lateAssignment).toBeChecked()
+  fireEvent.click(lateAssignment)
+  await waitFor(() => expect(unassign).toHaveBeenCalledWith('r1', 'branch-101', 'staff-101', 102))
+  expect(staff).toHaveBeenCalledWith('r1', 5, 20)
+  expect(branches).toHaveBeenCalledWith('r1', 5, 20)
+}, 10_000)
+
+it('returns to the last reachable staff page after removing its final member', async () => {
+  const first = { ...member, userId: 'first', fullName: 'First member' }
+  const last = { ...member, userId: 'last', fullName: 'Last member' }
+  let removed = false
+  vi.spyOn(restaurantOperationsApi, 'staff').mockImplementation(async (_, page = 0, size = 100) => ({
+    items: page === 0 ? [first] : removed ? [] : [last], page, size, total: removed ? 20 : 21,
+  }))
+  vi.spyOn(restaurantOperationsApi, 'branches').mockResolvedValue({ items: [branch], page: 0, size: 20, total: 1 })
+  vi.spyOn(restaurantOperationsApi, 'removeStaff').mockImplementation(async () => { removed = true })
+  renderApp(<App />, client(owner, contexts.slice(0, 1)), ['/restaurant/staff'])
+  fireEvent.click(await screen.findByRole('button', { name: 'Next staff page' }))
+  await screen.findByRole('heading', { name: 'Last member' })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove membership' }))
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove membership' }))
+  expect(await screen.findByRole('heading', { name: 'First member' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Last member' })).not.toBeInTheDocument()
+})
+
 it('confirms membership removal and explains restaurant-local impact', async () => {
   vi.spyOn(restaurantOperationsApi, 'removeStaff').mockResolvedValue()
-  const value = client(owner, contexts.slice(0, 1)); value.setQueryData(queryKeys.staff('r1'), { items: [member], page: 0, size: 100, total: 1 }); value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+  const value = client(owner, contexts.slice(0, 1)); value.setQueryData(queryKeys.staffPage('r1', 0, 20), { items: [member], page: 0, size: 20, total: 1 }); value.setQueryData(queryKeys.branchPage('r1', 0, 20), { items: [branch], page: 0, size: 20, total: 1 })
   renderApp(<App />, value, ['/restaurant/staff'])
   fireEvent.click(await screen.findByRole('button', { name: 'Remove membership' }))
   expect(screen.getByText(/does not remove access to any other restaurant/i)).toBeInTheDocument()
@@ -226,8 +277,8 @@ it('shows a failed branch operation and retains the authoritative branch status'
 it('reports failed membership removal inside the confirmation dialog', async () => {
   const remove = vi.spyOn(restaurantOperationsApi, 'removeStaff').mockRejectedValue(new TypeError('Lost connection'))
   const value = client(owner, contexts.slice(0, 1))
-  value.setQueryData(queryKeys.staff('r1'), { items: [member], page: 0, size: 100, total: 1 })
-  value.setQueryData(queryKeys.branches('r1'), { items: [branch], page: 0, size: 100, total: 1 })
+  value.setQueryData(queryKeys.staffPage('r1', 0, 20), { items: [member], page: 0, size: 20, total: 1 })
+  value.setQueryData(queryKeys.branchPage('r1', 0, 20), { items: [branch], page: 0, size: 20, total: 1 })
   renderApp(<App />, value, ['/restaurant/staff'])
   fireEvent.click(await screen.findByRole('button', { name: 'Remove membership' }))
   const dialog = screen.getByRole('alertdialog')
