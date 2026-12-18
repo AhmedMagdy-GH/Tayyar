@@ -50,9 +50,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
+      - name: Install checksum-verified pnpm
+        working-directory: frontend
+        run: |
+          sh scripts/install-pnpm.sh "$RUNNER_TEMP/tayyar-pnpm" glibc
+          echo "$RUNNER_TEMP/tayyar-pnpm" >> "$GITHUB_PATH"
       - name: Scan the frontend lockfile
         working-directory: frontend
-        run: npm audit --audit-level=high --ignore-scripts
+        run: pnpm audit --audit-level high
       - name: Package frontend
         id: frontend_image
         if: ${{ !cancelled() }}
@@ -113,7 +118,9 @@ jobs:
         run: docker build --target builder --tag "tayyar/frontend-builder:$CANDIDATE_SHA" frontend
       - name: Verify frontend tests in the builder environment
         if: ${{ !cancelled() && steps.frontend_builder.outcome == 'success' }}
-        run: docker run --rm --network none "tayyar/frontend-builder:$CANDIDATE_SHA" npm test
+        run: |
+          docker run --rm --network none "tayyar/frontend-builder:$CANDIDATE_SHA" sh -ec \
+            'test "$(node --version)" = v24.24.0 && ! command -v npm && ! command -v npx && pnpm test'
       - name: Scan frontend builder packages for pull request security review
         if: ${{ !cancelled() && steps.frontend_builder.outcome == 'success' }}
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0

@@ -4,11 +4,11 @@ The React application serves customers, restaurant teams, drivers, and platform 
 
 ## Run locally
 
-Use Node.js 24 and start the backend using the [repository quick start](../README.md#quick-start-with-docker).
+Use Node.js 24 and [pnpm 12.29.0](https://github.com/pnpm/pnpm/releases/tag/v12.29.0). Install the standalone release for your platform and place its executable on PATH. Start the backend using the [repository quick start](../README.md#quick-start-with-docker).
 
 ```bash
-npm ci
-npm run dev
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run dev
 ```
 
 The Vite development server proxies `/api` to `http://localhost:8080`. Override the backend origin with `TAYYAR_API_ORIGIN` or the browser-facing prefix with `VITE_API_BASE_URL`.
@@ -48,7 +48,12 @@ Menu management keeps its API, request and response types, cache keys, forms, an
 
 ## Verification
 
-Run `npm run lint`, `npm test`, and `npm run build` before merging frontend changes.
+Run `pnpm run lint`, `pnpm test`, `pnpm run build`, and `pnpm audit --audit-level high` before merging frontend changes.
+
+`pnpm-lock.yaml` is the authoritative dependency lock. CI and Docker use the same
+checksum-pinned pnpm release and a frozen install with lifecycle scripts disabled.
+The migrated lock preserves the previous npm dependency versions and integrity
+hashes, including the checksummed package containing the optional bundled WASM files.
 
 Protected customer routes include `/cart`, `/addresses`, `/checkout`, `/orders`, `/notifications`, `/favorites`, and `/account`. They require a real customer session and preserve a safe intended route through login. `/driver`, `/driver/deliveries`, and `/driver/deliveries/:orderId` require the DRIVER role and never ask for a Driver/user identifier.
 

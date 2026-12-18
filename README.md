@@ -39,12 +39,12 @@ to an ignored `.env` only when you need local overrides.
 
 ## Run the frontend
 
-With the backend running, use Node.js 24 and run these commands from the repository root.
+With the backend running, use Node.js 24 and [pnpm 12.29.0](https://github.com/pnpm/pnpm/releases/tag/v12.29.0). Run these commands from the repository root.
 
 ```sh
 cd frontend
-npm ci
-npm run dev
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run dev
 ```
 
 Open <http://localhost:5173/>. The Vite server forwards `/api` to the backend on port
@@ -102,7 +102,7 @@ local container workflow and the provider-neutral production deployment contract
 
 ## Tests
 
-Java 21 is required. The Maven wrapper downloads Maven 3.9.16 and dependencies
+Java 21 is required. The Maven wrapper downloads Maven 3.10.3 and dependencies
 on first use. Set `JAVA_HOME` to your JDK and ensure `java` is available on PATH.
 
 ```powershell
@@ -117,7 +117,7 @@ cd backend
 is required. Missing Docker fails the integration gate; tests are not silently skipped.
 Use `verify` for full backend regression coverage.
 
-Run `npm run lint`, `npm test`, and `npm run build` from `frontend/` after `npm ci`.
+Run `pnpm run lint`, `pnpm test`, and `pnpm run build` from `frontend/` after `pnpm install --frozen-lockfile --ignore-scripts`.
 [GitHub Actions](.github/workflows/ci.yml) runs both suites on pushes and pull requests.
 
 ## Run the backend
