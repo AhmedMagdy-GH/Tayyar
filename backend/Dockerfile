@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1.7
 
-FROM maven:3.9.16-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS builder
+FROM maven:3.10.3-eclipse-temurin-21-noble@sha256:aa1cc4a7f9abcf002b9637639a0403c52b2236f62f27ee7b23283f9e60a88adb AS builder
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends login passwd && \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' login)" ge '1:4.13+dfsg1-4ubuntu3.4' && \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' passwd)" ge '1:4.13+dfsg1-4ubuntu3.4' && \
+    rm -rf /var/lib/apt/lists/*
 WORKDIR /workspace
 
 COPY pom.xml ./
