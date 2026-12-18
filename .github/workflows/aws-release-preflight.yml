@@ -107,3 +107,30 @@ jobs:
           actual=$(docker compose exec -T postgres psql -U postgres -d tayyar -Atc 'select count(*) from flyway_schema_history where success and version is not null')
           test "$actual" -eq "$expected"
           echo "Verified $actual successful migrations and non-root backend readiness."
+      - name: Package frontend builder for pull request security review
+        id: frontend_builder
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.frontend_image.outcome == 'success' }}
+        run: docker build --target builder --tag "tayyar/frontend-builder:$CANDIDATE_SHA" frontend
+      - name: Verify frontend tests in the builder environment
+        if: ${{ !cancelled() && steps.frontend_builder.outcome == 'success' }}
+        run: docker run --rm --network none "tayyar/frontend-builder:$CANDIDATE_SHA" npm test
+      - name: Scan frontend builder packages for pull request security review
+        if: ${{ !cancelled() && steps.frontend_builder.outcome == 'success' }}
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: tayyar/frontend-builder:${{ env.CANDIDATE_SHA }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Package backend builder for pull request security review
+        id: backend_builder
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.backend_image.outcome == 'success' }}
+        run: docker build --target builder --tag "tayyar/backend-builder:$CANDIDATE_SHA" backend
+      - name: Scan backend builder packages for pull request security review
+        if: ${{ !cancelled() && steps.backend_builder.outcome == 'success' }}
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: tayyar/backend-builder:${{ env.CANDIDATE_SHA }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
