@@ -117,13 +117,5 @@
             "max": 523.342587,
             "avg": 444.24417778
         }
-    },
-    "setup_data": {
-        "sessions": [
-            {
-                "cookie": "Y2I3NzliZDUtNDc0MS00MGY1LWFmMmQtZGRkZGIzYTc0ZGM5",
-                "token": "rBQ0SAAUhLhcfIueDLoX9WGN1qRPOa33L1p00KlAJFB9Ba2DziZRcDMgt49xSL39NJcjwFLv-8Z8AJ_aSmgV4spyE2FMZp7g"
-            }
-        ]
     }
 }

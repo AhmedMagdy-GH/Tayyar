@@ -138,21 +138,6 @@
             "rate": 156.71355203206605
         }
     },
-    "setup_data": {
-        "sessions": [
-            {
-                "cookie": "ZDIyMWYyZDYtNTAzMS00YjlhLWE4YWYtODllNjI5ZmRlZDlm",
-                "token": "NbtusjVwzUlptNnUFgJ4bA7L1__ReVFy-xK9QI6E_eB7x8tuDI0N0A1D9StEje3kJC9MVDuu-sbkT2NfnSPYcLnhm4VK8vkN"
-            }
-        ],
-        "prepared": {
-            "cartId": "3d62992f-cccf-436c-80b7-3dcede85ca19",
-            "cartVersion": 0,
-            "itemId": "63d88fb6-2dcd-472a-87d9-3fb3ed0d19e6",
-            "itemVersion": 0,
-            "savedAddressId": "00000000-0000-0000-0000-000000009001"
-        }
-    },
     "root_group": {
         "path": "",
         "id": "d41d8cd98f00b204e9800998ecf8427e",

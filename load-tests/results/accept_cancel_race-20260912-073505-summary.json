@@ -121,17 +121,5 @@
             "p(95)": 0,
             "p(99)": 0
         }
-    },
-    "setup_data": {
-        "sessions": [
-            {
-                "cookie": "NTlkNGY2MzMtYWIyNy00YTRkLWFlYWUtOTM2N2NkYjA0ZThh",
-                "token": "ZQ-VcW-_XmYttHkv32p29RhBfXG2_4EIpVWTAQOWTh-TYaC5U2ygFA2HZwUAg00cu0dCxyxxUEiBybkllDPwOGf0KiiqBJeB"
-            },
-            {
-                "cookie": "MDJiMmY2NDItMjUzOC00NTU0LTk5YjUtMmY3NTRmNGI1Zjk4",
-                "token": "Z35885kKFWleiWxzWItRFR6vSk6F5C7a1mauqTja5RqmpYoAVx0dkaE5c1BzsAkRaKZldCyZZy-w0hb371SckFnogH_Cw75j"
-            }
-        ]
     }
 }

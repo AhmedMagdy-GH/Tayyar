@@ -124,21 +124,6 @@
             "max": 0.832435
         }
     },
-    "setup_data": {
-        "prepared": {
-            "cartId": "48efbf2b-ee9e-4e37-abed-4f160bc07ad4",
-            "cartVersion": 0,
-            "itemId": "16d56f39-07aa-499a-97a3-964069294896",
-            "itemVersion": 0,
-            "savedAddressId": "00000000-0000-0000-0000-000000009001"
-        },
-        "sessions": [
-            {
-                "cookie": "ZjUwYzA2MGYtMzAwZC00Y2E0LWE2OGMtNGRkNzBkZjMwYTk3",
-                "token": "CJlfxxlt0kUbOwDfn8Xei5HFZdscmoq4jVx9yFLBXDMvQDDVP_ts93te4X02WTHsqejq6qP2SOIt-bqVvmtL-Gr2aQEWJgmx"
-            }
-        ]
-    },
     "root_group": {
         "path": "",
         "id": "d41d8cd98f00b204e9800998ecf8427e",
