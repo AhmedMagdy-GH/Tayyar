@@ -1200,6 +1200,35 @@ VALUES (?,?,?,?,1,80,now(),now())
     }
 
     @Test
+    void oldReceiptStillReplaysAfterCancellationAndCannotPurchaseANewCart() throws Exception {
+        ready();
+        var original = approveQuote(browser, request());
+        var key = browser.key;
+        var receipt = body(browser.send("POST", "/checkout", original), 201);
+        var order = receipt.get("orderId").asText();
+        body(browser.send("POST", "/orders/" + order + "/cancel",
+                Map.of("version", 0, "reason", "Synthetic cancellation")), 200);
+
+        // Advance well past every proposed online retention period and establish a fresh login.
+        doReturn(Instant.parse("2034-09-11T09:00:00Z")).when(clock).instant();
+        browser = login(customer);
+        browser.key = key;
+        assertThat(body(browser.send("POST", "/checkout", original), 201)).isEqualTo(receipt);
+
+        cart = first();
+        var newCart = approveQuote(browser, request());
+        assertThat(body(browser.send("POST", "/checkout", newCart), 409).get("code").asText())
+                .isEqualTo("IDEMPOTENCY_MISMATCH");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders WHERE customer_id=?", Integer.class, customer))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM checkout_receipts WHERE customer_id=? AND idempotency_key=?",
+                Integer.class, customer, key)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM carts WHERE id=?", String.class, cartId())).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT status FROM payments WHERE order_id=?", String.class, UUID.fromString(order)))
+                .isEqualTo("VOIDED");
+    }
+
+    @Test
     void committedReceiptIsRecoverableAtPurchaseQuotaAndLookupRemainsBounded() throws Exception {
         ready();
         var reviewed = approveQuote(browser, request());
