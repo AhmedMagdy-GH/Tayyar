@@ -28,6 +28,15 @@ public class NotificationStore {
                 .stream().findFirst().orElseThrow(NotificationException::missing);
     }
 
+    List<UUID> activeRestaurantOwners(UUID orderId) {
+        return jdbc.queryForList("""
+                SELECT m.user_id FROM orders o JOIN restaurant_memberships m ON m.restaurant_id=o.restaurant_id
+                JOIN users u ON u.id=m.user_id
+                WHERE o.id=? AND m.membership_type='OWNER' AND u.status='ACTIVE'
+                ORDER BY m.user_id
+                """, UUID.class, orderId);
+    }
+
     public void insert(
             UUID recipient,
             NotificationType type,

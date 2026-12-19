@@ -26,6 +26,22 @@ class PaymentRulesTests {
     }
 
     @Test
+    void onlyUncollectedCashCanBeVoidedAndItRequiresAReason() {
+        assertThatCode(() -> PaymentRules.transition(
+                PaymentMethod.CASH, PaymentStatus.PENDING, PaymentStatus.VOIDED, "Cash not collected"))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> PaymentRules.transition(
+                PaymentMethod.CASH, PaymentStatus.PENDING, PaymentStatus.VOIDED, null))
+                .isInstanceOf(PaymentException.class);
+        assertThatThrownBy(() -> PaymentRules.transition(
+                PaymentMethod.CASH, PaymentStatus.PAID, PaymentStatus.VOIDED, "Delivery failed"))
+                .isInstanceOf(PaymentException.class);
+        assertThatThrownBy(() -> PaymentRules.transition(
+                PaymentMethod.CARD, PaymentStatus.PENDING, PaymentStatus.VOIDED, "Delivery failed"))
+                .isInstanceOf(PaymentException.class);
+    }
+
+    @Test
     void cardFoundationRequiresAuthorizationOrFailureBeforePaid() {
         assertThatCode(
                         () ->
@@ -72,7 +88,7 @@ class PaymentRulesTests {
                                         " "))
                 .isInstanceOf(PaymentException.class);
         for (PaymentStatus terminal :
-                new PaymentStatus[] {PaymentStatus.FAILED, PaymentStatus.REFUNDED})
+                new PaymentStatus[] {PaymentStatus.FAILED, PaymentStatus.REFUNDED, PaymentStatus.VOIDED})
             for (PaymentStatus target : PaymentStatus.values())
                 assertThatThrownBy(
                                 () ->

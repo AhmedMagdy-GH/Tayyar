@@ -27,6 +27,11 @@ No aggregate is denormalized and Discovery restaurant cards are unchanged.
 
 ## Favorites
 
+`GET /api/v1/favorites/membership` accepts up to 100 repeated `restaurantId`
+parameters and returns `savedRestaurantIds` for the authenticated customer. Discovery
+uses one lookup per visible result page, and a restaurant detail page requests its own
+membership. The Favorites list keeps its existing paging and visibility rules.
+
 Favorites are private Customer-to-Restaurant relations. `PUT` and `DELETE
 /api/v1/favorites/{restaurantId}` are idempotent and return 204. Adding requires a
 currently public Restaurant (active Restaurant with an active Branch). `GET

@@ -3,16 +3,35 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authApi } from '../api/auth'
+import type { CurrentUser } from '../api/contracts'
 import { endSession } from '../api/sessionCache'
 import { fieldErrors, safeErrorMessage } from '../api/errors'
 import { queryKeys } from '../api/queryKeys'
 import { BrandLogo } from '../components/BrandLogo'
 import { FoodArt } from '../components/FoodArt'
 
-type AuthLocationState = { from?: string; email?: string; registered?: boolean }
+type AuthLocationState = { from?: string; email?: string; registered?: boolean; staffInvitationAccepted?: boolean }
 
 function intendedPath(value: unknown) {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/'
+}
+
+const customerRoutes = new Set(['cart', 'addresses', 'checkout', 'orders', 'notifications', 'favorites', 'account', 'restaurant-application'])
+
+function returnAfterLogin(path: string, user: CurrentUser | null) {
+  if (!user) return '/'
+  const has = (role: string) => user.roles.includes(role)
+  const restaurantOperator = has('RESTAURANT_OWNER') || has('RESTAURANT_STAFF')
+  const route = path.split(/[/?#]/)[1]?.toLowerCase() ?? ''
+  const allowed = route === 'admin' ? has('ADMIN')
+    : route === 'driver' ? has('DRIVER')
+      : route === 'restaurant' ? restaurantOperator
+        : !customerRoutes.has(route) || has('CUSTOMER')
+  if (allowed) return path
+  if (has('ADMIN')) return '/admin'
+  if (restaurantOperator) return '/restaurant'
+  if (has('DRIVER')) return '/driver'
+  return '/'
 }
 
 function Field({ label, name, type = 'text', value, onChange, autoComplete, error, icon, required = true }: { label: string; name: string; type?: string; value: string; onChange: (value: string) => void; autoComplete: string; error?: string; icon?: ReactNode; required?: boolean }) {
@@ -32,8 +51,19 @@ export function LoginPage() {
     mutationFn: authApi.login,
     onSuccess: async () => {
       endSession(queryClient)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.currentUser })
-      navigate(intendedPath(state.from), { replace: true })
+      const user = await queryClient.fetchQuery({
+        queryKey: queryKeys.currentUser,
+        queryFn: authApi.currentUser,
+        retry: false,
+        staleTime: 0,
+      }).catch(() => null)
+      const destination = intendedPath(state.from)
+      if (user?.administratorMfaPending) {
+        const securityPage = destination.split(/[?#]/)[0] === '/admin-auth' ? destination : '/admin-auth'
+        navigate(securityPage, { replace: true, state: { returnTo: destination.startsWith('/admin/') ? destination : '/admin' } })
+        return
+      }
+      navigate(returnAfterLogin(destination, user), { replace: true })
     },
   })
 
@@ -50,6 +80,7 @@ export function LoginPage() {
       <div className="auth-card">
         <span className="auth-icon"><LockKeyhole size={22} /></span>
         <h1>Welcome back</h1><p>{driverReturn ? 'Sign in to continue to Driver operations.' : 'Sign in to manage your cart, saved addresses, and orders.'}</p>
+        {state.staffInvitationAccepted && <div className="success-banner" role="status">Invitation accepted. Sign in to open the restaurant workspace.</div>}
         {state.registered && <div className="success-banner" role="status">Account created. Sign in to continue.</div>}
         {login.isError && <div className="form-error" role="alert">{safeErrorMessage(login.error, 'Sign in failed. Please try again.')}</div>}
         <form onSubmit={submit} noValidate>

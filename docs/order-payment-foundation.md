@@ -4,6 +4,10 @@ Status: implemented and verified; stopped at Module 10. Checkout, cart conversio
 payment-provider calls, restaurant operations, driver assignment and frontend UI are
 outside this module. No Order or Payment HTTP endpoint was added.
 
+For current transitions and their payment, assignment, and notification outcomes, see
+the [order lifecycle reference](order-lifecycle.md). The design below records the
+original Module 10 checkpoint.
+
 ## Aggregate and migration design
 
 `V9__create_orders_and_payments.sql` is the only new production migration. V1–V8

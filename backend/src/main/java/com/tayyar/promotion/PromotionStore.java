@@ -68,10 +68,10 @@ SELECT * FROM promotions WHERE restaurant_id=? ORDER BY created_at DESC,id DESC 
         return new Page(items, page, size, total);
     }
 
-    public Optional<Locked> lockByCode(UUID restaurant, String code) {
-        return jdbc.query("""
-SELECT * FROM promotions WHERE restaurant_id=? AND code=? FOR UPDATE
-""", (r, n) -> new Locked(
+    Optional<Definition> findByCode(UUID restaurant, String code, boolean lockForPurchase) {
+        String sql = "SELECT * FROM promotions WHERE restaurant_id=? AND code=?";
+        if (lockForPurchase) sql += " FOR UPDATE";
+        return jdbc.query(sql, (r, n) -> new Definition(
                 r.getObject("id", UUID.class), r.getObject("restaurant_id", UUID.class),
                 r.getString("code"), r.getString("name"), DiscountType.valueOf(r.getString("discount_type")),
                 r.getBigDecimal("percentage_value"), r.getBigDecimal("fixed_amount"),
@@ -82,17 +82,37 @@ SELECT * FROM promotions WHERE restaurant_id=? AND code=? FOR UPDATE
     }
 
     public long totalUses(UUID promotion) {
-        return jdbc.queryForObject("SELECT count(*) FROM promotion_redemptions WHERE promotion_id=?",
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM promotion_redemptions r WHERE r.promotion_id=?
+                AND NOT EXISTS (SELECT 1 FROM promotion_redemption_restorations restored WHERE restored.redemption_id=r.id)
+                """,
                 Long.class, promotion);
     }
 
     public long customerUses(UUID promotion, UUID customer) {
         return jdbc.queryForObject("""
-SELECT count(*) FROM promotion_redemptions WHERE promotion_id=? AND customer_id=?
+SELECT count(*) FROM promotion_redemptions r WHERE r.promotion_id=? AND r.customer_id=?
+AND NOT EXISTS (SELECT 1 FROM promotion_redemption_restorations restored WHERE restored.redemption_id=r.id)
 """, Long.class, promotion, customer);
     }
 
-    public void redeem(Locked promotion, UUID customer, UUID order, BigDecimal discount, Instant now) {
+    void restoreEligibleRedemption(UUID order, Instant now) {
+        var at = Timestamp.from(now);
+        // Lock the same promotion row that checkout uses to serialize usage-limit decisions.
+        var redemption = jdbc.queryForList("""
+                SELECT r.id FROM promotion_redemptions r JOIN promotions p ON p.id=r.promotion_id
+                WHERE r.order_id=? AND p.active AND (p.starts_at IS NULL OR p.starts_at<=?)
+                    AND (p.ends_at IS NULL OR p.ends_at>?)
+                FOR UPDATE OF p
+                """, UUID.class, order, at, at);
+        if (redemption.isEmpty()) return;
+        jdbc.update("""
+                INSERT INTO promotion_redemption_restorations(redemption_id,restored_at) VALUES (?,?)
+                ON CONFLICT (redemption_id) DO NOTHING
+                """, redemption.getFirst(), at);
+    }
+
+    public void redeem(Definition promotion, UUID customer, UUID order, BigDecimal discount, Instant now) {
         jdbc.update("""
 INSERT INTO order_promotion_snapshots(order_id,promotion_id,restaurant_id,code,name,discount_type,discount_total,created_at)
 VALUES (?,?,?,?,?,?,?,?)
@@ -127,7 +147,7 @@ INSERT INTO promotion_redemptions(id,promotion_id,customer_id,order_id,redeemed_
         return r.wasNull() ? null : value;
     }
 
-    public record Locked(UUID id, UUID restaurant, String code, String name, DiscountType type,
+    public record Definition(UUID id, UUID restaurant, String code, String name, DiscountType type,
             BigDecimal percentage, BigDecimal fixed, BigDecimal minimum, BigDecimal maximum,
             Instant starts, Instant ends, boolean active, Long totalLimit, Long customerLimit) {}
 

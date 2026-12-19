@@ -3,7 +3,8 @@ package com.tayyar.discovery;
 import static com.tayyar.discovery.DiscoveryDtos.*;
 
 import com.tayyar.branch.BranchReadSql;
-import com.tayyar.delivery.DeliveryReadSql;
+import com.tayyar.branch.DeliveryModel;
+import com.tayyar.delivery.zone.DeliveryReadSql;
 import com.tayyar.menu.MenuReadSql;
 
 import org.springframework.jdbc.core.*;
@@ -67,7 +68,7 @@ public class DiscoveryQuery {
                 """
                 WITH candidates AS (
                 SELECT r.id AS restaurant_id,r.name AS restaurant_name,r.description,
-                       b.id,b.name,b.address_line1,b.city,b.timezone,b.paused,
+                       b.id,b.name,b.address_line1,b.city,b.timezone,b.paused,b.delivery_model,
                        %s AS schedule_open, %s
                 FROM restaurants r JOIN branches b ON b.restaurant_id=r.id
                 %s
@@ -208,6 +209,7 @@ AND EXISTS(SELECT 1 FROM branches b WHERE b.restaurant_id=r.id AND b.status='ACT
                                         r.getBoolean("paused")
                                                 ? "PAUSED"
                                                 : r.getBoolean("open_now") ? "OPEN" : "CLOSED",
+                                        DeliveryModel.valueOf(r.getString("delivery_model")).supportsCheckout(),
                                         zone == null ? null : true,
                                         r.getBigDecimal("delivery_fee"),
                                         r.getBigDecimal("minimum_order"),
@@ -220,14 +222,15 @@ AND EXISTS(SELECT 1 FROM branches b WHERE b.restaurant_id=r.id AND b.status='ACT
         return new Page<>(counted.stream().map(Counted::value).toList(), w.page(), w.size(), total);
     }
 
-    record Header(UUID id, String name, String currency) {}
+    record Header(UUID id, String name, String currency, long version) {}
 
     record CategoryRow(UUID id, String name, String description) {}
 
     record Counted<T>(T value, long total) {}
 
     public Menu menu(
-            UUID restaurant, UUID branch, Window categories, Window items, boolean availableOnly) {
+            UUID restaurant, UUID branch, Window categories, Window items,
+            UUID category, boolean availableOnly) {
         var p =
                 new MapSqlParameterSource()
                         .addValue("restaurant", restaurant)
@@ -239,7 +242,7 @@ AND EXISTS(SELECT 1 FROM branches b WHERE b.restaurant_id=r.id AND b.status='ACT
         var headers =
                 jdbc.query(
                         """
-SELECT m.id,m.name,m.currency FROM restaurant_menus m JOIN restaurants r ON r.id=m.restaurant_id
+SELECT m.id,m.name,m.currency,m.version FROM restaurant_menus m JOIN restaurants r ON r.id=m.restaurant_id
 JOIN branches b ON b.restaurant_id=r.id WHERE r.id=:restaurant AND b.id=:branch
 AND r.status='ACTIVE' AND b.status='ACTIVE' AND m.active
 """,
@@ -248,14 +251,20 @@ AND r.status='ACTIVE' AND b.status='ACTIVE' AND m.active
                                 new Header(
                                         r.getObject("id", UUID.class),
                                         r.getString("name"),
-                                        r.getString("currency")));
+                                        r.getString("currency"),
+                                        r.getLong("version")));
         if (headers.isEmpty()) throw DiscoveryException.missing();
         var header = headers.getFirst();
         p.addValue("menu", header.id());
+        String categoryScope = " FROM menu_categories WHERE menu_id=:menu AND active";
+        if (category != null) {
+            categoryScope += " AND id=:category";
+            p.addValue("category", category);
+        }
         var countedCats =
                 jdbc.query(
-                        "SELECT id,name,description,count(*) OVER() AS total_count FROM menu_categories WHERE menu_id=:menu AND"
-                            + " active ORDER BY position,id LIMIT :limit OFFSET :offset",
+                        "SELECT id,name,description,count(*) OVER() AS total_count" + categoryScope
+                            + " ORDER BY position,id LIMIT :limit OFFSET :offset",
                         p,
                         (r, n) ->
                                 new Counted<>(new CategoryRow(
@@ -265,7 +274,7 @@ AND r.status='ACTIVE' AND b.status='ACTIVE' AND m.active
         var cats = countedCats.stream().map(Counted::value).toList();
         long total = countedCats.isEmpty() && categories.offset() > 0
                 ? jdbc.queryForObject(
-                        "SELECT count(*) FROM menu_categories WHERE menu_id=:menu AND active",
+                        "SELECT count(*)" + categoryScope,
                         p,
                         Long.class)
                 : countedCats.isEmpty() ? 0 : countedCats.getFirst().total();
@@ -329,6 +338,7 @@ ORDER BY totals.category_id,r.rn
                 branch,
                 header.name(),
                 header.currency(),
+                header.version(),
                 new Page<>(rows, categories.page(), categories.size(), total));
     }
 
@@ -349,14 +359,24 @@ ORDER BY totals.category_id,r.rn
                                 + " :offset",
                         p,
                         (r, n) ->
-                                new Counted<>(new Zone(
-                                        r.getObject("id", UUID.class),
-                                        r.getString("name"),
-                                        r.getObject("city_id", UUID.class),
-                                        r.getString("city_name")), r.getLong("total_count")));
+                                new Counted<>(mapZone(r), r.getLong("total_count")));
         long total = counted.isEmpty() && w.offset() > 0
                 ? jdbc.queryForObject("SELECT count(*)" + from, p, Long.class)
                 : counted.isEmpty() ? 0 : counted.getFirst().total();
         return new Page<>(counted.stream().map(Counted::value).toList(), w.page(), w.size(), total);
+    }
+    List<Zone> selectedZones(List<UUID> ids) {
+        return jdbc.query(
+                """
+                SELECT z.id,z.name,z.city_id,c.name AS city_name
+                FROM delivery_zones z JOIN cities c ON c.id=z.city_id
+                WHERE z.active AND c.active AND z.id IN (:ids)
+                ORDER BY lower(c.name),lower(z.name),z.id
+                """, Map.of("ids", ids), (row, index) -> mapZone(row));
+    }
+
+    private Zone mapZone(ResultSet row) throws SQLException {
+        return new Zone(row.getObject("id", UUID.class), row.getString("name"),
+                row.getObject("city_id", UUID.class), row.getString("city_name"));
     }
 }

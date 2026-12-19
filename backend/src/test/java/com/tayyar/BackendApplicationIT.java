@@ -14,12 +14,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -33,7 +35,7 @@ import javax.sql.DataSource;
             com.tayyar.branch.Branch.class,
             com.tayyar.menu.Menu.class,
             com.tayyar.address.CustomerAddress.class,
-            com.tayyar.delivery.City.class
+            com.tayyar.delivery.zone.City.class
         })
 class BackendApplicationIT extends PostgresIntegrationTest {
     @Autowired DataSource dataSource;
@@ -54,9 +56,16 @@ class BackendApplicationIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void migrationsValidateAndAreNotAppliedTwice() {
+    void migrationsValidateAndAreNotAppliedTwice() throws Exception {
         flyway.validate();
-        assertThat(flyway.info().applied()).hasSize(17);
+        var resources = new PathMatchingResourcePatternResolver();
+        var expectedVersions = Arrays.stream(resources.getResources("classpath*:db/*/V*__*.sql"))
+                .map(resource -> resource.getFilename())
+                .map(name -> name.substring(1, name.indexOf("__")))
+                .toList();
+        assertThat(flyway.info().applied())
+                .extracting(migration -> migration.getVersion().getVersion())
+                .containsExactlyInAnyOrderElementsOf(expectedVersions);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThatThrownBy(flyway::clean).hasMessageContaining("cleanDisabled");
     }
@@ -75,11 +84,28 @@ class BackendApplicationIT extends PostgresIntegrationTest {
                 .isInstanceOfSatisfying(
                         SQLException.class,
                         error -> assertThat(error.getSQLState()).isEqualTo("42501"));
-        assertThatThrownBy(() -> jdbc.execute("DELETE FROM flyway_schema_history"))
-                .rootCause()
-                .isInstanceOfSatisfying(
-                        SQLException.class,
-                        error -> assertThat(error.getSQLState()).isEqualTo("42501"));
+        assertThat(canWriteHistory()).isFalse();
+    }
+
+    @Test
+    void noOpMigrationRemovesLegacyHistoryWriteGrants() throws Exception {
+        try (var connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                var statement = connection.createStatement()) {
+            statement.execute("GRANT INSERT, UPDATE, DELETE ON flyway_schema_history TO tayyar_app");
+            assertThat(canWriteHistory()).isTrue();
+            assertThat(flyway.migrate().migrationsExecuted).isZero();
+            assertThat(canWriteHistory()).isFalse();
+        } finally {
+            flyway.migrate();
+        }
+    }
+
+    private boolean canWriteHistory() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT has_table_privilege(current_user,'public.flyway_schema_history',
+                    'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                """, Boolean.class));
     }
 
     @Test

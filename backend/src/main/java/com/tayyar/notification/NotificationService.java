@@ -58,6 +58,11 @@ public class NotificationService {
             case READY_FOR_PICKUP -> { type = NotificationType.ORDER_READY_FOR_PICKUP; title = "Order is ready"; action = "ready for pickup"; }
             case OUT_FOR_DELIVERY -> { type = NotificationType.ORDER_OUT_FOR_DELIVERY; title = "Order is on the way"; action = "out for delivery"; }
             case DELIVERED -> { type = NotificationType.ORDER_DELIVERED; title = "Order delivered"; action = "delivered"; }
+            case DELIVERY_FAILED -> {
+                type = NotificationType.ORDER_DELIVERY_FAILED;
+                title = "Delivery could not be completed";
+                action = "undeliverable";
+            }
             default -> throw new IllegalArgumentException("Unsupported notification transition");
         }
         var context = store.orderContext(orderId);
@@ -65,6 +70,20 @@ public class NotificationService {
                 "Your order from " + context.restaurantName() + " is " + action + ".",
                 RelatedEntityType.ORDER, orderId,
                 "order:" + orderId + ":" + status + ":" + context.customerId(), clock.instant());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void platformOrderCancelled(UUID orderId) {
+        var context = store.orderContext(orderId);
+        var time = clock.instant();
+        store.insert(context.customerId(), NotificationType.ORDER_CANCELLED, "Order cancelled",
+                "Platform support cancelled your order from " + context.restaurantName() + ".",
+                RelatedEntityType.ORDER, orderId, "platform-cancel:" + orderId + ":customer", time);
+        for (UUID owner : store.activeRestaurantOwners(orderId)) {
+            store.insert(owner, NotificationType.ORDER_CANCELLED, "Restaurant order cancelled",
+                    "Platform support cancelled an order for " + context.restaurantName() + ".",
+                    RelatedEntityType.ORDER, orderId, "platform-cancel:" + orderId + ":owner:" + owner, time);
+        }
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

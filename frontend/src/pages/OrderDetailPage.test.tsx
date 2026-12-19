@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { ApiError } from '../api/client'
@@ -47,4 +47,32 @@ it('shows review controls only for delivered orders and validates rating', async
   fireEvent.click(screen.getByRole('button', { name: '5 stars' }))
   fireEvent.click(submit)
   await waitFor(() => expect(create).toHaveBeenCalledWith('o1', 5, ''))
+})
+
+
+it('shows a failed delivery as terminal and stops tracking requests', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const get = vi.spyOn(orderApi, 'details')
+      .mockResolvedValueOnce({ ...details, order: { ...details.order, status: 'OUT_FOR_DELIVERY' } })
+      .mockResolvedValue({
+        ...details,
+        order: { ...details.order, status: 'DELIVERY_FAILED' },
+        payment: { method: 'CASH', status: 'VOIDED' },
+        history: [{ previousStatus: 'OUT_FOR_DELIVERY', newStatus: 'DELIVERY_FAILED',
+          reason: 'Delivery could not be completed', occurredAt: details.order.createdAt }],
+      })
+    renderApp(<Routes><Route path="/orders/:orderId" element={<OrderDetailPage />} /></Routes>, client(), ['/orders/o1'])
+    await screen.findByRole('list', { name: /Current status: Out for delivery/i })
+
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    expect(await screen.findByText('This order ended at this state: Delivery could not be completed')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: /Order progress/i })).not.toBeInTheDocument()
+    expect(screen.getByText(/Server payment status/)).toHaveTextContent('VOIDED')
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(get).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
 })

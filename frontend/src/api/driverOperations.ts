@@ -1,5 +1,5 @@
 import { mutate, request } from './client'
-import type { DriverCompletion, DriverOrder, DriverProfile, Page } from './contracts'
+import type { DriverCompletion, DriverCompletionReceipt, DriverOrder, DriverProfile, Page } from './contracts'
 
 const json = (value: unknown) => JSON.stringify(value)
 
@@ -9,6 +9,7 @@ export const driverOperationsApi = {
   offline: (version: number) => mutate<DriverProfile>('/driver/profile/offline', { method: 'POST', body: json({ version }) }),
   activeOrders: () => request<Page<DriverOrder>>('/driver/orders?page=0&size=20'),
   order: (orderId: string) => request<DriverOrder>(`/driver/orders/${orderId}`),
+  completionReceipt: (orderId: string) => request<DriverCompletionReceipt>(`/driver/orders/${orderId}/completion-receipt`),
   pickup: (order: DriverOrder) => mutate<DriverOrder>(`/driver/orders/${order.orderId}/pickup`, {
     method: 'POST',
     body: json({ orderVersion: order.orderVersion, assignmentVersion: order.assignmentVersion }),

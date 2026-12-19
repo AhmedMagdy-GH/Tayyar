@@ -20,6 +20,7 @@ public class CurrentUserController {
     public UserResponse current(@AuthenticationPrincipal SessionPrincipal principal) {
         return UserResponse.from(
                 users.findWithRolesById(principal.id())
-                        .orElseThrow(() -> new BadCredentialsException("Account unavailable")));
+                        .orElseThrow(() -> new BadCredentialsException("Account unavailable")),
+                principal.roles(), principal.administratorMfaPending(), principal.administratorProof() != null);
     }
 }

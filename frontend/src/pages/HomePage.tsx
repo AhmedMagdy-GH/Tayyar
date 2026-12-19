@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { nextPage } from '../utils/pagination'
 import { ArrowRight, ChevronRight, Sparkles } from 'lucide-react'
 import { AppHeader } from '../components/AppHeader'
 import { DemoNotice, EmptyState, ErrorState, LoadingCards } from '../components/States'
@@ -7,9 +8,9 @@ import { FoodArt } from '../components/FoodArt'
 import { MobileNav } from '../components/MobileNav'
 import { RestaurantCard } from '../components/RestaurantCard'
 import { discoveryApi } from '../api/discovery'
-import { queryKeys } from '../api/queryKeys'
 import { demoPresentation, demoRestaurants, demoZones } from '../demo/data'
 import { useAddresses, useCurrentUser } from '../hooks/useCustomer'
+import { useDeliveryZones } from '../hooks/useDeliveryZones'
 
 const categories = [
   ['Burgers', '🍔'], ['Pizza', '🍕'], ['Chicken', '🍗'], ['Shawarma', '🥙'],
@@ -25,19 +26,22 @@ export function HomePage() {
   const addresses = useAddresses(Boolean(session.data))
   const defaultAddressId = addresses.data?.items.find((address) => address.isDefault)?.id
 
-  const zonesQuery = useQuery({
-    queryKey: queryKeys.zones,
-    queryFn: discoveryApi.zones,
-    enabled: !demo,
-  })
-  const restaurantsQuery = useQuery({
+  const zoneOptions = useDeliveryZones(!demo && !session.data)
+  const restaurantsQuery = useInfiniteQuery({
     queryKey: ['restaurants', deferredSearch, zoneId, defaultAddressId],
-    queryFn: () => discoveryApi.restaurants({ query: deferredSearch, addressId: defaultAddressId, zoneId: defaultAddressId ? undefined : (zoneId || undefined) }),
+    queryFn: ({ pageParam }) => discoveryApi.restaurants({ page: pageParam, query: deferredSearch, addressId: defaultAddressId, zoneId: defaultAddressId ? undefined : (zoneId || undefined) }),
+    initialPageParam: 0,
+    getNextPageParam: nextPage,
     enabled: !demo,
   })
 
-  const zones = demo ? demoZones : (zonesQuery.data?.items ?? [])
-  const baseRestaurants = demo ? demoRestaurants : (restaurantsQuery.data?.items ?? [])
+  const zones = demo ? demoZones : Array.from(zoneOptions.byId.values())
+  const favoriteScopes = new Map<string, string[]>()
+  for (const page of restaurantsQuery.data?.pages ?? []) {
+    const ids = page.items.map(({ id }) => id).sort()
+    ids.forEach((id) => favoriteScopes.set(id, ids))
+  }
+  const baseRestaurants = demo ? demoRestaurants : (restaurantsQuery.data?.pages.flatMap((page) => page.items) ?? [])
   const restaurants = demo
     ? baseRestaurants.filter((restaurant) => `${restaurant.name} ${restaurant.description} ${demoPresentation[restaurant.id]?.cuisine ?? ''}`.toLowerCase().includes(deferredSearch.toLowerCase()))
     : baseRestaurants
@@ -49,7 +53,7 @@ export function HomePage() {
 
   return (
     <div className="page-shell">
-      <AppHeader demo={demo} zones={zones} zoneId={zoneId} onZoneChange={setZoneId} search={search} onSearch={setSearch} />
+      <AppHeader demo={demo} zones={zones} zonePaging={demo ? undefined : zoneOptions.paging} zoneId={zoneId} onZoneChange={setZoneId} search={search} onSearch={setSearch} />
       <main>
         {demo && <div className="shell notice-wrap"><DemoNotice /></div>}
         <section className="shell hero" aria-labelledby="hero-title">
@@ -87,13 +91,19 @@ export function HomePage() {
             {search && <button className="text-button" type="button" onClick={() => setSearch('')}>Clear search</button>}
           </div>
           {!demo && restaurantsQuery.isPending && <LoadingCards />}
-          {!demo && restaurantsQuery.isError && <ErrorState onRetry={() => void restaurantsQuery.refetch()} />}
+          {!demo && restaurantsQuery.isError && !restaurantsQuery.data && <ErrorState onRetry={() => void restaurantsQuery.refetch()} />}
           {(demo || restaurantsQuery.isSuccess) && restaurants.length === 0 && <EmptyState search={search} />}
-          {(demo || restaurantsQuery.isSuccess) && restaurants.length > 0 && (
+          {restaurants.length > 0 && (
             <div className="restaurant-grid">
-              {restaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} presentation={demo ? demoPresentation[restaurant.id] : undefined} demo={demo} />)}
+              {restaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} favoriteScope={favoriteScopes.get(restaurant.id)} presentation={demo ? demoPresentation[restaurant.id] : undefined} demo={demo} />)}
             </div>
           )}
+          {!demo && restaurantsQuery.hasNextPage && (
+            <button className="secondary-button" disabled={restaurantsQuery.isFetching} onClick={() => void restaurantsQuery.fetchNextPage()}>
+              {restaurantsQuery.isFetchingNextPage ? 'Loading restaurants…' : 'Load more restaurants'}
+            </button>
+          )}
+          {restaurantsQuery.isFetchNextPageError && <p role="alert">More restaurants could not be loaded. Try again.</p>}
         </section>
       </main>
       <footer className="site-footer"><div className="shell"><strong>tayyar</strong><span>Good food should never feel far away.</span><small>© 2026 Tayyar</small></div></footer>

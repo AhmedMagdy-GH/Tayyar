@@ -1,20 +1,66 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { authApi } from '../api/auth'
+import type { CurrentUser } from '../api/contracts'
 import { renderApp } from '../test/helpers'
 import { LoginPage, RegisterPage } from './AuthPage'
+
+const customer: CurrentUser = {
+  id: 'u', fullName: 'Mona', email: 'mona@example.com', phone: null,
+  status: 'ACTIVE', emailVerified: true, roles: ['CUSTOMER'],
+}
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('LoginPage', () => {
   it('submits the backend login contract and clears the password field', async () => {
     const login = vi.spyOn(authApi, 'login').mockResolvedValue()
+    vi.spyOn(authApi, 'currentUser').mockResolvedValue(customer)
     renderApp(<Routes><Route path="/login" element={<LoginPage />} /><Route path="/cart" element={<div>Returned to cart</div>} /></Routes>, undefined, [{ pathname: '/login', state: { from: '/cart' } } as never])
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'mona@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(login.mock.calls[0]?.[0]).toEqual({ email: 'mona@example.com', password: 'a-secret' }))
-    expect(screen.getByText('Returned to cart')).toBeInTheDocument()
+    expect(await screen.findByText('Returned to cart')).toBeInTheDocument()
+  })
+
+  it('sends a valid administrator from a customer deep link to the Admin workspace', async () => {
+    vi.spyOn(authApi, 'login').mockResolvedValue()
+    vi.spyOn(authApi, 'currentUser').mockResolvedValue({ ...customer, roles: ['ADMIN'] })
+    renderApp(<Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/orders/:id" element={<div>Customer order</div>} />
+      <Route path="/admin" element={<div>Admin workspace</div>} />
+    </Routes>, undefined, [{ pathname: '/login', state: { from: '/orders/old?view=tracking' } } as never])
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'admin@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Admin workspace')).toBeInTheDocument()
+    expect(screen.queryByText('Customer order')).not.toBeInTheDocument()
+  })
+
+  it('routes a password-authenticated administrator through passkey enrollment with their operator link', async () => {
+    const enrollmentHash = '#grant=' + 'L'.repeat(43)
+    vi.spyOn(authApi, 'login').mockResolvedValue()
+    vi.spyOn(authApi, 'currentUser').mockResolvedValue({
+      ...customer, roles: ['CUSTOMER'], administratorMfaPending: true, administratorMfaManaged: true,
+    })
+    function PasskeyDestination() {
+      const location = useLocation()
+      return <div>{location.hash === enrollmentHash ? 'Enrollment link retained' : 'Enrollment link missing'}</div>
+    }
+    renderApp(<Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/admin-auth" element={<PasskeyDestination />} />
+      <Route path="/admin" element={<div>Admin workspace</div>} />
+    </Routes>, undefined, [{ pathname: '/login', state: { from: '/admin-auth' + enrollmentHash } } as never])
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'admin@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'synthetic-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Enrollment link retained')).toBeInTheDocument()
+    expect(screen.queryByText('Admin workspace')).not.toBeInTheDocument()
   })
 
   it('renders the generic invalid-credentials response safely', async () => {

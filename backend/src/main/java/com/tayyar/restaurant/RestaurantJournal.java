@@ -25,6 +25,10 @@ LEFT JOIN restaurants r ON r.application_id=a.id
         this.jdbc = jdbc;
     }
 
+    public void lockForPurchase(UUID restaurant) {
+        jdbc.queryForObject("SELECT id FROM restaurants WHERE id=? FOR SHARE", UUID.class, restaurant);
+    }
+
     public void submit(UUID id, int revision, String name, String description, Instant now) {
         jdbc.update(
                 "INSERT INTO"

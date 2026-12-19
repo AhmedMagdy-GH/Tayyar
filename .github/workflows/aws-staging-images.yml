@@ -1,0 +1,64 @@
+name: AWS staging image candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tayyar-staging-candidate-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    uses: ./.github/workflows/aws-release-preflight.yml
+
+  publish:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging-candidate
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_STAGING_ACCOUNT_ID: ${{ vars.AWS_STAGING_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Build and publish digest-pinned staging candidates
+        run: |
+          set -euo pipefail
+          account=$(aws sts get-caller-identity --query Account --output text)
+          test "$account" = "$AWS_STAGING_ACCOUNT_ID"
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$registry"
+          for component in frontend backend; do
+            repository="tayyar-staging/$component"
+            image="$registry/$repository:$GITHUB_SHA"
+            result=$(aws ecr batch-get-image --repository-name "$repository" --image-ids "imageTag=$GITHUB_SHA")
+            digest=$(jq -r '.images[0].imageId.imageDigest // empty' <<< "$result")
+            if [[ -z "$digest" ]]; then
+              jq -e '.failures | length == 1 and .[0].failureCode == "ImageNotFound"' <<< "$result" >/dev/null
+              docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image" "$component"
+              docker push "$image"
+              digest=$(aws ecr describe-images --repository-name "$repository" --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
+            else
+              docker pull "$registry/$repository@$digest"
+              test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$registry/$repository@$digest")" = "$GITHUB_SHA"
+            fi
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s %s@%s\n' "$component" "$registry/$repository" "$digest" >> staging-images.txt
+          done
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: tayyar-staging-image-digests
+          path: staging-images.txt
+          retention-days: 30

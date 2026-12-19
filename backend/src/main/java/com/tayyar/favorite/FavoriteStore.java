@@ -2,15 +2,31 @@ package com.tayyar.favorite;
 
 import static com.tayyar.favorite.FavoriteDtos.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Repository
 class FavoriteStore {
     private final JdbcTemplate jdbc;
-    FavoriteStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final NamedParameterJdbcTemplate named;
+
+    FavoriteStore(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+        this.named = new NamedParameterJdbcTemplate(jdbc);
+    }
+
+    List<UUID> savedRestaurants(UUID customer, List<UUID> restaurants) {
+        return named.queryForList("""
+                SELECT restaurant_id FROM favorites
+                WHERE customer_id = :customer AND restaurant_id IN (:restaurants)
+                ORDER BY restaurant_id
+                """, Map.of("customer", customer, "restaurants", restaurants), UUID.class);
+    }
 
     void add(UUID customer, UUID restaurant, Instant now) {
         int inserted = jdbc.update("INSERT INTO favorites(customer_id,restaurant_id,created_at) " +

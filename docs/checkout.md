@@ -7,6 +7,13 @@ durable receipt while marking the Cart CHECKED_OUT in one transaction.
 
 ## API contract
 
+`POST /api/v1/checkout/quote` accepts the checkout selections with session CSRF
+protection. It returns a version, merchandise subtotal, delivery fee, discount, cash
+total, and currency without claiming promotion usage or consuming the cart. After
+the customer reviews the amounts, send the version as `quoteVersion` with the same
+selections. A missing or stale version returns `QUOTE_CONFIRMATION_REQUIRED` (409)
+and leaves the cart available. Ask the customer to review a fresh quote.
+
 `POST /api/v1/checkout` requires an authenticated CUSTOMER, existing session CSRF
 token, and exactly one `Idempotency-Key` header. The key must contain 16–128 ASCII
 letters, digits, underscores or hyphens. UUID strings are suitable. It is scoped to
@@ -17,7 +24,8 @@ the customer and is not a credential. Missing, repeated or malformed keys return
   "cartId": "<current cart UUID>",
   "cartVersion": 0,
   "savedAddressId": "<owned saved address UUID>",
-  "paymentMethod": "CASH"
+  "paymentMethod": "CASH",
+  "quoteVersion": "<version from POST /api/v1/checkout/quote>"
 }
 ```
 
@@ -79,6 +87,9 @@ works after address deletion or creation of a subsequent Cart. Successful receip
 insertion is the final write in the same transaction. A failure rolls back all writes
 and leaves no ambiguous pending idempotency record; the same key can be retried.
 Only successes bind keys. Different keys cannot consume the same Cart twice.
+The web checkout keeps the exact request and key in session storage for the signed-in
+customer. If the response is lost, reopening checkout in the same tab offers a retry
+even after a successful purchase has consumed the Cart.
 
 A receipt context trigger validates matching customer/restaurant/branch relationships,
 the consumed Cart version and initial CASH Order/Payment states. Receipts are immutable.
@@ -95,12 +106,19 @@ Cart. It requires the exact UUID/version and 1–100 lines. The bounded joined C
 loads current names, effective branch override/base prices, menu/category/item active
 state and effective availability without per-item reads. Unavailable lines or changed
 acknowledged prices fail the whole request; nothing is silently removed or repriced.
+The Cart module owns purchase preparation and consumption through `CartCheckout`.
+Those operations require the caller's checkout transaction and keep the underlying
+cart store and configuration locks internal to Cart.
 
 The restaurant and branch must be ACTIVE, unpaused and open at the validation instant.
+New checkouts require a `TAYYAR_DELIVERY` branch. Restaurant-operated delivery does
+not yet have a completion and cash collection workflow. A branch can switch away
+from Tayyar delivery once all its active orders have closed.
 The existing timezone-aware weekly/special-hours expression is reused. There is no
 scheduled-order exception. The saved address must be owned and have an active zone
 in an active managed city. The branch-zone relationship must exist and be enabled.
 Delivery fee and minimum come from that current row, not Discovery or prior Cart data.
+Checkout reads the quote under locks and uses the same eligibility rules as Discovery.
 
 Address-to-zone assignment remains customer-selected and is not geographically
 verified. Serviceability proves platform configuration compatibility, not physical
@@ -109,9 +127,8 @@ included in the Checkout confirmation and no live traffic estimate is claimed.
 
 Money is BigDecimal, EGP and NUMERIC(12,2). Merchandise subtotal is the sum of current
 effective unit price times quantity. The minimum is applied to merchandise alone.
-Discount is 0.00 and final total is merchandise plus current delivery fee. Out-of-range
-arithmetic is rejected with a controlled conflict. Promotions, taxes and other fees
-remain absent.
+The final total is merchandise plus the current delivery fee minus the eligible promotion
+discount. Out-of-range arithmetic is rejected with a controlled conflict.
 
 Existing OrderService creates the PLACED Order, purchased-item/address snapshots and
 initial USER history from the authenticated principal. Existing PaymentService derives
@@ -129,7 +146,8 @@ application's isolation and Hikari configuration are unchanged. The lock order i
 3. Relevant categories and items in UUID order FOR SHARE; existing branch overrides
    in item order FOR SHARE; CartItems in UUID order FOR UPDATE.
 4. Owned address FOR SHARE, then city, zone and branch-zone rule FOR SHARE.
-5. Order/Payment creation, Cart conversion and successful receipt insertion.
+5. Selected promotion FOR UPDATE when a code is supplied, followed by eligibility and usage checks.
+6. Order and payment creation, promotion redemption when applicable, cart conversion and receipt insertion.
 
 Shared configuration locks allow different customers to use the same unchanged
 restaurant configuration concurrently. Existing menu writers exclusively lock their
@@ -153,8 +171,8 @@ Java synchronized block is used.
 requests; 403 covers role/CSRF denial and the existing suspended-account policy.
 Foreign/missing selected Cart or address identities use generic 404. Business and
 concurrency conflicts return 409 with actionable codes such as STALE_CART, EMPTY_CART,
-PRICE_RECONFIRMATION_REQUIRED, ITEM_UNAVAILABLE, BRANCH_NOT_ACCEPTING,
-ADDRESS_ZONE_REQUIRED, NOT_SERVICEABLE, MINIMUM_ORDER_NOT_MET and IDEMPOTENCY_MISMATCH.
+PRICE_RECONFIRMATION_REQUIRED, ITEM_UNAVAILABLE, BRANCH_NOT_ACCEPTING, DELIVERY_MODEL_UNAVAILABLE,
+ADDRESS_ZONE_REQUIRED, INVALID_SAVED_ADDRESS, NOT_SERVICEABLE, MINIMUM_ORDER_NOT_MET and IDEMPOTENCY_MISMATCH.
 Existing Cart mutation privacy semantics can return 404 after the Cart is consumed.
 Every unsuccessful transaction preserves its pre-request Cart and purchase state.
 

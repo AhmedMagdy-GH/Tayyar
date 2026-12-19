@@ -23,6 +23,7 @@ import java.net.*;
 import java.net.http.*;
 import java.nio.file.*;
 import java.sql.*;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -55,7 +56,8 @@ class CartIT extends PostgresIntegrationTest {
         HttpResponse<String> send(String method, String path, Object input) throws Exception {
             var request =
                     HttpRequest.newBuilder(
-                            URI.create("http://localhost:" + port + "/api/v1" + path));
+                            URI.create("http://localhost:" + port + "/api/v1" + path))
+                            .timeout(Duration.ofSeconds(10));
             if (cookie != null) request.header("Cookie", cookie);
             if (token != null) request.header("X-CSRF-TOKEN", token);
             if (input != null) request.header("Content-Type", "application/json");
@@ -161,7 +163,7 @@ class CartIT extends PostgresIntegrationTest {
         jdbc.update(
                 """
 INSERT INTO branches(id,restaurant_id,name,address_line1,city,country_code,timezone,delivery_model,status,created_at,updated_at)
-VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE',now(),now())
+VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','TAYYAR_DELIVERY','ACTIVE',now(),now())
 """,
                 id,
                 restaurantId,
@@ -220,6 +222,14 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
 
     JsonNode first() throws Exception {
         return body(browser.send("POST", "/cart/items", add(branch, item, 1, null)), 201);
+    }
+
+    @Test
+    void unsupportedFulfillmentDoesNotCreateACart() throws Exception {
+        jdbc.update("UPDATE branches SET delivery_model='RESTAURANT_DELIVERY' WHERE id=?", branch);
+        var error = body(browser.send("POST", "/cart/items", add(branch, item, 1, null)), 409);
+        assertThat(error.get("code").asText()).isEqualTo("DELIVERY_MODEL_UNAVAILABLE");
+        assertThat(browser.send("GET", "/cart", null).statusCode()).isEqualTo(204);
     }
 
     @Test
@@ -673,22 +683,11 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
 
     @Test
     void simultaneousFirstAddsCreateOneActiveCartAndOneConflict() throws Exception {
-        var pool = Executors.newFixedThreadPool(2);
-        var ready = new CountDownLatch(2);
-        var start = new CountDownLatch(1);
         Callable<Integer> request =
-                () -> {
-                    ready.countDown();
-                    start.await();
-                    return browser.send("POST", "/cart/items", add(branch, item, 1, null))
+                () -> browser.send("POST", "/cart/items", add(branch, item, 1, null))
                             .statusCode();
-                };
-        Future<Integer> first = pool.submit(request), second = pool.submit(request);
-        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
-        start.countDown();
-        assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+        assertThat(race(request, request))
                 .containsExactlyInAnyOrder(201, 409);
-        pool.shutdownNow();
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM carts WHERE customer_id=? AND"
@@ -719,22 +718,11 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
                         cart.get("version").asLong(),
                         "itemVersion",
                         line.get("version").asLong());
-        var pool = Executors.newFixedThreadPool(2);
-        var ready = new CountDownLatch(2);
-        var start = new CountDownLatch(1);
         Callable<Integer> request =
-                () -> {
-                    ready.countDown();
-                    start.await();
-                    return browser.send("PATCH", "/cart/items/" + line.get("id").asText(), change)
+                () -> browser.send("PATCH", "/cart/items/" + line.get("id").asText(), change)
                             .statusCode();
-                };
-        Future<Integer> first = pool.submit(request), second = pool.submit(request);
-        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
-        start.countDown();
-        assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+        assertThat(race(request, request))
                 .containsExactlyInAnyOrder(200, 409);
-        pool.shutdownNow();
         assertThat(
                         body(browser.send("GET", "/cart", null), 200)
                                 .get("items")
@@ -749,14 +737,8 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
         JsonNode old = first();
         UUID firstBranch = branch(restaurant, "Concurrent replacement one");
         UUID secondBranch = branch(restaurant, "Concurrent replacement two");
-        var pool = Executors.newFixedThreadPool(2);
-        var ready = new CountDownLatch(2);
-        var start = new CountDownLatch(1);
         Callable<Integer> firstRequest =
-                () -> {
-                    ready.countDown();
-                    start.await();
-                    return browser.send(
+                () -> browser.send(
                                     "POST",
                                     "/cart/replace",
                                     Map.of(
@@ -771,12 +753,8 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
                                             "cartVersion",
                                             old.get("version").asLong()))
                             .statusCode();
-                };
         Callable<Integer> secondRequest =
-                () -> {
-                    ready.countDown();
-                    start.await();
-                    return browser.send(
+                () -> browser.send(
                                     "POST",
                                     "/cart/replace",
                                     Map.of(
@@ -791,17 +769,8 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
                                             "cartVersion",
                                             old.get("version").asLong()))
                             .statusCode();
-                };
-        Future<Integer> firstResult = pool.submit(firstRequest),
-                secondResult = pool.submit(secondRequest);
-        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
-        start.countDown();
-        assertThat(
-                        List.of(
-                                firstResult.get(10, TimeUnit.SECONDS),
-                                secondResult.get(10, TimeUnit.SECONDS)))
+        assertThat(race(firstRequest, secondRequest))
                 .containsExactlyInAnyOrder(201, 409);
-        pool.shutdownNow();
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM carts WHERE customer_id=? AND"
@@ -958,6 +927,47 @@ VALUES (?,?,?,'Street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY','ACTIVE
             }
         }
         Files.writeString(Path.of("target/cart-explain.txt"), plans);
+    }
+
+    private List<Integer> race(Callable<Integer> first, Callable<Integer> second) throws Exception {
+        var pool = Executors.newFixedThreadPool(2);
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try {
+            var firstResult = pool.submit(() -> awaitStart(first, ready, start));
+            var secondResult = pool.submit(() -> awaitStart(second, ready, start));
+            assertThat(ready.await(5, TimeUnit.SECONDS)).as("both cart requests are ready").isTrue();
+            start.countDown();
+            return List.of(firstResult.get(15, TimeUnit.SECONDS), secondResult.get(15, TimeUnit.SECONDS));
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private int awaitStart(Callable<Integer> request, CountDownLatch ready, CountDownLatch start) throws Exception {
+        ready.countDown();
+        assertThat(start.await(5, TimeUnit.SECONDS)).as("cart race start signal").isTrue();
+        return request.call();
+    }
+
+    @Test
+    void failedRaceReleasesTheOtherWorker() throws Exception {
+        var waiting = new CountDownLatch(1);
+        var stopped = new CountDownLatch(1);
+        assertThatThrownBy(() -> race(() -> {
+            assertThat(waiting.await(5, TimeUnit.SECONDS)).isTrue();
+            throw new IllegalStateException("Intentional cart worker failure");
+        }, () -> {
+            waiting.countDown();
+            try {
+                assertThat(new CountDownLatch(1).await(10, TimeUnit.SECONDS)).isFalse();
+                return 200;
+            } finally {
+                stopped.countDown();
+            }
+        })).hasCauseInstanceOf(IllegalStateException.class);
+        assertThat(stopped.await(5, TimeUnit.SECONDS)).isTrue();
     }
 
     void sqlState(String expected, org.assertj.core.api.ThrowableAssert.ThrowingCallable work) {

@@ -593,6 +593,38 @@ class BranchesIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void staffAssignmentWaitsForTheUserBeforeLockingTheBranch() throws Exception {
+        var fixture = fixture();
+        UUID branch = id(create(fixture));
+        UUID owner = fixture.owner().id();
+        String url = path(fixture) + "/" + branch + "/staff/" + owner;
+        var lockingUser = new CountDownLatch(1);
+        doAnswer(call -> {
+            lockingUser.countDown();
+            return call.callRealMethod();
+        }).when(journal).activeUserForAssignment(owner, owner);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var assignment = new TransactionTemplate(transactions).execute(status -> {
+                jdbc.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", UUID.class, owner);
+                var pending = executor.submit(() ->
+                        fixture.browser().send("PUT", url, Map.of("version", 0)));
+                try {
+                    assertThat(lockingUser.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(exception);
+                }
+                assertThat(jdbc.queryForObject(
+                        "SELECT id FROM branches WHERE id=? FOR UPDATE NOWAIT", UUID.class, branch))
+                        .isEqualTo(branch);
+                return pending;
+            });
+            body(assignment.get(10, TimeUnit.SECONDS), 200);
+        }
+    }
+
+    @Test
     void staffFailureRollsBackAssignmentAndAggregateVersion() throws Exception {
         var f = fixture();
         var branch = create(f);

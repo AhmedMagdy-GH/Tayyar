@@ -7,6 +7,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -68,6 +69,7 @@ public class IdentitySecurityConfiguration {
             SecurityErrorWriter errors,
             SecurityContextRepository contexts,
             CsrfTokenRepository csrf,
+            Environment environment,
             @Qualifier("corsConfigurationSource") CorsConfigurationSource cors)
             throws Exception {
         http.securityContext(
@@ -112,7 +114,7 @@ public class IdentitySecurityConfiguration {
                                         .hasRole("CUSTOMER")
                                         .requestMatchers("/api/v1/cart", "/api/v1/cart/**")
                                         .hasRole("CUSTOMER")
-                                        .requestMatchers("/api/v1/checkout")
+                                        .requestMatchers("/api/v1/checkout", "/api/v1/checkout/quote")
                                         .hasRole("CUSTOMER")
                                         .requestMatchers("/api/v1/orders/**")
                                         .hasRole("CUSTOMER")
@@ -140,6 +142,10 @@ public class IdentitySecurityConfiguration {
                                                 HttpMethod.GET, "/api/v1/branches/*/serviceability")
                                         .hasRole("CUSTOMER")
                                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me")
+                                        .authenticated()
+                                        .requestMatchers("/api/v1/admin-mfa/**")
+                                        .authenticated()
+                                        .requestMatchers(HttpMethod.POST, "/api/v1/staff-invitations/acceptance")
                                         .authenticated()
                                         .requestMatchers("/api/v1/notifications/**")
                                         .authenticated()
@@ -193,7 +199,8 @@ public class IdentitySecurityConfiguration {
                                                 (request, response, auth) ->
                                                         response.setStatus(204)))
                 .addFilterAfter(
-                        new SessionValidityFilter(users, properties, clock, errors),
+                        new SessionValidityFilter(users, properties, clock, errors,
+                                environment.matchesProfiles("production", "admin-mfa")),
                         SecurityContextHolderFilter.class);
         return http.build();
     }

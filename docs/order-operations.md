@@ -154,7 +154,7 @@ HTTP API. Logs are `backend/target/order-operations-targeted.log`,
 reports contain the suite details. The intentional history-insert failure produces a
 generic 500 log entry while proving transaction rollback.
 
-## Changed files and remaining work
+## Module 12 checkpoint changes
 
 New production files under `com.tayyar.order`: `CustomerOrderController`,
 `CustomerOrderOperationsService`, `RestaurantOrderController`,
@@ -163,11 +163,51 @@ New production files under `com.tayyar.order`: `CustomerOrderController`,
 `OrderOperationsParameters` and `OrderOperationsQuery`. Security routing and README
 were updated; `OrderOperationsIT` and this checkpoint document were added.
 
-The current offset pagination is intentionally bounded but may later move to cursor
-pagination for very deep histories. Payment collection/refund coordination and
-cancellation after acceptance require explicit future workflows. Delivery owns
-OUT_FOR_DELIVERY and DELIVERED. Notifications and administrative intervention are
-also deferred.
+The current [order lifecycle reference](order-lifecycle.md) describes delivery, cash
+collection, administrator recovery, and notification behavior added after Module 12.
+Order histories use bounded offset pagination.
+
+### Cash disposition for early closure
+
+When a customer cancels or a restaurant rejects a `PLACED` order, the same transaction
+voids pending cash payments and records the reason, actor, timestamp and both states in
+payment history. The original payment ID, order ID, amount and currency remain available.
+The restaurant rejection notification commits with the order and payment history.
+Repeated or losing concurrent requests retain the existing HTTP 409 response. Collected
+cash, card payments and historical closures retain their recorded payment states.
+
+Admin support returns `cashCollectibleAmount` for cash payments. Reconciliation and settlement
+reports can use the same read-only view rather than summing orders or all pending payments.
+Aggregate by currency, and apply the reporting period or tenant scope before aggregating.
+
+```sql
+SELECT currency, sum(collectible_amount) AS cash_collectible,
+       count(*) FILTER (WHERE payment_status = 'VOIDED') AS voided_payment_count
+FROM cash_payment_collectibility
+GROUP BY currency;
+
+SELECT order_status, currency, count(DISTINCT order_id) AS legacy_orders,
+       count(*) AS legacy_pending_payments, sum(amount) AS legacy_pending_face_value
+FROM cash_payment_collectibility
+WHERE legacy_pending_closed_order
+GROUP BY order_status, currency;
+```
+
+The legacy face-value query supports reconciliation only. It represents zero collectible
+cash. Run it on an approved database using a read-only reporting identity and record the
+environment and as-of timestamp. Production counts require an authorized operator run.
 
 Recommended Conventional Commit:
 `feat(order): add customer and restaurant order operations`
+
+## Platform cancellation before driver assignment
+
+Use POST /api/v1/admin/orders/{orderId}/cancel with the current orderVersion and a nonblank reason of up to 1,000 characters. The endpoint requires an active platform administrator session and CSRF protection. It accepts ACCEPTED, PREPARING, and READY_FOR_PICKUP orders with no active assignment and one pending cash payment. For an assigned order, use the existing failed-delivery command. A collected payment or noncash payment requires a separate financial recovery workflow.
+
+A successful request returns HTTP 200 with orderId, orderVersion, orderStatus (CANCELLED), and paymentStatus (VOIDED). Replaying the original request with the same administrator, order version, and normalized reason returns the same result. A stale version, changed replay, ineligible order, or incompatible payment returns HTTP 409. Customer and restaurant cancellation rules stay in their existing endpoints.
+
+One transaction records the order and payment transitions and an ORDER_CANCELLED entry under target type ORDER in the admin audit log. The audit stores the administrator, original and resulting states, reason, and timestamp. The customer and active restaurant owners receive persistent in-app notifications. The internal support reason stays in the admin audit.
+
+The transaction retains the original purchase, price, payment, and promotion snapshot history. For currently enabled and in-window promotions, an immutable restoration record releases the order's use from both usage limits. Restoration can happen once per redemption and does not modify the promotion. The order lock serializes cancellation against assignment and restaurant status changes. The promotion lock serializes restoration with checkout's redemption limits.
+
+V20 adds the audit and notification types and the restoration table. During a rollout, drain application versions that cannot read ORDER_CANCELLED audit or notification records before enabling the new command.

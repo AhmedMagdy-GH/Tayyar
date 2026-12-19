@@ -42,7 +42,7 @@ class IdentityRulesTests {
         var encoder = mock(PasswordEncoder.class);
         when(encoder.encode(anyString())).thenReturn("dummy");
         when(users.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
-        var manager = new IdentityAuthenticationManager(users, encoder, Clock.systemUTC());
+        var manager = new IdentityAuthenticationManager(users, encoder, Clock.systemUTC(), new org.springframework.mock.env.MockEnvironment());
         assertThatThrownBy(
                         () ->
                                 manager.authenticate(

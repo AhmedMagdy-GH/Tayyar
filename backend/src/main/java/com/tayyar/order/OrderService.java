@@ -2,7 +2,10 @@ package com.tayyar.order;
 
 import static com.tayyar.order.OrderDtos.*;
 
+import com.tayyar.auth.SessionPrincipal;
+
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -13,13 +16,22 @@ import java.util.*;
 /** Internal foundation for a later Checkout and actor-authorized operations layer. */
 @Service
 @Transactional(readOnly = true)
-public class OrderService {
+public class OrderService implements OrderFulfillment {
     private final OrderStore store;
     private final Clock clock;
 
     public OrderService(OrderStore store, Clock clock) {
         this.store = store;
         this.clock = clock;
+    }
+
+    /** Branch configuration writers hold the branch lock while checking for active orders. */
+    public boolean hasOpenOrdersAtBranch(UUID branch) {
+        return store.hasOpenOrdersAtBranch(branch);
+    }
+
+    public boolean hasOpenOrdersForCustomer(UUID customer) {
+        return store.hasOpenOrdersForCustomer(customer);
     }
 
     @Transactional
@@ -62,9 +74,9 @@ public class OrderService {
         if (discount.compareTo(merchandise) > 0)
             throw OrderException.invalid("Discount cannot exceed merchandise subtotal");
         BigDecimal total =
-                MoneyRules.amount(merchandise.add(delivery).subtract(discount), "Final total");
+                MoneyRules.orderTotal(merchandise, delivery, discount);
         Money money = new Money(MoneyRules.CURRENCY, merchandise, delivery, discount, total);
-        AddressSnapshot address = address(draft.address());
+        AddressSnapshot address = validateAddressSnapshot(draft.address());
         UUID id = UUID.randomUUID();
         Instant now = clock.instant();
         try {
@@ -78,6 +90,13 @@ public class OrderService {
         return store.details(id);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<LockedOrder> lockForFulfillment(UUID orderId) {
+        return store.lockForFulfillment(orderId);
+    }
+
+    @Override
     @Transactional
     public View transition(
             UUID id,
@@ -87,14 +106,32 @@ public class OrderService {
             String reason) {
         if (id == null || target == null || actor == null)
             throw OrderException.invalid("Transition identity, status and actor are required");
+        var state = transitionState(id, expectedVersion);
+        OrderRules.transition(state.status(), target, reason);
+        return applyTransition(state, target, actor, reason);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(propagation = Propagation.MANDATORY)
+    public View cancelBeforeDispatch(UUID id, long expectedVersion, SessionPrincipal administrator, String reason) {
+        var state = transitionState(id, expectedVersion);
+        OrderRules.platformCancellation(state.status(), reason);
+        return applyTransition(state, OrderStatus.CANCELLED, TransitionActor.user(administrator), reason);
+    }
+
+    private OrderStore.State transitionState(UUID id, long expectedVersion) {
         var state = store.state(id);
         if (state.version() != expectedVersion) throw OrderException.conflict();
-        OrderRules.transition(state.status(), target, reason);
+        return state;
+    }
+
+    private View applyTransition(OrderStore.State state, OrderStatus target, TransitionActor actor, String reason) {
         String normalizedReason = OrderRules.optionalReason(reason);
         Instant now = clock.instant();
         store.transition(state, target, now);
-        store.history(id, state.status(), target, actor, normalizedReason, now);
-        return store.details(id).order();
+        store.history(state.id(), state.status(), target, actor, normalizedReason, now);
+        return store.details(state.id()).order();
     }
 
     public Details details(UUID id) {
@@ -106,7 +143,7 @@ public class OrderService {
         return store.history(id);
     }
 
-    private AddressSnapshot address(AddressSnapshot source) {
+    public AddressSnapshot validateAddressSnapshot(AddressSnapshot source) {
         require(source != null, "Delivery address snapshot is required");
         if ((source.latitude() == null) != (source.longitude() == null))
             throw OrderException.invalid("Address coordinates must be supplied together");

@@ -10,7 +10,8 @@ public final class PaymentRules {
         boolean allowed =
                 switch (method) {
                     case CASH ->
-                            (from == PaymentStatus.PENDING && to == PaymentStatus.PAID)
+                            (from == PaymentStatus.PENDING
+                                            && Set.of(PaymentStatus.PAID, PaymentStatus.VOIDED).contains(to))
                                     || (from == PaymentStatus.PAID && to == PaymentStatus.REFUNDED);
                     case CARD ->
                             (from == PaymentStatus.PENDING
@@ -24,7 +25,7 @@ public final class PaymentRules {
                                     || (from == PaymentStatus.PAID && to == PaymentStatus.REFUNDED);
                 };
         if (!allowed) throw PaymentException.invalid("Invalid payment status transition");
-        if (Set.of(PaymentStatus.FAILED, PaymentStatus.REFUNDED).contains(to)) reason(reason);
+        if (Set.of(PaymentStatus.FAILED, PaymentStatus.REFUNDED, PaymentStatus.VOIDED).contains(to)) reason(reason);
         optionalReason(reason);
     }
 

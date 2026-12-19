@@ -1,13 +1,14 @@
 param([string]$Base = 'http://127.0.0.1:8080/api/v1', [string]$ResumeOrderId, [string]$ResumeCustomerEmail, [switch]$AfterDelivery)
 $ErrorActionPreference = 'Stop'
 if ($Base -notmatch '^http://127\.0\.0\.1:\d+/api/v1$') { throw 'Local disposable audit stack only.' }
-# Requires the load-test fixtures in the isolated tayyar-full-audit-20260921 project.
+# Requires isolated load-test fixtures with an already verified staff membership.
+# The invitation and verification flow is covered separately by RestaurantOperationsIT.
 # Adds records and exercises commands; does not reset, truncate, or delete state.
 function Browser { return @{ Session = [Microsoft.PowerShell.Commands.WebRequestSession]::new(); Token = $null } }
 function Call($Browser, $Method, $Path, $Body = $null, $Expected = 200, $Extra = @{}) {
     $headers = @{} + $Extra
     if ($Browser.Token) { $headers['X-CSRF-TOKEN'] = $Browser.Token }
-    $params = @{ Uri = "$Base$Path"; Method = $Method; WebSession = $Browser.Session; Headers = $headers; SkipHttpErrorCheck = $true }
+    $params = @{ Uri = "$Base$Path"; Method = $Method; WebSession = $Browser.Session; Headers = $headers; SkipHttpErrorCheck = $true; TimeoutSec = 15 }
     if ($null -ne $Body) { $params.Body = ConvertTo-Json $Body -Depth 12 -Compress; $params.ContentType = 'application/json' }
     $response = Invoke-WebRequest @params
     if ([int]$response.StatusCode -ne $Expected) { throw "$Method $Path expected $Expected, got $($response.StatusCode): $($response.Content)" }
@@ -35,6 +36,11 @@ if ($ResumeOrderId) {
     $me = Call $customer GET '/users/me'
     $order = @{ orderId = $ResumeOrderId }
 } else {
+$staffList = Call $owner GET "/restaurants/$restaurant/staff?size=100"
+$staffMember = $staffList.items | Where-Object userId -eq $staffId
+if (-not $staffMember.accessVerified) {
+    throw 'The disposable fixture must contain a verified load-staff-1@example.test membership. Set up the fixture before running the smoke.'
+}
 $fresh = Browser
 Csrf $fresh
 $email = 'audit-' + [guid]::NewGuid().ToString('N') + '@example.test'
@@ -52,16 +58,23 @@ $address = Call $customer PUT "/users/me/addresses/$($address.id)/delivery-zone"
 $cart = Call $customer POST '/cart/items' @{branchId=$branch;menuItemId='00000000-0000-0000-0000-000000006001';quantity=1} 201
 $input = @{cartId=$cart.id;cartVersion=$cart.version;savedAddressId=$address.id;paymentMethod='CASH'}
 $key = [guid]::NewGuid().ToString()
-$order = Call $customer POST '/checkout' $input 201 @{'Idempotency-Key'=$key}
-$repeat = Call $customer POST '/checkout' $input 201 @{'Idempotency-Key'=$key}
-if ($repeat.orderId -ne $order.orderId) { throw 'Checkout duplicated order' }
-$null = Call $customer POST '/checkout' $input 409 @{'Idempotency-Key'=[guid]::NewGuid().ToString()}
-$existingStaff = Call $owner GET "/restaurants/$restaurant/staff?size=100"
-if ($staffId -notin $existingStaff.items.userId) { $null = Call $owner POST "/restaurants/$restaurant/staff" @{email='load-staff-1@example.test'} 201 }
-$branchView = Call $owner GET "/restaurants/$restaurant/branches/$branch"
-$staffList = Call $owner GET "/restaurants/$restaurant/staff?size=100"
-$staffMember = $staffList.items | Where-Object userId -eq $staffId
-if ($branch -notin $staffMember.branches.branchId) { $null = Call $owner PUT "/restaurants/$restaurant/branches/$branch/staff/$staffId" @{version=$branchView.version} }
+$headers = @{'Idempotency-Key'=$key}
+$quote = Call $customer POST '/checkout/quote' $input
+if ($quote.version -cnotmatch '^[0-9a-f]{64}$') { throw 'Quote version is missing or invalid' }
+$unconfirmed = Call $customer POST '/checkout' $input 409 $headers
+if ($unconfirmed.code -ne 'QUOTE_CONFIRMATION_REQUIRED') { throw 'Expected checkout to require quote confirmation' }
+$input.quoteVersion = $quote.version
+$order = Call $customer POST '/checkout' $input 201 $headers
+$repeat = Call $customer POST '/checkout' $input 201 $headers
+if (($repeat | ConvertTo-Json -Depth 12 -Compress) -cne ($order | ConvertTo-Json -Depth 12 -Compress)) {
+    throw 'Checkout replay did not return the original receipt'
+}
+$consumed = Call $customer POST '/checkout' $input 409 @{'Idempotency-Key'=[guid]::NewGuid().ToString()}
+if ($consumed.code -ne 'STALE_CART') { throw 'Expected the consumed cart to reject a new checkout' }
+if ($branch -notin $staffMember.branches.branchId) {
+    $branchView = Call $owner GET "/restaurants/$restaurant/branches/$branch"
+    $null = Call $owner PUT "/restaurants/$restaurant/branches/$branch/staff/$staffId" @{version=$branchView.version}
+}
 $staff = Login 'load-staff-1@example.test'
 $null = Call $staff GET '/restaurant-operations/context'
 $null = Call $staff GET "/restaurants/$restaurant/branches" $null 403

@@ -4,6 +4,7 @@ import static com.tayyar.review.ReviewDtos.*;
 import com.tayyar.auth.SessionPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.util.UUID;
@@ -33,6 +34,7 @@ class ReviewService {
         return store.update(order, actor.id(), input, clock.instant());
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     PublicPage list(UUID restaurant, ReviewParameters parameters) {
         return store.publicReviews(restaurant, parameters);
     }

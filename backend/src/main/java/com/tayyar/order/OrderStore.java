@@ -3,6 +3,7 @@ package com.tayyar.order;
 import static com.tayyar.order.OrderDtos.*;
 
 import org.springframework.jdbc.core.*;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
@@ -11,13 +12,32 @@ import java.util.*;
 
 @Repository
 public class OrderStore {
+    private static final List<String> TERMINAL_STATUSES = Arrays.stream(OrderStatus.values())
+            .filter(OrderStatus::isTerminal).map(OrderStatus::name).toList();
+
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate named;
 
     public OrderStore(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.named = new NamedParameterJdbcTemplate(jdbc);
     }
 
     record State(UUID id, OrderStatus status, long version) {}
+
+    boolean hasOpenOrdersAtBranch(UUID branch) {
+        return hasOpenOrders("branch_id", branch);
+    }
+
+    boolean hasOpenOrdersForCustomer(UUID customer) {
+        return hasOpenOrders("customer_id", customer);
+    }
+
+    private boolean hasOpenOrders(String column, UUID scope) {
+        return Boolean.TRUE.equals(named.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM orders WHERE " + column + "=:scope AND status NOT IN (:terminal))",
+                Map.of("scope", scope, "terminal", TERMINAL_STATUSES), Boolean.class));
+    }
 
     public void create(UUID id, Draft draft, Money money, Instant now) {
         jdbc.update(
@@ -86,6 +106,14 @@ public class OrderStore {
                 address.deliveryZoneName(),
                 address.managedCityName(),
                 Timestamp.from(now));
+    }
+
+    Optional<OrderFulfillment.LockedOrder> lockForFulfillment(UUID orderId) {
+        return jdbc.query("SELECT id,branch_id,status,version FROM orders WHERE id=? FOR UPDATE",
+                (row, number) -> new OrderFulfillment.LockedOrder(
+                        row.getObject("id", UUID.class), row.getObject("branch_id", UUID.class),
+                        OrderStatus.valueOf(row.getString("status")), row.getLong("version")),
+                orderId).stream().findFirst();
     }
 
     public State state(UUID id) {

@@ -66,6 +66,8 @@ Spring transaction/datasource, with explicit flushes before returning versions.
 No production/local personal database was migrated; verification uses disposable
 PostgreSQL 18.6 Testcontainers under the existing restricted runtime-user setup.
 
+For staff onboarding and the email verification requirements for branch assignment, see the [staff invitation runbook](staff-invitations.md).
+
 ## API contract
 
 The base is `/api/v1/restaurants/{restaurantId}/branches`. Every route requires

@@ -7,7 +7,7 @@ import static org.mockito.Mockito.*;
 
 import com.tayyar.auth.SessionPrincipal;
 import com.tayyar.branch.*;
-import com.tayyar.delivery.ServiceabilityQuery;
+import com.tayyar.delivery.zone.ServiceabilityQuery;
 import com.tayyar.support.PostgresIntegrationTest;
 import com.tayyar.user.Role;
 
@@ -169,6 +169,31 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
         var r = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path));
         if (cookie != null) r.header("Cookie", cookie);
         return http.send(r.GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void returnsAnExistingZoneIndependentlyOfTheFirstHundredOptions() throws Exception {
+        jdbc.update("""
+                INSERT INTO delivery_zones(id,city_id,name,active,created_at,updated_at)
+                SELECT gen_random_uuid(), ?, 'Earlier Area ' || number, true, now(), now()
+                FROM generate_series(1,100) AS number
+                """, city);
+        String options = "/discovery/delivery-zones?cityId=" + city + "&size=100&page=";
+        var first = body(get(options + "0"), 200);
+        assertThat(first.get("total").asLong()).isEqualTo(101);
+        assertThat(first.get("items").size()).isEqualTo(100);
+        assertThat(body(get(options + "1"), 200).get("items").get(0).get("id").asText())
+                .isEqualTo(zone.toString());
+
+        String selection = "/discovery/delivery-zones/selection?zoneId=" + zone;
+        var selected = body(get(selection + "&zoneId=" + UUID.randomUUID()), 200);
+        assertThat(selected.size()).isEqualTo(1);
+        assertThat(selected.get(0).get("id").asText()).isEqualTo(zone.toString());
+        assertThat(selected.get(0).get("name").asText()).isEqualTo("Selected area");
+        String repeated = String.join("", Collections.nCopies(100, "&zoneId=" + zone));
+        body(get(selection + repeated), 400);
+        jdbc.update("UPDATE delivery_zones SET active=false WHERE id=?", zone);
+        assertThat(body(get(selection), 200).size()).isZero();
     }
 
     JsonNode body(HttpResponse<String> r, int status) throws Exception {
@@ -398,7 +423,9 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
                 menu,
                 restaurant);
         for (int n = 1; n < 6; n++) addItem(UUID.randomUUID(), category, "Item " + n, n);
+        jdbc.update("UPDATE restaurant_menus SET version=7 WHERE id=?", menu);
         var r = body(get(menuPath() + "?size=1&itemSize=2&itemPage=2"), 200);
+        assertThat(r.get("version").asLong()).isEqualTo(7);
         assertThat(r.get("categories").get("total").asLong()).isEqualTo(2);
         var items = r.get("categories").get("items").get(0).get("items");
         assertThat(items.get("total").asLong()).isEqualTo(6);
@@ -410,6 +437,14 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
                 .isZero();
         assertThat(r.get("categories").get("items").get(1).get("items").get("total").asLong())
                 .isZero();
+        var scopedMenu = body(get(menuPath() + "?categoryId=" + category + "&itemSize=2&itemPage=2"), 200);
+        assertThat(scopedMenu.get("version").asLong()).isEqualTo(7);
+        var scoped = scopedMenu.get("categories");
+        assertThat(scoped.get("total").asLong()).isEqualTo(1);
+        assertThat(scoped.get("items").get(0).get("id").asText()).isEqualTo(category.toString());
+        assertThat(scoped.get("items").get(0).get("items").get("items").size()).isEqualTo(2);
+        assertThat(body(get(menuPath() + "?categoryId=" + UUID.randomUUID()), 200)
+                .get("categories").get("total").asLong()).isZero();
         body(get(menuPath() + "?itemSize=101"), 400);
         body(get(menuPath() + "?page=10001"), 400);
         body(get(list() + "/" + UUID.randomUUID() + "/branches/" + branch + "/menu"), 404);
@@ -419,6 +454,10 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
     void serviceableClosedBranchesAndAuthoritativeFees() throws Exception {
         var r = body(get(branches() + "?zoneId=" + zone), 200).get("items").get(0);
         assertThat(r.get("serviceable").asBoolean()).isTrue();
+        assertThat(r.get("supportsCheckout").asBoolean()).isFalse();
+        jdbc.update("UPDATE branches SET delivery_model='TAYYAR_DELIVERY' WHERE id=?", branch);
+        assertThat(body(get(branches() + "?zoneId=" + zone), 200).get("items").get(0)
+                .get("supportsCheckout").asBoolean()).isTrue();
         assertThat(r.get("openNow").asBoolean()).isFalse();
         assertThat(r.get("deliveryFee").decimalValue()).isEqualByComparingTo("25");
         assertThat(r.get("minimumOrder").decimalValue()).isEqualByComparingTo("100");
@@ -620,7 +659,7 @@ VALUES (?,?,?,'Public street','Cairo','EG','Africa/Cairo','RESTAURANT_DELIVERY',
         assertQueries(counted, 1, plans, "search");
         query.restaurants(filter(zone), zone, new Window(0, 20), Instant.now(), null);
         assertQueries(counted, 1, plans, "zone listing");
-        query.menu(restaurant, branch, new Window(0, 20), new Window(0, 20), false);
+        query.menu(restaurant, branch, new Window(0, 20), new Window(0, 20), null, false);
         assertQueries(counted, 3, plans, "menu");
         Files.writeString(Path.of("target/discovery-explain.txt"), plans);
     }

@@ -62,7 +62,8 @@ class IdentityIT extends PostgresIntegrationTest {
 
         HttpResponse<String> send(String method, String path, String body, boolean csrf)
                 throws Exception {
-            var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+            var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .timeout(Duration.ofSeconds(15));
             if (cookie != null) request.header("Cookie", cookie);
             if (csrf && token != null) request.header("X-CSRF-TOKEN", token);
             if (body != null) request.header("Content-Type", "application/json");
@@ -328,6 +329,37 @@ class IdentityIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void multipleReplicasShareAnAtomicClientQuota() throws Exception {
+        var first = new AuthRateLimiter(jdbc, Clock.systemUTC());
+        var second = new AuthRateLimiter(jdbc, Clock.systemUTC());
+        String client = "synthetic-ingress:" + UUID.randomUUID();
+        var gate = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var a = pool.submit(() -> chargeAsReplica(first, client, gate));
+            var b = pool.submit(() -> chargeAsReplica(second, client, gate));
+            gate.countDown();
+            assertThat(List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 429);
+            assertThatCode(() -> second.acquire(client + ":different-address", 1)).doesNotThrowAnyException();
+        } finally {
+            gate.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private int chargeAsReplica(AuthRateLimiter limiter, String client, CountDownLatch gate) throws InterruptedException {
+        assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+        try {
+            limiter.acquire(client, 1);
+            return 200;
+        } catch (IdentityException error) {
+            assertThat(error.code()).isEqualTo("RATE_LIMITED");
+            return error.status().value();
+        }
+    }
+
+    @Test
     void currentUserIgnoresOtherUserIdentifiersAndUnknownRoutesAreDenied() throws Exception {
         String first = email();
         String second = email();
@@ -346,7 +378,8 @@ class IdentityIT extends PostgresIntegrationTest {
         var second = new Browser();
         first.csrf();
         second.csrf();
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        var executor = Executors.newVirtualThreadPerTaskExecutor();
+        try {
             var one =
                     executor.submit(
                             () ->
@@ -365,7 +398,10 @@ class IdentityIT extends PostgresIntegrationTest {
                                                     registration(email.toUpperCase(Locale.ROOT)),
                                                     true)
                                             .statusCode());
-            assertThat(List.of(one.get(), two.get())).containsExactlyInAnyOrder(201, 409);
+            assertThat(List.of(one.get(20, TimeUnit.SECONDS), two.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(201, 409);
+        } finally {
+            executor.shutdownNow();
         }
         assertThat(
                         jdbc.queryForObject(

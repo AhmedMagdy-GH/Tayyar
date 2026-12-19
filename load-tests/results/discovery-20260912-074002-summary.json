@@ -130,20 +130,19 @@
             "rate": 356.25083951719284
         }
     },
-    "setup_data": {},
     "root_group": {
-            "checks": {},
-            "name": "",
-            "path": "",
-            "id": "d41d8cd98f00b204e9800998ecf8427e",
-            "groups": {
-                    "discovery": {
-                        "name": "discovery",
-                        "path": "::discovery",
-                        "id": "e88b3e719552f7bba694081214717f7a",
-                        "groups": {},
-                        "checks": {}
-                    }
-                }
+        "checks": {},
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "discovery": {
+                "name": "discovery",
+                "path": "::discovery",
+                "id": "e88b3e719552f7bba694081214717f7a",
+                "groups": {},
+                "checks": {}
+            }
         }
+    }
 }

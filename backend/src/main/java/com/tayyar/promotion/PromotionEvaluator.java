@@ -1,6 +1,8 @@
 package com.tayyar.promotion;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -12,11 +14,12 @@ public class PromotionEvaluator {
 
     public PromotionEvaluator(PromotionStore store) { this.store = store; }
 
-    /** Called inside the Checkout transaction; the row lock serializes limit decisions. */
+    /** Preview availability is provisional. Purchase holds the promotion lock until redemption commits. */
+    @Transactional(propagation = Propagation.MANDATORY)
     public Applied evaluate(UUID restaurant, UUID customer, String submittedCode,
-            BigDecimal merchandiseSubtotal, Instant now) {
+            BigDecimal merchandiseSubtotal, Instant now, boolean lockForPurchase) {
         String code = PromotionRules.code(submittedCode);
-        var promotion = store.lockByCode(restaurant, code)
+        var promotion = store.findByCode(restaurant, code, lockForPurchase)
                 .orElseThrow(() -> ineligible("Promotion code is invalid for this restaurant"));
         if (!promotion.active()) throw ineligible("Promotion is inactive");
         if (promotion.starts() != null && now.isBefore(promotion.starts()))
@@ -40,9 +43,14 @@ public class PromotionEvaluator {
         store.redeem(applied.promotion(), customer, order, applied.discount(), now);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void restoreForPlatformCancellation(UUID order, Instant now) {
+        store.restoreEligibleRedemption(order, now);
+    }
+
     private PromotionException ineligible(String message) {
         return PromotionException.conflict("PROMOTION_INELIGIBLE", message);
     }
 
-    public record Applied(PromotionStore.Locked promotion, BigDecimal discount) {}
+    public record Applied(PromotionStore.Definition promotion, BigDecimal discount) {}
 }

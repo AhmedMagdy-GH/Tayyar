@@ -1,9 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Heart } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
-import type { Favorite, Page } from '../api/contracts'
+import { safeErrorMessage } from '../api/errors'
 import { favoriteApi } from '../api/favorites'
 import { queryKeys } from '../api/queryKeys'
 import { useCurrentUser } from '../hooks/useCustomer'
@@ -11,41 +11,48 @@ import { useCurrentUser } from '../hooks/useCustomer'
 type Props = {
   restaurantId: string
   restaurantName: string
-  description?: string
+  membershipScope?: string[]
   className?: string
   demo?: boolean
 }
 
-export function FavoriteButton({ restaurantId, restaurantName, description = '', className = 'favorite-button', demo = false }: Props) {
+export function FavoriteButton({
+  restaurantId, restaurantName, membershipScope = [restaurantId], className = 'favorite-button', demo = false,
+}: Props) {
   const session = useCurrentUser()
   const client = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
+  const errorId = useId()
   const authenticated = Boolean(session.data)
-  const favorites = useQuery({
-    queryKey: queryKeys.favoritesAll,
-    queryFn: () => favoriteApi.list({ page: 0, size: 100 }),
-    enabled: authenticated && !demo,
+  const canSave = session.data?.roles.includes('CUSTOMER') ?? false
+  const returnPath = `${location.pathname}${location.search}`
+  const key = queryKeys.favoriteMembership(membershipScope)
+  const membership = useQuery({
+    queryKey: key,
+    queryFn: () => favoriteApi.membership(membershipScope),
+    enabled: canSave && !demo,
     staleTime: 30_000,
     retry: false,
   })
-  const saved = favorites.data?.items.some((item) => item.restaurantId === restaurantId) ?? false
+  const saved = membership.data?.savedRestaurantIds.includes(restaurantId) ?? false
 
   useEffect(() => {
-    if (favorites.error instanceof ApiError && favorites.error.status === 401) {
+    if (membership.error instanceof ApiError && membership.error.status === 401) {
       client.setQueryData(queryKeys.currentUser, null)
       client.removeQueries({ queryKey: ['customer'] })
     }
-  }, [client, favorites.error])
+  }, [client, membership.error])
 
   const mutation = useMutation({
-    mutationFn: () => saved ? favoriteApi.remove(restaurantId) : favoriteApi.add(restaurantId),
-    onSuccess: () => {
-      client.setQueryData<Page<Favorite>>(queryKeys.favoritesAll, (current) => {
+    mutationFn: (remove: boolean) => remove ? favoriteApi.remove(restaurantId) : favoriteApi.add(restaurantId),
+    onSuccess: (_, removed) => {
+      client.setQueryData(key, (current: { savedRestaurantIds: string[] } | undefined) => {
         if (!current) return current
-        if (saved) return { ...current, items: current.items.filter((item) => item.restaurantId !== restaurantId), total: Math.max(0, current.total - 1) }
-        if (current.items.some((item) => item.restaurantId === restaurantId)) return current
-        return { ...current, items: [{ restaurantId, name: restaurantName, description, favoritedAt: new Date().toISOString() }, ...current.items].slice(0, current.size), total: current.total + 1 }
+        const savedIds = new Set(current.savedRestaurantIds)
+        if (removed) savedIds.delete(restaurantId)
+        else savedIds.add(restaurantId)
+        return { savedRestaurantIds: Array.from(savedIds) }
       })
       void client.invalidateQueries({ queryKey: queryKeys.favorites })
     },
@@ -53,20 +60,47 @@ export function FavoriteButton({ restaurantId, restaurantName, description = '',
       if (error instanceof ApiError && error.status === 401) {
         client.setQueryData(queryKeys.currentUser, null)
         client.removeQueries({ queryKey: ['customer'] })
-        navigate('/login', { state: { from: `${location.pathname}${location.search}` } })
+        navigate('/login', { state: { from: returnPath } })
       }
     },
   })
 
-  const label = saved ? `Remove ${restaurantName} from favorites` : `Save ${restaurantName} to favorites`
-  const click = () => {
+  function click() {
     if (demo) return
     if (!authenticated) {
-      navigate('/login', { state: { from: `${location.pathname}${location.search}` } })
+      navigate('/login', { state: { from: returnPath } })
       return
     }
-    mutation.mutate()
+    if (membership.isError) {
+      void membership.refetch()
+      return
+    }
+    if (membership.isSuccess) mutation.mutate(saved)
   }
 
-  return <button type="button" className={`${className}${saved ? ' is-favorite' : ''}`} aria-label={demo ? `${restaurantName} is preview-only and cannot be saved` : label} aria-pressed={saved} title={demo ? 'Preview restaurants cannot be saved' : label} disabled={mutation.isPending || (authenticated && favorites.isPending) || demo} onClick={click}><Heart size={18} fill={saved ? 'currentColor' : 'none'} /></button>
+  const unavailable = demo || (authenticated && !canSave)
+  const label = unavailable ? `${restaurantName} cannot be saved in this view`
+    : membership.isError ? `Retry favorite status for ${restaurantName}`
+      : saved ? `Remove ${restaurantName} from favorites` : `Save ${restaurantName} to favorites`
+  const failure = mutation.error
+    ? safeErrorMessage(mutation.error, 'Could not change this favorite. Try again.')
+    : membership.isError ? 'Favorite status could not be loaded.' : null
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`${className}${saved ? ' is-favorite' : ''}`}
+        aria-label={label}
+        aria-pressed={canSave && !membership.isSuccess ? undefined : saved}
+        aria-describedby={failure ? errorId : undefined}
+        title={label}
+        disabled={unavailable || mutation.isPending || (canSave && membership.isFetching)}
+        onClick={click}
+      >
+        <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
+      </button>
+      {failure && <span id={errorId} className="favorite-feedback" role="alert">{failure}</span>}
+    </>
+  )
 }

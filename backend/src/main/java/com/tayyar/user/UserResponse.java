@@ -9,8 +9,14 @@ public record UserResponse(
         String phone,
         AccountStatus status,
         boolean emailVerified,
-        Set<Role> roles) {
+        Set<Role> roles,
+        boolean administratorMfaPending,
+        boolean administratorMfaManaged) {
     public static UserResponse from(User user) {
+        return from(user, user.getRoles(), false, false);
+    }
+
+    public static UserResponse from(User user, Set<Role> effectiveRoles, boolean administratorMfaPending, boolean administratorMfaManaged) {
         return new UserResponse(
                 user.getId(),
                 user.getFullName(),
@@ -18,6 +24,8 @@ public record UserResponse(
                 user.getPhone(),
                 user.getStatus(),
                 user.getEmailVerifiedAt() != null,
-                user.getRoles());
+                effectiveRoles,
+                administratorMfaPending,
+                administratorMfaManaged);
     }
 }

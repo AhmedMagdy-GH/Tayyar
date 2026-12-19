@@ -22,10 +22,12 @@ class OrderRulesTests {
                                         OrderStatus.ACCEPTED,
                                         OrderStatus.REJECTED,
                                         OrderStatus.CANCELLED),
-                        OrderStatus.ACCEPTED, Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED),
+                        OrderStatus.ACCEPTED,
+                                Set.of(OrderStatus.PREPARING, OrderStatus.REJECTED),
                         OrderStatus.PREPARING, Set.of(OrderStatus.READY_FOR_PICKUP),
-                        OrderStatus.READY_FOR_PICKUP, Set.of(OrderStatus.OUT_FOR_DELIVERY),
-                        OrderStatus.OUT_FOR_DELIVERY, Set.of(OrderStatus.DELIVERED));
+                        OrderStatus.READY_FOR_PICKUP,
+                                Set.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED),
+                        OrderStatus.OUT_FOR_DELIVERY, Set.of(OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED));
         for (var entry : approved.entrySet())
             for (OrderStatus target : entry.getValue())
                 assertThatCode(
@@ -35,6 +37,7 @@ class OrderRulesTests {
                                                 target,
                                                 Set.of(
                                                                         OrderStatus.PAYMENT_FAILED,
+                                                                        OrderStatus.DELIVERY_FAILED,
                                                                         OrderStatus.REJECTED,
                                                                         OrderStatus.CANCELLED)
                                                                 .contains(target)
@@ -44,10 +47,23 @@ class OrderRulesTests {
     }
 
     @Test
+    void administrativeCancellationDoesNotBroadenOrdinaryTransitions() {
+        for (var state : Set.of(OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP)) {
+            assertThatCode(() -> OrderRules.platformCancellation(state, "Platform recovery"))
+                    .doesNotThrowAnyException();
+            assertThatThrownBy(() -> OrderRules.transition(state, OrderStatus.CANCELLED, "Ordinary cancellation"))
+                    .isInstanceOf(OrderException.class);
+        }
+        assertThatThrownBy(() -> OrderRules.platformCancellation(OrderStatus.OUT_FOR_DELIVERY, "Wrong workflow"))
+                .isInstanceOf(OrderException.class);
+    }
+
+    @Test
     void invalidAndTerminalTransitionsAreRejected() {
         for (OrderStatus terminal :
                 Set.of(
                         OrderStatus.DELIVERED,
+                        OrderStatus.DELIVERY_FAILED,
                         OrderStatus.PAYMENT_FAILED,
                         OrderStatus.REJECTED,
                         OrderStatus.CANCELLED))
@@ -83,6 +99,23 @@ class OrderRulesTests {
                                         OrderStatus.PAYMENT_FAILED,
                                         "x".repeat(1001)))
                 .isInstanceOf(OrderException.class);
+    }
+
+    @Test
+    void deliveryFailureRequiresAReasonAndAnOrderReadyForFulfillment() {
+        assertThatCode(() -> OrderRules.transition(
+                OrderStatus.READY_FOR_PICKUP, OrderStatus.DELIVERY_FAILED, "Pickup failed"))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> OrderRules.transition(
+                OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, "Delivery failed"))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> OrderRules.transition(
+                OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERY_FAILED, null))
+                .isInstanceOf(OrderException.class);
+        assertThatThrownBy(() -> OrderRules.transition(
+                OrderStatus.PREPARING, OrderStatus.DELIVERY_FAILED, "Delivery failed"))
+                .isInstanceOf(OrderException.class);
+        assertThat(OrderStatus.DELIVERY_FAILED.isTerminal()).isTrue();
     }
 
     @Test

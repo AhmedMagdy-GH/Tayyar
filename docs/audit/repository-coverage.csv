@@ -1,0 +1,503 @@
+tracked_path,physical_lines,review_depth,evidence
+.env.example,36,Full file,database-infrastructure.md
+.github/workflows/ci.yml,52,Full file,database-infrastructure.md
+.gitignore,38,Full file,database-infrastructure.md
+README.md,217,"Documentation, see individual depth",coverage.md
+backend/.dockerignore,28,Full file,database-infrastructure.md
+backend/.gitattributes,2,Full file,database-infrastructure.md
+backend/.mvn/wrapper/maven-wrapper.properties,4,Full file,database-infrastructure.md
+backend/Dockerfile,35,Full file,database-infrastructure.md
+backend/docker/HealthProbe.java,27,Full file,database-infrastructure.md
+backend/mvnw,295,"Upstream wrapper, integration and pinning assessed",coverage.md
+backend/mvnw.cmd,190,"Upstream wrapper, integration and pinning assessed",coverage.md
+backend/pom.xml,115,Full file,database-infrastructure.md
+backend/src/main/java/com/tayyar/BackendApplication.java,13,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/AddressController.java,78,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/AddressDtos.java,54,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/AddressException.java,28,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/AddressExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/AddressJournal.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/AddressRepository.java,24,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/AddressService.java,119,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/address/CustomerAddress.java,149,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/admin/AdminController.java,82,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/admin/AdminDtos.java,79,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/admin/AdminException.java,27,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/admin/AdminExceptionHandler.java,25,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/admin/AdminQuery.java,162,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/admin/AdminService.java,111,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/AuthController.java,60,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/AuthRateLimiter.java,64,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/EmailAddress.java,11,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/IdentityAuthenticationManager.java,52,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/IdentityException.java,22,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/IdentityExceptionHandler.java,49,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/IdentityProperties.java,24,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/IdentitySecurityConfiguration.java,200,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/LoginRequest.java,15,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/PasswordValidator.java,14,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/RegistrationRequest.java,21,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/RegistrationService.java,52,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/SecurityErrorWriter.java,44,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/SessionLoginService.java,38,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/SessionPrincipal.java,20,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/SessionValidityFilter.java,61,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/auth/ValidPassword.java,17,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/Branch.java,163,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchController.java,126,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchDtos.java,77,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchException.java,32,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchJournal.java,145,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchReadSql.java,19,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchRepository.java,20,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchRules.java,59,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchScheduleQuery.java,30,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchService.java,169,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/BranchStatus.java,6,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/branch/DeliveryModel.java,10,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartCheckout.java,52,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartController.java,86,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartDtos.java,66,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartException.java,43,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartParameters.java,49,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartQuery.java,174,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartRules.java,23,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartService.java,176,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartStore.java,220,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/cart/CartValidationLocks.java,36,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/checkout/CheckoutController.java,62,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/checkout/CheckoutDtos.java,41,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/checkout/CheckoutException.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/checkout/CheckoutExceptionHandler.java,42,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/checkout/CheckoutQuoteTerms.java,35,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/checkout/CheckoutService.java,255,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/checkout/CheckoutStore.java,91,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/common/api/ApiError.java,9,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/common/api/ApiErrorController.java,30,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/common/api/ApiExceptionHandler.java,77,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/common/api/RequestBodyTooLargeException.java,9,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/common/api/RequestCorrelationFilter.java,54,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/common/api/RequestSizeLimitFilter.java,113,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/AdminDeliveryAssignmentController.java,40,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/AdminDriverController.java,27,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/AssignmentStatus.java,7,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DeliveryAssignmentService.java,57,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DeliveryRecoveryService.java,89,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOperationsDtos.java,117,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOperationsException.java,35,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOperationsExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOperationsParameters.java,34,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOperationsQuery.java,111,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOperationsStore.java,249,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOrderController.java,53,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverOrderService.java,163,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverProfileController.java,39,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverProfileService.java,66,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/dispatch/DriverState.java,7,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/BranchDeliveryZone.java,64,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/BranchDeliveryZoneRepository.java,18,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/City.java,33,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/CityRepository.java,13,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryController.java,125,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryDtos.java,81,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryException.java,29,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryReadSql.java,19,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryRecord.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryRules.java,38,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryService.java,166,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryZone.java,38,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/DeliveryZoneRepository.java,16,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/ServiceabilityQuery.java,109,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/delivery/zone/ServiceabilityService.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/discovery/DiscoveryController.java,68,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/discovery/DiscoveryDtos.java,107,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/discovery/DiscoveryException.java,24,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/discovery/DiscoveryExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/discovery/DiscoveryParameters.java,101,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/discovery/DiscoveryQuery.java,372,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/discovery/DiscoveryService.java,61,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/favorite/FavoriteController.java,34,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/favorite/FavoriteDtos.java,10,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/favorite/FavoriteException.java,19,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/favorite/FavoriteExceptionHandler.java,21,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/favorite/FavoriteParameters.java,23,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/favorite/FavoriteService.java,22,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/favorite/FavoriteStore.java,45,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/health/HealthController.java,13,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/health/HealthResponse.java,4,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/Menu.java,65,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuCategory.java,40,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuController.java,185,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuDtos.java,112,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuException.java,28,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuItem.java,47,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuJournal.java,344,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuReadSql.java,10,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuRepository.java,16,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuRules.java,14,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/menu/MenuService.java,177,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationController.java,54,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationDtos.java,36,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationException.java,26,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationExceptionHandler.java,22,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationParameters.java,42,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationService.java,96,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationStore.java,100,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/NotificationType.java,14,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/notification/RelatedEntityType.java,7,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/operations/CheckoutMetrics.java,26,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/operations/MigrationExitRunner.java,24,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/operations/OperationsConfiguration.java,71,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/operations/OperationsProperties.java,43,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/CustomerOrderController.java,45,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/CustomerOrderOperationsService.java,65,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/MoneyRules.java,20,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderDtos.java,76,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderException.java,28,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderFulfillment.java,14,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderOperationsAccess.java,114,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderOperationsDtos.java,81,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderOperationsException.java,35,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderOperationsExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderOperationsParameters.java,72,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderOperationsQuery.java,198,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderRules.java,53,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderService.java,179,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderStatus.java,22,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/OrderStore.java,251,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/RestaurantOrderController.java,76,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/RestaurantOrderOperationsService.java,101,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/order/TransitionActor.java,30,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentDtos.java,36,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentException.java,28,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentFulfillment.java,16,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentMethod.java,6,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentRules.java,44,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentService.java,92,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentStatus.java,10,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/payment/PaymentStore.java,154,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/DiscountType.java,6,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionController.java,48,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionDtos.java,67,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionEvaluator.java,48,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionException.java,29,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionExceptionHandler.java,22,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionRules.java,71,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionService.java,72,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/promotion/PromotionStore.java,134,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/readmodel/restaurant/JdbcRestaurantOperationsReadModel.java,120,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/ApplicationController.java,72,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/ApplicationRepository.java,13,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/ApplicationService.java,142,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/ApplicationStatus.java,7,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/ManagedRestaurantAccess.java,10,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/Restaurant.java,91,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantAdminController.java,93,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantApplication.java,76,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantController.java,53,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantDtos.java,102,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantException.java,34,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantExceptionHandler.java,31,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantJournal.java,298,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantOperationsController.java,28,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantOperationsDtos.java,45,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantOperationsReadModel.java,9,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantOperationsService.java,26,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantRepository.java,13,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantService.java,94,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantStaffController.java,64,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantStaffService.java,72,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantStaffStore.java,174,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/RestaurantStatus.java,6,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/restaurant/ReviewOutcome.java,6,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewController.java,40,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewDtos.java,34,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewException.java,33,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewExceptionHandler.java,21,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewParameters.java,25,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewService.java,45,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewStatus.java,3,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/review/ReviewStore.java,96,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/AccountStatus.java,7,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/CurrentUserController.java,25,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/RestaurantOwnerRoleService.java,35,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/RestaurantStaffRoleService.java,35,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/Role.java,9,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/User.java,98,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/UserRepository.java,22,Full file,backend-deep-progress.md
+backend/src/main/java/com/tayyar/user/UserResponse.java,23,Full file,backend-deep-progress.md
+backend/src/main/resources/application-container-local.properties,5,Full file,database-infrastructure.md
+backend/src/main/resources/application-container-migrate.properties,2,Full file,database-infrastructure.md
+backend/src/main/resources/application-migrate.properties,5,Full file,database-infrastructure.md
+backend/src/main/resources/application-production.properties,14,Full file,database-infrastructure.md
+backend/src/main/resources/application.properties,60,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V10__create_checkout_receipts.sql,50,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V11__create_driver_delivery_operations.sql,98,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V12__create_reviews_and_favorites.sql,51,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V13__create_promotions.sql,113,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V14__create_notifications.sql,48,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V15__create_admin_operations.sql,30,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V16__support_restaurant_staff_memberships.sql,6,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V17__support_failed_delivery_outcomes.sql,69,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V18__notify_failed_delivery.sql,5,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V19__record_checkout_quote_confirmation.sql,2,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V1__create_users_and_roles.sql,44,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V2__create_sessions_and_auth_rate_limits.sql,24,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V3__create_restaurant_applications_and_memberships.sql,122,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V4__create_branches.sql,67,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V5__create_restaurant_menus.sql,71,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V6__create_customer_addresses.sql,33,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V7__create_delivery_zones.sql,62,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V8__create_customer_carts.sql,51,Full file,database-infrastructure.md
+backend/src/main/resources/db/migration/V9__create_orders_and_payments.sql,165,Full file,database-infrastructure.md
+backend/src/test/java/com/tayyar/BackendApplicationIT.java,140,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/DatabaseConnectivityTests.java,29,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/address/AddressRulesTests.java,62,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/address/AddressesIT.java,585,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/admin/AdminOperationsIT.java,238,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/auth/IdentityIT.java,482,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/auth/IdentityRulesTests.java,73,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/branch/BranchRulesTests.java,127,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/branch/BranchesIT.java,741,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/cart/CartIT.java,978,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/cart/CartRulesTests.java,62,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/cart/CheckoutIT.java,1176,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/common/api/ApiExceptionHandlerTests.java,114,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/delivery/dispatch/DriverOperationsIT.java,995,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/delivery/zone/DeliveryRulesTests.java,54,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/delivery/zone/DeliveryZonesIT.java,889,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/discovery/DiscoveryIT.java,678,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/discovery/DiscoveryRulesTests.java,76,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/health/HealthControllerTests.java,28,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/menu/MenuIT.java,858,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/menu/MenuRulesTests.java,39,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/notification/NotificationsIT.java,196,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/operations/ObservabilityIT.java,110,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/operations/OperationsPropertiesTests.java,50,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/operations/ReadinessFailureIT.java,42,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/order/OrderOperationsIT.java,818,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/order/OrderPaymentFoundationIT.java,702,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/order/OrderRulesTests.java,114,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/payment/PaymentRulesTests.java,99,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/promotion/PromotionRulesTests.java,47,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/promotion/PromotionsIT.java,146,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/restaurant/RestaurantOperationsIT.java,550,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/restaurant/RestaurantRulesTests.java,52,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/restaurant/RestaurantsIT.java,790,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/review/ReviewsFavoritesIT.java,225,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/support/PostgresIntegrationTest.java,42,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/support/WebSliceSecurity.java,13,Full file,backend-test-deep-progress.md
+backend/src/test/java/com/tayyar/support/fixture/MigrationProbe.java,16,Full file,backend-test-deep-progress.md
+backend/src/test/resources/db/foundation-test/V1000__create_foundation_probe.sql,6,Full file,backend-test-deep-progress.md
+compose.yaml,94,Full file,database-infrastructure.md
+docker/postgres/init/10-create-local-roles-and-database.sh,53,Full file,database-infrastructure.md
+docs/.gitkeep,0,Empty tracked placeholder,coverage.md
+docs/addresses.md,235,"Documentation, see individual depth",documentation-coverage.md
+docs/audit/full-system-smoke.ps1,103,Full file,database-infrastructure.md
+docs/branches.md,241,"Documentation, see individual depth",documentation-coverage.md
+docs/cart.md,192,"Documentation, see individual depth",documentation-coverage.md
+docs/checkout.md,249,"Documentation, see individual depth",documentation-coverage.md
+docs/database-inspection.sql,37,Full file,database-infrastructure.md
+docs/delivery-zones.md,308,"Documentation, see individual depth",documentation-coverage.md
+docs/discovery.md,193,"Documentation, see individual depth",documentation-coverage.md
+docs/docker-deployment-readiness.md,228,"Documentation, see individual depth",documentation-coverage.md
+docs/driver-operations.md,186,"Documentation, see individual depth",documentation-coverage.md
+docs/final-full-system-integration-audit.md,236,"Documentation, see individual depth",documentation-coverage.md
+docs/final-system-audit.md,332,"Documentation, see individual depth",documentation-coverage.md
+docs/foundation.md,160,"Documentation, see individual depth",documentation-coverage.md
+docs/frontend-phase-3-contracts.md,80,"Documentation, see individual depth",documentation-coverage.md
+docs/identity.md,218,"Documentation, see individual depth",documentation-coverage.md
+docs/menu.md,245,"Documentation, see individual depth",documentation-coverage.md
+docs/module-15-promotions.md,45,"Documentation, see individual depth",documentation-coverage.md
+docs/module-16-notifications.md,92,"Documentation, see individual depth",documentation-coverage.md
+docs/module-17-platform-admin-operations.md,65,"Documentation, see individual depth",documentation-coverage.md
+docs/module-21-local-load-baseline.md,266,"Documentation, see individual depth",documentation-coverage.md
+docs/module-22-evidence-driven-performance.md,228,"Documentation, see individual depth",documentation-coverage.md
+docs/order-operations.md,173,"Documentation, see individual depth",documentation-coverage.md
+docs/order-payment-foundation.md,173,"Documentation, see individual depth",documentation-coverage.md
+docs/production-hardening.md,141,"Documentation, see individual depth",documentation-coverage.md
+docs/restaurants.md,206,"Documentation, see individual depth",documentation-coverage.md
+docs/reviews-favorites.md,36,"Documentation, see individual depth",documentation-coverage.md
+frontend/.env.example,2,Full file,frontend-deep-progress.md
+frontend/.gitkeep,0,Empty tracked placeholder,coverage.md
+frontend/README.md,67,Full file,frontend-deep-progress.md
+frontend/eslint.config.js,19,Full file,frontend-deep-progress.md
+frontend/index.html,14,Full file,frontend-deep-progress.md
+frontend/package-lock.json,5371,Dependency inventory and advisory scan,security.md
+frontend/package.json,46,Full file,frontend-deep-progress.md
+frontend/src/admin/AdminApp.test.tsx,145,Full file,frontend-deep-progress.md
+frontend/src/admin/AdminApp.tsx,35,Full file,frontend-deep-progress.md
+frontend/src/admin/ApplicationsPages.tsx,27,Full file,frontend-deep-progress.md
+frontend/src/admin/AuditPage.tsx,11,Full file,frontend-deep-progress.md
+frontend/src/admin/OrdersPages.tsx,22,Full file,frontend-deep-progress.md
+frontend/src/admin/OverviewPage.tsx,18,Full file,frontend-deep-progress.md
+frontend/src/admin/RestaurantsPages.tsx,24,Full file,frontend-deep-progress.md
+frontend/src/admin/UsersPages.tsx,24,Full file,frontend-deep-progress.md
+frontend/src/admin/admin.css,23,Full file,frontend-deep-progress.md
+frontend/src/admin/drivers/DriverAssignmentForm.tsx,162,Full file,frontend-deep-progress.md
+frontend/src/admin/drivers/DriverDirectory.tsx,55,Full file,frontend-deep-progress.md
+frontend/src/admin/drivers/DriverProvisionForm.tsx,39,Full file,frontend-deep-progress.md
+frontend/src/admin/drivers/DriversPage.tsx,17,Full file,frontend-deep-progress.md
+frontend/src/admin/drivers/api.ts,20,Full file,frontend-deep-progress.md
+frontend/src/admin/drivers/contracts.ts,33,Full file,frontend-deep-progress.md
+frontend/src/admin/drivers/queryKeys.ts,9,Full file,frontend-deep-progress.md
+frontend/src/admin/shared.tsx,34,Full file,frontend-deep-progress.md
+frontend/src/admin/table-responsive.css,10,Full file,frontend-deep-progress.md
+frontend/src/api/addresses.ts,11,Full file,frontend-deep-progress.md
+frontend/src/api/admin.ts,24,Full file,frontend-deep-progress.md
+frontend/src/api/auth.ts,24,Full file,frontend-deep-progress.md
+frontend/src/api/cart.ts,30,Full file,frontend-deep-progress.md
+frontend/src/api/checkout.ts,15,Full file,frontend-deep-progress.md
+frontend/src/api/client.test.ts,36,Full file,frontend-deep-progress.md
+frontend/src/api/client.ts,85,Full file,frontend-deep-progress.md
+frontend/src/api/contracts.ts,436,Full file,frontend-deep-progress.md
+frontend/src/api/discovery.ts,55,Full file,frontend-deep-progress.md
+frontend/src/api/driverOperations.ts,20,Full file,frontend-deep-progress.md
+frontend/src/api/errors.ts,19,Full file,frontend-deep-progress.md
+frontend/src/api/favorites.ts,14,Full file,frontend-deep-progress.md
+frontend/src/api/notifications.ts,19,Full file,frontend-deep-progress.md
+frontend/src/api/orders.ts,18,Full file,frontend-deep-progress.md
+frontend/src/api/queryKeys.ts,42,Full file,frontend-deep-progress.md
+frontend/src/api/restaurantOperations.ts,55,Full file,frontend-deep-progress.md
+frontend/src/api/reviews.ts,15,Full file,frontend-deep-progress.md
+frontend/src/api/sessionCache.test.ts,57,Full file,frontend-deep-progress.md
+frontend/src/api/sessionCache.ts,52,Full file,frontend-deep-progress.md
+frontend/src/app/App.test.tsx,56,Full file,frontend-deep-progress.md
+frontend/src/app/App.tsx,50,Full file,frontend-deep-progress.md
+frontend/src/app/SessionBoundary.test.tsx,22,Full file,frontend-deep-progress.md
+frontend/src/app/SessionBoundary.tsx,13,Full file,frontend-deep-progress.md
+frontend/src/components/AppHeader.test.tsx,35,Full file,frontend-deep-progress.md
+frontend/src/components/AppHeader.tsx,72,Full file,frontend-deep-progress.md
+frontend/src/components/BrandLogo.tsx,13,Full file,frontend-deep-progress.md
+frontend/src/components/ConfirmDialog.tsx,15,Full file,frontend-deep-progress.md
+frontend/src/components/FavoriteButton.test.tsx,52,Full file,frontend-deep-progress.md
+frontend/src/components/FavoriteButton.tsx,72,Full file,frontend-deep-progress.md
+frontend/src/components/FoodArt.tsx,16,Full file,frontend-deep-progress.md
+frontend/src/components/MobileNav.tsx,9,Full file,frontend-deep-progress.md
+frontend/src/components/OrderStatus.test.tsx,16,Full file,frontend-deep-progress.md
+frontend/src/components/OrderStatus.tsx,22,Full file,frontend-deep-progress.md
+frontend/src/components/ProtectedRoute.tsx,14,Full file,frontend-deep-progress.md
+frontend/src/components/RestaurantCard.tsx,37,Full file,frontend-deep-progress.md
+frontend/src/components/ReviewPanel.tsx,30,Full file,frontend-deep-progress.md
+frontend/src/components/States.tsx,17,Full file,frontend-deep-progress.md
+frontend/src/components/dialogKeyboard.ts,27,Full file,frontend-deep-progress.md
+frontend/src/demo/data.ts,69,Full file,frontend-deep-progress.md
+frontend/src/driver/DriverApp.test.tsx,143,Full file,frontend-deep-progress.md
+frontend/src/driver/DriverApp.tsx,264,Full file,frontend-deep-progress.md
+frontend/src/driver/driver.css,141,Full file,frontend-deep-progress.md
+frontend/src/hooks/useCustomer.ts,17,Full file,frontend-deep-progress.md
+frontend/src/main.tsx,24,Full file,frontend-deep-progress.md
+frontend/src/pages/AccountPage.test.tsx,48,Full file,frontend-deep-progress.md
+frontend/src/pages/AccountPage.tsx,41,Full file,frontend-deep-progress.md
+frontend/src/pages/AddressesPage.test.tsx,24,Full file,frontend-deep-progress.md
+frontend/src/pages/AddressesPage.tsx,92,Full file,frontend-deep-progress.md
+frontend/src/pages/AuthPage.test.tsx,43,Full file,frontend-deep-progress.md
+frontend/src/pages/AuthPage.tsx,109,Full file,frontend-deep-progress.md
+frontend/src/pages/BrowseMenuCategory.tsx,65,Full file,frontend-deep-progress.md
+frontend/src/pages/CartPage.test.tsx,43,Full file,frontend-deep-progress.md
+frontend/src/pages/CartPage.tsx,47,Full file,frontend-deep-progress.md
+frontend/src/pages/CheckoutPage.test.tsx,169,Full file,frontend-deep-progress.md
+frontend/src/pages/CheckoutPage.tsx,214,Full file,frontend-deep-progress.md
+frontend/src/pages/FavoritesPage.test.tsx,38,Full file,frontend-deep-progress.md
+frontend/src/pages/FavoritesPage.tsx,49,Full file,frontend-deep-progress.md
+frontend/src/pages/HomePage.test.tsx,32,Full file,frontend-deep-progress.md
+frontend/src/pages/HomePage.tsx,112,Full file,frontend-deep-progress.md
+frontend/src/pages/NotificationsPage.test.tsx,34,Full file,frontend-deep-progress.md
+frontend/src/pages/NotificationsPage.tsx,35,Full file,frontend-deep-progress.md
+frontend/src/pages/OrderConfirmationPage.test.tsx,24,Full file,frontend-deep-progress.md
+frontend/src/pages/OrderConfirmationPage.tsx,34,Full file,frontend-deep-progress.md
+frontend/src/pages/OrderDetailPage.test.tsx,50,Full file,frontend-deep-progress.md
+frontend/src/pages/OrderDetailPage.tsx,39,Full file,frontend-deep-progress.md
+frontend/src/pages/OrdersPage.test.tsx,30,Full file,frontend-deep-progress.md
+frontend/src/pages/OrdersPage.tsx,30,Full file,frontend-deep-progress.md
+frontend/src/pages/RestaurantPage.test.tsx,83,Full file,frontend-deep-progress.md
+frontend/src/pages/RestaurantPage.tsx,190,Full file,frontend-deep-progress.md
+frontend/src/pages/account.css,54,Full file,frontend-deep-progress.md
+frontend/src/pages/cart-addresses-and-session.css,175,Full file,frontend-deep-progress.md
+frontend/src/pages/checkout.css,110,Full file,frontend-deep-progress.md
+frontend/src/pages/checkoutAttempt.ts,37,Full file,frontend-deep-progress.md
+frontend/src/pages/discovery-responsive.css,114,Full file,frontend-deep-progress.md
+frontend/src/pages/discovery.css,84,Full file,frontend-deep-progress.md
+frontend/src/pages/order-activity.css,30,Full file,frontend-deep-progress.md
+frontend/src/restaurant/BranchesPages.tsx,48,Full file,frontend-deep-progress.md
+frontend/src/restaurant/DeliveryPage.tsx,41,Full file,frontend-deep-progress.md
+frontend/src/restaurant/HoursPage.test.tsx,84,Full file,frontend-deep-progress.md
+frontend/src/restaurant/HoursPage.tsx,120,Full file,frontend-deep-progress.md
+frontend/src/restaurant/OrdersPages.tsx,62,Full file,frontend-deep-progress.md
+frontend/src/restaurant/OverviewSettingsPages.tsx,50,Full file,frontend-deep-progress.md
+frontend/src/restaurant/RestaurantApp.tsx,31,Full file,frontend-deep-progress.md
+frontend/src/restaurant/RestaurantApplicationPage.tsx,23,Full file,frontend-deep-progress.md
+frontend/src/restaurant/RestaurantContext.tsx,36,Full file,frontend-deep-progress.md
+frontend/src/restaurant/RestaurantOperations.test.tsx,265,Full file,frontend-deep-progress.md
+frontend/src/restaurant/RestaurantRoute.tsx,23,Full file,frontend-deep-progress.md
+frontend/src/restaurant/RestaurantShell.tsx,30,Full file,frontend-deep-progress.md
+frontend/src/restaurant/StaffPage.tsx,37,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/BranchOverrides.tsx,124,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/CategoryItems.tsx,56,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/MenuEditors.tsx,151,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/MenuPage.tsx,124,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/MenuPager.tsx,13,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/api.ts,33,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/contracts.ts,25,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/menu.css,23,Full file,frontend-deep-progress.md
+frontend/src/restaurant/menu/queryKeys.ts,19,Full file,frontend-deep-progress.md
+frontend/src/restaurant/operations.css,74,Full file,frontend-deep-progress.md
+frontend/src/restaurant/shared.tsx,26,Full file,frontend-deep-progress.md
+frontend/src/styles/foundation.css,143,Full file,frontend-deep-progress.md
+frontend/src/styles/index.css,14,Full file,frontend-deep-progress.md
+frontend/src/test/helpers.tsx,12,Full file,frontend-deep-progress.md
+frontend/src/test/setup.ts,5,Full file,frontend-deep-progress.md
+frontend/src/utils/money.ts,5,Full file,frontend-deep-progress.md
+frontend/src/utils/orderStatus.ts,11,Full file,frontend-deep-progress.md
+frontend/src/utils/pagination.ts,3,Full file,frontend-deep-progress.md
+frontend/src/vite-env.d.ts,1,Full file,frontend-deep-progress.md
+frontend/tsconfig.json,21,Full file,frontend-deep-progress.md
+frontend/vite.config.ts,21,Full file,frontend-deep-progress.md
+load-tests/README.md,46,"Documentation, see individual depth",coverage.md
+load-tests/compose-pool-override.yaml,4,Full file,database-infrastructure.md
+load-tests/main.js,209,Full file,database-infrastructure.md
+load-tests/module22-explain.sql,216,Full file,database-infrastructure.md
+load-tests/observe.sql,6,Full file,database-infrastructure.md
+load-tests/pool15.env,1,Full file,database-infrastructure.md
+load-tests/pool20.env,1,Full file,database-infrastructure.md
+load-tests/results/accept_cancel_race-20260912-073505-summary.json,137,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/auth-20260912-072736-summary.json,215,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/auth-20260912-072811-summary.json,215,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/cart-20260912-073052-summary.json,215,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/cart_checkout_race-20260912-073554-summary.json,149,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/checkout-20260912-073251-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/checkout-20260912-082858-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/checkout-20260912-082930-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/delivery-20260912-073401-summary.json,175,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-071706-summary.json,149,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-073703-summary.json,149,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-073930-summary.json,149,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-073946-summary.json,149,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-074002-summary.json,149,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-081039-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-081802-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-081834-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-081905-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-081950-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-082029-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-082132-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-082222-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-082409-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/discovery-20260912-082517-summary.json,203,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/health-20260912-071119-summary.json,136,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/idempotency-20260912-073314-summary.json,147,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/operations-20260912-073357-summary.json,129,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/promotion_distributed-20260912-073338-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/promotion_distributed-20260912-082730-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/promotion_distributed-20260912-083025-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/promotion_shared-20260912-073330-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/promotion_shared-20260912-082637-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/promotion_shared-20260912-082704-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/promotion_shared-20260912-083002-summary.json,228,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/results/ratelimit-20260912-073611-summary.json,163,"Historical result inventory, no current rerun",database-infrastructure.md
+load-tests/run.ps1,19,Full file,database-infrastructure.md
+load-tests/seed.sql,162,Full file,database-infrastructure.md

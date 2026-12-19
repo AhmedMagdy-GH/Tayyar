@@ -11,7 +11,9 @@ function money(value: number | null, currency: string) {
   return value === 0 ? 'Free delivery' : `${formatMoney(value, currency)} delivery`
 }
 
-export function RestaurantCard({ restaurant, presentation, demo = false }: { restaurant: Restaurant; presentation?: RestaurantPresentation; demo?: boolean }) {
+export function RestaurantCard({ restaurant, presentation, demo = false, favoriteScope }: {
+  restaurant: Restaurant; presentation?: RestaurantPresentation; demo?: boolean; favoriteScope?: string[]
+}) {
   const href = `/restaurants/${restaurant.id}${demo ? '?demo=true' : ''}`
   return (
     <article className="restaurant-card">
@@ -19,7 +21,7 @@ export function RestaurantCard({ restaurant, presentation, demo = false }: { res
         <FoodArt art={presentation?.art} label={`${restaurant.name} fallback artwork`} />
         {presentation?.badge && <span className="card-badge">{presentation.badge}</span>}
       </Link>
-      <FavoriteButton restaurantId={restaurant.id} restaurantName={restaurant.name} description={restaurant.description} demo={demo} />
+      <FavoriteButton restaurantId={restaurant.id} restaurantName={restaurant.name} membershipScope={favoriteScope} demo={demo} />
       <Link to={href} className="restaurant-card__body">
         <div className="restaurant-card__title-row">
           <h3>{restaurant.name}</h3>
@@ -27,7 +29,7 @@ export function RestaurantCard({ restaurant, presentation, demo = false }: { res
         </div>
         <p className="restaurant-card__cuisine">{presentation?.cuisine ?? restaurant.description}</p>
         <div className="restaurant-card__meta">
-          <span><Clock3 size={15} /> {restaurant.minimumEtaMinutes ? `${restaurant.minimumEtaMinutes}–${restaurant.minimumEtaMinutes + 10} min` : 'ETA at checkout'}</span>
+          <span><Clock3 size={15} /> {restaurant.minimumEtaMinutes != null ? `From ${restaurant.minimumEtaMinutes} min` : 'ETA at checkout'}</span>
           {money(restaurant.minimumDeliveryFee, restaurant.currency) && <span>{money(restaurant.minimumDeliveryFee, restaurant.currency)}</span>}
         </div>
         {!restaurant.openNow && <span className="closed-note">Currently closed</span>}

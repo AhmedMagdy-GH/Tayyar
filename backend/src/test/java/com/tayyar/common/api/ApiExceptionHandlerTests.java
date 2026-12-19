@@ -9,6 +9,7 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -66,6 +67,15 @@ class ApiExceptionHandlerTests {
     }
 
     @Test
+    void unrelatedConcurrencyFailureUsesAResourceRetryMessage() throws Exception {
+        mvc.perform(get("/test/concurrent"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENT_CHANGE"))
+                .andExpect(jsonPath("$.correlationId").isNotEmpty())
+                .andExpect(content().string(not(containsString("idempotency key"))));
+    }
+
+    @Test
     void preservesMethodNotAllowedSemantics() throws Exception {
         mvc.perform(delete("/test/validation"))
                 .andExpect(status().isMethodNotAllowed())
@@ -108,6 +118,8 @@ class ApiExceptionHandlerTests {
         record Input(@NotBlank String name, @Min(1) int quantity) {}
         @PostMapping("/test/validation")
         Input validate(@Valid @RequestBody Input input) { return input; }
+        @GetMapping("/test/concurrent")
+        void concurrent() { throw new ConcurrencyFailureException("private SQL details"); }
         @GetMapping("/test/failure")
         void failure() { throw new IllegalStateException("secret-password"); }
     }
