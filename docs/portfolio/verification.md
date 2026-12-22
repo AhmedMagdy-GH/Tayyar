@@ -61,7 +61,9 @@ On a new disposable PostgreSQL 18.6 database, the portfolio role setup, all 25 m
 
 The portfolio documentation's relative file links and smoke-script syntax were checked, and the two local portfolio commits passed a scoped, redacted Gitleaks scan with zero findings.
 
-The portfolio Compose definition is separate from the engineering milestone. Docker Compose v5.8.1 accepted `docker compose -f demo/compose.yaml config --quiet`. Docker Desktop's Linux engine was unavailable, so the new demo stack was exercised through native PostgreSQL, the packaged backend, compiled frontend and a loopback same-origin gateway. The existing runtime container gate passed in hosted CI for the underlying application. End-to-end execution of the new portfolio Compose file awaits a Docker-capable host.
+The portfolio Compose definition is separate from the engineering milestone. During initial preparation, Docker Compose v5.8.1 accepted `docker compose -f demo/compose.yaml config --quiet`. Docker Desktop's Linux engine was unavailable, so the initial demo smoke used native PostgreSQL, the packaged backend, compiled frontend and a loopback same-origin gateway. The underlying application's runtime container gate passed in hosted CI.
+
+The dedicated [Portfolio demo verification workflow](../../.github/workflows/portfolio-demo.yml) exercises the complete Compose stack on a GitHub-hosted Linux runner, including clean migrations, seed preservation before and after a delivered order, loopback publication, non-root/read-only application containers, all HTTP smoke assertions and four authenticated browser views. It also verifies relative links, heading anchors, Mermaid rendering and screenshot decoding. The [workflow runs](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/portfolio-demo.yml) provide revision-specific results.
 
 ## Production evidence boundary
 
