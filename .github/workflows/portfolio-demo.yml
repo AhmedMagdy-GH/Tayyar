@@ -42,7 +42,7 @@ jobs:
           docker compose -f demo/compose.yaml up --build --wait --wait-timeout 180
           docker compose -f demo/compose.yaml ps --all
           curl --fail --silent --show-error http://127.0.0.1:18081/healthz
-      - name: Verify migrations, seed safety, isolation and 36 HTTP assertions
+      - name: Verify migrations, seed safety, isolation and 41 HTTP assertions
         id: demo
         run: bash demo/verify-stack.sh
       - name: Verify all four authenticated browser workspaces

@@ -70,7 +70,12 @@ fi
 smoke=$(mktemp)
 trap 'rm -f "$smoke"' EXIT
 pwsh -NoProfile -File ./demo/verify.ps1 | tee "$smoke"
-test "$(grep -c '^PASS ' "$smoke")" = 36
+http_checks=$(grep -Ec '^PASS [0-9]{3} (GET|POST|PUT|PATCH|DELETE) ' "$smoke")
+if [[ "$http_checks" != 41 ]]; then
+  echo "Expected 41 HTTP assertions, observed $http_checks" >&2
+  exit 1
+fi
+echo "PASS all $http_checks HTTP assertions"
 order=$(sed -nE 's/^PORTFOLIO PASS: all four workspaces, order ([0-9a-f-]+), 145 EGP paid, collectible 0 EGP$/\1/p' "$smoke")
 test -n "$order"
 test "$(query "SELECT count(*) FROM orders WHERE id = '$order' AND status = 'DELIVERED'")" = 1

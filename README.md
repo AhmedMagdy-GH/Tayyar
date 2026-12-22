@@ -91,7 +91,7 @@ See the [architecture and engineering decisions](docs/portfolio/architecture.md)
 
 The application revision merged through [PR #1](https://github.com/AhmedMagdy-GH/Tayyar/pull/1) passed [post-merge CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546387516) and [non-deploying container preflight](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546471939).
 
-The test count comprises 69 unit/controller and 261 PostgreSQL integration tests, along with 153 frontend tests, lint, type checking and production build. All 25 Flyway migrations passed. Scan results are tied to the approved revision and scan time. The portfolio smoke initially passed 36 HTTP assertions against an isolated native PostgreSQL backend, with actual workspace views exercised in Chromium. The dedicated [portfolio verification workflow](.github/workflows/portfolio-demo.yml) provides ongoing Docker and documentation evidence.
+The test count comprises 69 unit/controller and 261 PostgreSQL integration tests, along with 153 frontend tests, lint, type checking and production build. All 25 Flyway migrations passed. Scan results are tied to the approved revision and scan time. The portfolio smoke exercises 41 HTTP assertions across all four roles, with authenticated workspace views exercised in Chromium. The dedicated [portfolio verification workflow](.github/workflows/portfolio-demo.yml) provides ongoing Docker and documentation evidence.
 
 [Verification evidence](docs/portfolio/verification.md) includes test counts, CI run links, security controls, measurement caveats and production prerequisites.
 

@@ -66,7 +66,7 @@ Adapt the introduction to your personal responsibilities. Be prepared to walk th
 
 ## Testing, performance and delivery
 
-**How did you test correctness beyond mocks?** Unit tests exercise services and controller behavior. Integration tests run against disposable Docker PostgreSQL with real Flyway migrations, transactions, triggers, locking and concurrent requests. Frontend tests verify role navigation, forms, failures and stale state. The full suite has 69 backend unit/controller, 261 integration and 153 frontend tests, plus two summary exporter tests. The demo adds a 36-HTTP-assertion four-workspace smoke.
+**How did you test correctness beyond mocks?** Unit tests exercise services and controller behavior. Integration tests run against disposable Docker PostgreSQL with real Flyway migrations, transactions, triggers, locking and concurrent requests. Frontend tests verify role navigation, forms, failures and stale state. The full suite has 69 backend unit/controller, 261 integration and 153 frontend tests, plus two summary exporter tests. The demo adds a four-workspace smoke with 41 HTTP assertions.
 
 **Give an example of a regression.** The staff assignment screen previously displayed up to 100 staff × 100 branches and lacked navigation past initial pages. Independent pagination now bounds displayed controls to 20 × 20. A regression navigates to record 101, checks the correct branch version and clamps the page after removal.
 

@@ -55,7 +55,7 @@ The bundle comparison used the same locked dependencies at the local engineering
 
 On a new disposable PostgreSQL 18.6 database, the portfolio role setup, all 25 migrations and sample seed completed. Running the seed a second time preserved the original fixture. The packaged backend and actual locked frontend were used.
 
-- The automated smoke passed 36 HTTP assertions spanning all four identities, authorization denials, confirmed quote, permanent receipt replay, consumed-cart rejection, stale-order rejection, driver assignment, delivery, cash collection and engagement.
+- The automated smoke passed 41 HTTP assertions spanning all four identities, authorization denials, confirmed quote, permanent receipt replay, consumed-cart rejection, stale-order rejection, driver assignment, delivery, cash collection and engagement. The initial portfolio report undercounted the existing assertions as 36. The native and hosted smoke logs both contain 41.
 - The resulting cash order was 145 EGP, delivered and paid, with collectible cash reduced to zero.
 - A separate authenticated Chromium session captured real customer, restaurant, administrator, mobile driver and delivered-order screens using another synthetic order.
 
