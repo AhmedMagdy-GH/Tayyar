@@ -123,6 +123,17 @@ try {
         assert.equal(view.status(), 200)
         await page.getByText(expected, { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 })
         if (role === 'customer') {
+          const add = page.getByRole('button', { name: 'Add Garden Chicken Bowl to cart' })
+          await add.click()
+          const increase = page.getByRole('button', { name: 'Increase Garden Chicken Bowl quantity' })
+          const decrease = page.getByRole('button', { name: 'Decrease Garden Chicken Bowl quantity' })
+          await increase.click()
+          await page.locator('[aria-label="Garden Chicken Bowl quantity 2"]').waitFor()
+          await decrease.click()
+          await page.locator('[aria-label="Garden Chicken Bowl quantity 1"]').waitFor()
+          await decrease.click()
+          await add.waitFor()
+          console.log('PASS restaurant menu pointer controls add, increment, decrement and remove')
           await page.goto(origin + '/orders/' + order)
           await page.getByText('Garden Chicken Bowl', { exact: false }).first().waitFor({ state: 'visible' })
         }
