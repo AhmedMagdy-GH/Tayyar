@@ -58,9 +58,9 @@ BEGIN
                          delivery_model, status, paused, created_at, updated_at)
     VALUES
       (garden_id, restaurant_id, 'Garden Counter', '1 Fictional Garden Street', 'Cairo', 'EG',
-       '+201000000001', 'Africa/Cairo', 'TAYYAR_DELIVERY', 'ACTIVE', false, now(), now()),
+       NULL, 'Africa/Cairo', 'TAYYAR_DELIVERY', 'ACTIVE', false, now(), now()),
       (river_id, restaurant_id, 'River Counter', '2 Fictional River Street', 'Cairo', 'EG',
-       '+201000000002', 'Africa/Cairo', 'TAYYAR_DELIVERY', 'ACTIVE', false, now(), now());
+       NULL, 'Africa/Cairo', 'TAYYAR_DELIVERY', 'ACTIVE', false, now(), now());
     INSERT INTO branch_opening_hours(branch_id, weekday, opens_at, closes_at)
     SELECT branch_id, day, TIME '00:00', TIME '23:59'
     FROM (VALUES (garden_id), (river_id)) branches(branch_id)

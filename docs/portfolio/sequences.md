@@ -76,7 +76,7 @@ sequenceDiagram
     C->>API: Read order and payment
     API-->>C: Delivered, paid
     A->>API: Inspect order for support
-    API-->>A: Original amount; zero collectible cash
+    API-->>A: Original amount, zero collectible cash
 ```
 
 Pre-dispatch cancellation/rejection voids uncollected pending cash in the same transaction as the order transition, with payment history and any applicable notifications. An administrator may close a failed assigned delivery only after confirming no cash was collected. Paid cash remains recorded for financial recovery. See the [full lifecycle](../order-lifecycle.md).
