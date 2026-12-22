@@ -54,10 +54,12 @@ export function RestaurantPage() {
   const [actionError, setActionError] = useState('')
   const [replacement, setReplacement] = useState<AddCartItemInput | null>(null)
   const session = useCurrentUser()
-  const addresses = useAddresses(Boolean(session.data))
-  const defaultAddressId = addresses.data?.items.find((address) => address.isDefault)?.id
-  const cartQuery = useCart(Boolean(session.data))
-  const cart = cartQuery.data
+  const customer = session.data?.roles.includes('CUSTOMER') ?? false
+  const orderingAllowed = !session.data || customer
+  const addresses = useAddresses(customer)
+  const defaultAddressId = customer ? addresses.data?.items.find((address) => address.isDefault)?.id : undefined
+  const cartQuery = useCart(customer)
+  const cart = customer ? cartQuery.data : undefined
 
   const restaurantQuery = useQuery({ queryKey: ['restaurant', restaurantId], queryFn: () => discoveryApi.restaurant(restaurantId), enabled: !demo && Boolean(restaurantId) })
   const branchesQuery = useInfiniteQuery({
@@ -131,7 +133,7 @@ export function RestaurantPage() {
   })
 
   function changeItem(item: MenuItem, quantity: number) {
-    if (demo || !branch?.supportsCheckout) return
+    if (demo || !orderingAllowed || !branch?.supportsCheckout) return
     if (!session.data) { navigate('/login', { state: { from: `${location.pathname}${location.search}` } }); return }
     const line = cart?.branch.id === branchId ? cart.items.find((entry) => entry.menuItemId === item.id) : undefined
     if (line) update.mutate({ lineId: line.id, quantity, itemVersion: line.version })
@@ -169,7 +171,7 @@ export function RestaurantPage() {
               const line = cart?.branch.id === branchId ? cart.items.find((entry) => entry.menuItemId === item.id) : undefined
               return <MenuCard key={item.id} item={item} currency={menu.currency} index={itemIndex + categoryIndex}
                 quantity={line?.quantity ?? 0} pending={add.isPending || update.isPending || replace.isPending}
-                demo={demo} supportsCheckout={Boolean(branch?.supportsCheckout)} onChange={(value) => changeItem(item, value)} />
+                demo={demo} supportsCheckout={orderingAllowed && Boolean(branch?.supportsCheckout)} onChange={(value) => changeItem(item, value)} />
             }} />
         ))}
         {!demo && !menuChanged && menuQuery.hasNextPage && (
@@ -183,7 +185,7 @@ export function RestaurantPage() {
             <button className="secondary-button" onClick={reloadMenu}>Reload menu</button>
           </div>
         ) : menuQuery.isFetchNextPageError && <p role="alert">More categories could not be loaded. Try again.</p>}
-      </div><OrderPreview cart={session.data ? cart ?? undefined : undefined} currentBranchId={branchId} authenticated={Boolean(session.data)} /></div>
+      </div>{orderingAllowed && <OrderPreview cart={cart ?? undefined} currentBranchId={branchId} authenticated={customer} />}</div>
       {!demo && reviewsQuery.data && <section className="shell public-reviews" aria-labelledby="reviews-heading"><header><div><span className="eyebrow">Verified orders</span><h2 id="reviews-heading">What customers say</h2></div><div className="review-summary"><Star size={18} fill="currentColor" /><strong>{reviewsQuery.data.ratingSummary.averageRating?.toFixed(1) ?? '—'}</strong><span>{reviewsQuery.data.ratingSummary.reviewCount} review{reviewsQuery.data.ratingSummary.reviewCount === 1 ? '' : 's'}</span></div></header>{reviewsQuery.data.items.length ? <div className="public-review-grid">{reviewsQuery.data.items.map((review) => <article key={review.id}><div aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill={index < review.rating ? 'currentColor' : 'none'} />)}</div><p>{review.comment || 'Rated without a written comment.'}</p><small>Verified Tayyar customer · {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(review.createdAt))}</small></article>)}</div> : <p className="public-reviews__empty">No public reviews yet.</p>}</section>}
     </main>
     {!demo && cart && cartCount > 0 && <Link className="floating-cart" to="/cart"><span><b>{cartCount}</b><span>View cart</span></span><strong>{formatMoney(cart.merchandiseSubtotal, cart.currency)}</strong></Link>}
