@@ -15,7 +15,10 @@ export function OrderConfirmationPage() {
   const summary = (location.state as { checkoutSummary?: CheckoutSummary } | null)?.checkoutSummary
   const headingRef = useRef<HTMLHeadingElement>(null)
   const details = useQuery({ queryKey: queryKeys.order(orderId), queryFn: () => orderApi.details(orderId), enabled: Boolean(orderId), retry: false })
-  useEffect(() => { headingRef.current?.focus() }, [])
+  const showsConfirmation = Boolean(summary) || details.isSuccess
+  useEffect(() => {
+    if (showsConfirmation) headingRef.current?.focus()
+  }, [showsConfirmation])
   const order = details.data?.order
   const currency = order?.currency ?? summary?.currency ?? 'EGP'
   const money = {

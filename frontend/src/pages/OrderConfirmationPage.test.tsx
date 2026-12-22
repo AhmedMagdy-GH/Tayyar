@@ -17,6 +17,7 @@ it('shows the real customer order detail without tracking UI', async () => {
   client.setQueryData(queryKeys.addresses, { items: [], page: 0, size: 100, total: 0 })
   renderApp(<Routes><Route path="/orders/:orderId/confirmation" element={<OrderConfirmationPage />} /></Routes>, client, ['/orders/o1/confirmation'])
   expect(await screen.findByText('Tayyar Grill')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /received your order/ })).toHaveFocus()
   expect(screen.getByText(/Kofta Bowl/)).toBeInTheDocument()
   expect(screen.getByText('190 EGP')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Track this order/ })).toHaveAttribute('href', '/orders/o1')
