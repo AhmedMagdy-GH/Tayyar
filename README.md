@@ -1,8 +1,20 @@
 # Tayyar · Food delivery marketplace
 
+[![CI on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml)
+[![Release preflight on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/aws-release-preflight.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/aws-release-preflight.yml)
+
 Tayyar is a full-stack marketplace connecting customers, restaurant teams, delivery drivers and platform administrators. Its Java/Spring Boot modular monolith and React/TypeScript frontend support a complete cash-on-delivery order lifecycle, with server-authoritative pricing, tenant-scoped authorization, permanent checkout idempotency and auditable financial transitions.
 
 [Architecture](docs/portfolio/architecture.md) · [ERD](docs/portfolio/data-model.md) · [Interaction sequences](docs/portfolio/sequences.md) · [Local demo](demo/README.md) · [Engineering evidence](docs/portfolio/verification.md) · [Case study](docs/portfolio/case-study.md) · [Interview guide](docs/portfolio/interview-guide.md)
+
+## Engineering highlights
+
+- **330 backend and 153 frontend tests** passed at the verified engineering milestone, including real PostgreSQL Testcontainers.
+- **Zero HIGH/CRITICAL vulnerabilities** across four scanned application build and runtime images at the approved revision.
+- **33.7% smaller initial JavaScript entry** (559.33 → 371.11 kB).
+- **96% lower staff/branch assignment-control upper bound** (10,000 → 400) while enabling navigation beyond the original first page.
+
+See [measurement details and CI evidence](docs/portfolio/verification.md).
 
 ## Four connected workspaces
 
@@ -42,7 +54,9 @@ Four preconfigured demo accounts are documented in the [guided demonstration](de
 pwsh -NoProfile -File ./demo/verify.ps1
 ```
 
-The optional PowerShell 7 smoke verifies all four roles and completes a synthetic cash order. Stop the stack while preserving its demo data with `docker compose -f demo/compose.yaml down`.
+The optional PowerShell 7 smoke verifies all four roles and completes a synthetic cash order. The [non-deploying verification workflow](.github/workflows/portfolio-demo.yml) also checks the isolated Docker stack, repeated seed safety, authenticated browser workspaces and rendered documentation. Stop the stack while preserving its demo data with `docker compose -f demo/compose.yaml down`.
+
+[4-minute video script](docs/portfolio/video-script.md) · [Technical presentation outline](docs/portfolio/presentation-outline.md)
 
 ## Architecture and stack
 
@@ -77,17 +91,7 @@ See the [architecture and engineering decisions](docs/portfolio/architecture.md)
 
 The application revision merged through [PR #1](https://github.com/AhmedMagdy-GH/Tayyar/pull/1) passed [post-merge CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546387516) and [non-deploying container preflight](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546471939).
 
-| Metric | Verified result |
-| --- | --- |
-| Backend tests | 69 unit/controller + 261 PostgreSQL Testcontainers integration passed |
-| Frontend tests | 153 passed, with lint, type checking and production build |
-| Database migrations | 25 Flyway migrations |
-| Container vulnerabilities | 0 HIGH/CRITICAL across four builder/runtime images in final PR preflight |
-| Initial JavaScript | 559.33 → 371.11 kB minified (33.7% reduction) |
-| Initial gzip JavaScript | 170.45 → 115.32 kB (32.3% reduction) |
-| Staff/branch rendered controls | 10,000 → 400 upper bound (96% reduction) |
-
-The scan result is tied to the approved revision and scan time. The portfolio smoke separately passed 36 HTTP assertions against an isolated native PostgreSQL backend and the actual frontend was exercised in Chromium. The new demo Compose stack awaits an end-to-end Docker-engine execution.
+The test count comprises 69 unit/controller and 261 PostgreSQL integration tests, along with 153 frontend tests, lint, type checking and production build. All 25 Flyway migrations passed. Scan results are tied to the approved revision and scan time. The portfolio smoke initially passed 36 HTTP assertions against an isolated native PostgreSQL backend, with actual workspace views exercised in Chromium. The dedicated [portfolio verification workflow](.github/workflows/portfolio-demo.yml) provides ongoing Docker and documentation evidence.
 
 [Verification evidence](docs/portfolio/verification.md) includes test counts, CI run links, security controls, measurement caveats and production prerequisites.
 

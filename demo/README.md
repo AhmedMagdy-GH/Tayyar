@@ -39,7 +39,7 @@ All four accounts have the password `Portfolio demo only!`.
 | Driver | `driver@portfolio.example.test` | Driver profile and assigned delivery |
 | Administrator | `admin@portfolio.example.test` | Support, dispatch and privileged operational views |
 
-The database and accounts are synthetic. Use separate browser profiles or independent private browser sessions for each workspace because all four share one browser origin and a sign-in cookie. The local HTTP profile uses local-development authentication and simulated email. Production administrator sign-in requires password plus WebAuthn. Do not expose this Compose stack externally or reuse its credentials.
+The database and accounts are synthetic, emails use the reserved .test domain and branch/customer phone numbers are unset. Use separate browser profiles or independent private browser sessions for each workspace because all four share one browser origin and a sign-in cookie. The local HTTP profile uses local-development authentication and simulated email. Production administrator sign-in requires password plus WebAuthn. Do not expose this Compose stack externally or reuse its credentials.
 
 ## Guided demonstration (8–10 minutes)
 
@@ -63,7 +63,13 @@ pwsh -NoProfile -File ./demo/verify.ps1
 
 The script creates a new fictional order. It checks role access, mandatory quote confirmation, duplicate checkout replay, consumed cart rejection, stale order transition rejection, assignment, pickup, atomic delivery/cash completion, collectible balance, notifications, reviews and favorites. Expect 36 successful HTTP assertions and a final `PORTFOLIO PASS` line.
 
-It refuses non-loopback API URLs and will not overwrite an in-progress demo cart or assignment. No historical data is removed. See [verification provenance](../docs/portfolio/verification.md) for the verification environment and remaining Docker execution check.
+It refuses non-loopback API URLs and will not overwrite an in-progress demo cart or assignment. No historical data is removed. The [portfolio demo workflow](../.github/workflows/portfolio-demo.yml) runs on a disposable Docker-capable runner and additionally verifies migrations, initial fixture, repeated seed preservation after checkout, runtime restrictions, actual browser views, relative paths, rendered Mermaid diagrams and screenshot decoding. The same stack assertions are available with Bash, Docker and PowerShell 7 on a freshly started demo database:
+
+```sh
+bash demo/verify-stack.sh
+```
+
+The stack check expects a clean initial database with zero orders. It creates one synthetic delivered order and preserves that history. See [verification provenance](../docs/portfolio/verification.md).
 
 ## Screenshots from the working application
 
