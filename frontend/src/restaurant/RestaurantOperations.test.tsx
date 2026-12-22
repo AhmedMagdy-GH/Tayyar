@@ -112,10 +112,10 @@ it('bounds the assignment matrix and reaches staff and branches beyond the first
   }
   for (let index = 1; index <= 5; index++) {
     fireEvent.click(screen.getByRole('button', { name: 'Next branch page' }))
-    await screen.findByRole('checkbox', { name: new RegExp(`Assignment location ${index * 20 + 1} `) })
+    await screen.findByText(`Assignment location ${index * 20 + 1}`)
   }
   expect(screen.getAllByRole('checkbox')).toHaveLength(1)
-  const lateAssignment = screen.getByRole('checkbox', { name: /Assignment location 101 / })
+  const lateAssignment = screen.getByRole('checkbox', { name: /^Assignment location 101/ })
   expect(lateAssignment).toBeChecked()
   fireEvent.click(lateAssignment)
   await waitFor(() => expect(unassign).toHaveBeenCalledWith('r1', 'branch-101', 'staff-101', 102))

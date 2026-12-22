@@ -1,45 +1,109 @@
-# Tayyar
+# Tayyar · Food delivery marketplace
 
-Tayyar is a food-delivery marketplace being developed as a modular monolith.
+[![CI on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml)
+[![Release preflight on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/aws-release-preflight.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/aws-release-preflight.yml)
 
-- `backend/` contains the Java 21 and Spring Boot API, with PostgreSQL 18, Flyway, JDBC, and JPA.
-- `frontend/` contains the React and TypeScript app for customers, restaurant teams, drivers, and platform admins.
-- `docs/` contains API contracts, architecture notes, and verification guides.
+Tayyar is a full-stack marketplace connecting customers, restaurant teams, delivery drivers and platform administrators. Its Java/Spring Boot modular monolith and React/TypeScript frontend support a complete cash-on-delivery order lifecycle, with server-authoritative pricing, tenant-scoped authorization, permanent checkout idempotency and auditable financial transitions.
 
-## Quick start with Docker
+[Architecture](docs/portfolio/architecture.md) · [ERD](docs/portfolio/data-model.md) · [Interaction sequences](docs/portfolio/sequences.md) · [Local demo](demo/README.md) · [Engineering evidence](docs/portfolio/verification.md) · [Case study](docs/portfolio/case-study.md) · [Interview guide](docs/portfolio/interview-guide.md)
 
-Prerequisites: Git and Docker Desktop (or Docker Engine with Compose). No host Java,
-Maven, PostgreSQL, or `.env` file is required.
+## Engineering highlights
 
-```powershell
-docker compose up --build
+- **330 backend and 153 frontend tests** passed at the verified engineering milestone, including real PostgreSQL Testcontainers.
+- **Zero HIGH/CRITICAL vulnerabilities** across four scanned application build and runtime images at the approved revision.
+- **33.7% smaller initial JavaScript entry** (559.33 → 371.11 kB).
+- **96% lower staff/branch assignment-control upper bound** (10,000 → 400) while enabling navigation beyond the original first page.
+
+See [measurement details and CI evidence](docs/portfolio/verification.md).
+
+## Four connected workspaces
+
+| Workspace | Implemented capabilities |
+| --- | --- |
+| Customer | Discover restaurants, configure address, choose branch and menu items, confirm a cash quote, place/track/cancel orders, reviews, favorites and notifications |
+| Restaurant | Owner and scoped staff access, restaurant onboarding, menu, branch prices and operational schedules, order acceptance and preparation |
+| Driver | Availability, assigned deliveries, pickup, cash collection, delivery completion and private completion receipt |
+| Administrator | User and restaurant operations, application reviews, delivery assignment and recovery, order support and financial history |
+
+<table>
+<tr>
+<td width="50%"><strong>Customer catalogue</strong><br><a href="docs/portfolio/screenshots/customer.png"><img src="docs/portfolio/screenshots/customer.png" alt="Customer restaurant catalogue showing sample items and prices"></a></td>
+<td width="50%"><strong>Restaurant operations</strong><br><a href="docs/portfolio/screenshots/restaurant.png"><img src="docs/portfolio/screenshots/restaurant.png" alt="Restaurant order acceptance, items and delivery snapshot"></a></td>
+</tr>
+<tr>
+<td><strong>Administrator support</strong><br><a href="docs/portfolio/screenshots/administrator.png"><img src="docs/portfolio/screenshots/administrator.png" alt="Admin order detail and cash collection state"></a></td>
+<td align="center"><strong>Mobile driver workspace</strong><br><a href="docs/portfolio/screenshots/driver.png"><img src="docs/portfolio/screenshots/driver.png" width="180" alt="Mobile driver assigned order and cash collection"></a></td>
+</tr>
+</table>
+
+[View the delivered customer order and paid cash](docs/portfolio/screenshots/customer-order.png). Screenshots were taken in authenticated application workspaces using fictional data.
+
+## Run the portfolio demo
+
+Requires Docker with Linux containers, Compose v2 and BuildKit. Clone the repository, enter its root, then run:
+
+```sh
+docker compose -f demo/compose.yaml up --build --wait
 ```
 
-Compose builds the backend, starts PostgreSQL, runs all migrations once, and starts the
-backend only after migration succeeds. When it is healthy, use:
+Open <http://127.0.0.1:18081/>. The isolated stack starts a separate PostgreSQL database, applies Flyway migrations, loads the fictional fixture, starts the backend and serves the frontend through a loopback-only gateway.
 
-- API health: <http://localhost:8080/api/v1/health>
-- Liveness: <http://localhost:8080/actuator/health/liveness>
-- Readiness: <http://localhost:8080/actuator/health/readiness>
-
-The command stays attached and displays logs; press `Ctrl+C` to stop it. For a detached
-stack, use `docker compose up --build -d`, inspect it with `docker compose ps --all`, and
-follow logs with `docker compose logs --follow backend`. Run `docker compose down` for a
-normal stop that preserves database data.
-
-To deliberately delete all local database data and rebuild from an empty schema:
+Four preconfigured demo accounts are documented in the [guided demonstration](demo/README.md), along with the eight-minute scenario, expected pricing, automated smoke and troubleshooting. Local demo credentials are intentionally fictional. Production requires separate secret management and administrator passkey enforcement.
 
 ```powershell
-docker compose down -v
+pwsh -NoProfile -File ./demo/verify.ps1
 ```
 
-The Compose defaults are intentionally weak local-development credentials. They are not
-production secrets and must never be reused outside this local stack. Copy `.env.example`
-to an ignored `.env` only when you need local overrides.
+The optional PowerShell 7 smoke verifies all four roles and completes a synthetic cash order. The [non-deploying verification workflow](.github/workflows/portfolio-demo.yml) also checks the isolated Docker stack, repeated seed safety, authenticated browser workspaces and rendered documentation. Stop the stack while preserving its demo data with `docker compose -f demo/compose.yaml down`.
 
-## Run the frontend
+[4-minute video script](docs/portfolio/video-script.md) · [Technical presentation outline](docs/portfolio/presentation-outline.md)
 
-With the backend running, use Node.js 24 and [pnpm 12.29.0](https://github.com/pnpm/pnpm/releases/tag/v12.29.0). Run these commands from the repository root.
+## Architecture and stack
+
+```mermaid
+flowchart LR
+    U["Four role workspaces"] --> F["React · TypeScript"]
+    F -->|REST / same-origin| B["Spring Boot · Java 21"]
+    B --> S["Domain services and transaction boundaries"]
+    S --> P[("PostgreSQL 18")]
+    M["Flyway V1–V25"] --> P
+```
+
+| Layer | Stack |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS |
+| Backend | Java 21, Spring Boot 4.1.3, Spring Security, JDBC, Spring Data JPA |
+| Data and identity | PostgreSQL 18, Flyway, Spring Session JDBC, BCrypt, CSRF, WebAuthn |
+| Testing and delivery | Maven, Testcontainers, Vitest, Testing Library, pnpm, Docker, GitHub Actions, Trivy |
+| Infrastructure design | Terraform, AWS ALB/ECS Fargate/RDS/ECR, release and staging evidence gates |
+
+Key decisions:
+
+- Modular monolith with domain-owned services and narrow cross-feature contracts, enabling one database transaction for each financial or dispatch operation.
+- Durable checkout receipts, immutable order snapshots, exact decimal amounts and server-authoritative quote confirmation.
+- Version checks, transaction locks, unique constraints and explicit order, payment and assignment state machines.
+- Scoped restaurant staff grants, customer/driver ownership checks, session revocation and production administrator WebAuthn.
+- Lazy frontend routes, bounded staff/branch pagination, separate migration credentials and verified container supply chain.
+
+See the [architecture and engineering decisions](docs/portfolio/architecture.md) for module boundaries and trade-offs, the [ERD](docs/portfolio/data-model.md) for physical relationships and [key sequences](docs/portfolio/sequences.md) for checkout, delivery and staff invitations.
+
+## Verified engineering milestone
+
+The application revision merged through [PR #1](https://github.com/AhmedMagdy-GH/Tayyar/pull/1) passed [post-merge CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546387516) and [non-deploying container preflight](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546471939).
+
+The test count comprises 69 unit/controller and 261 PostgreSQL integration tests, along with 153 frontend tests, lint, type checking and production build. All 25 Flyway migrations passed. Scan results are tied to the approved revision and scan time. The portfolio smoke exercises 41 HTTP assertions across all four roles, with authenticated workspace views exercised in Chromium. The dedicated [portfolio verification workflow](.github/workflows/portfolio-demo.yml) provides ongoing Docker and documentation evidence.
+
+[Verification evidence](docs/portfolio/verification.md) includes test counts, CI run links, security controls, measurement caveats and production prerequisites.
+
+## Developer setup and tests
+
+The normal development stack is independent from the portfolio demo.
+
+```sh
+docker compose up --build --wait
+```
+
+The root Compose applies migrations once and starts PostgreSQL and the backend at port 8080. Use Node.js 24 and pinned pnpm 12.29.0 for the Vite client.
 
 ```sh
 cd frontend
@@ -47,171 +111,37 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm run dev
 ```
 
-Open <http://localhost:5173/>. The Vite server forwards `/api` to the backend on port
-8080. See the [frontend guide](frontend/README.md) for proxy overrides, workspaces,
-and session configuration.
+Open <http://localhost:5173/>. Vite proxies API requests to the backend. See the [frontend setup guide](frontend/README.md). The backend compatibility health endpoint is <http://localhost:8080/api/v1/health> and Actuator exposes liveness and readiness probes.
 
-## Implemented features
-
-Implemented API: `GET /api/v1/health` remains the compatibility service-status endpoint.
-Actuator supplies `GET /actuator/health/liveness` and `/actuator/health/readiness`;
-only those two infrastructure probes are anonymous. PostgreSQL
-connectivity, Foundation, and Identity are implemented. Identity provides customer
-registration, login/logout, JDBC sessions, CSRF, and the current-user endpoint.
-Restaurants provides customer applications, admin reviews, immutable resubmission
-history, owner memberships, scoped profile management, and audited status changes.
-Branches provides structured locations, delivery models, weekly/special hours,
-operational status and existing-member staff assignments with owner/admin controls.
-Menu provides one primary restaurant menu, ordered categories/items, EGP base prices,
-branch overrides, effective item projections and owner/admin controls.
-Customer Addresses provides private saved addresses, structured locations and atomic
-default selection with ownership and version checks.
-Delivery Zones provides managed cities/areas, versioned branch delivery rules,
-private address-zone selection and server-side serviceability evaluation.
-Discovery provides public restaurant search, branch choices, effective branch menus,
-bounded filtering/sorting/pagination and optional zone or owned-address serviceability.
-Cart provides one lazy active cart per customer, single-branch lines, authoritative
-effective pricing/availability, totals, explicit replacement and concurrency checks.
-Order and Payment Foundation provides durable order/item/address snapshots, explicit
-order/payment state machines, immutable histories and transactional transition primitives.
-Checkout provides atomic CASH purchases, durable idempotency, authoritative revalidation
-and explicit Cart price reconfirmation for Tayyar-operated delivery.
-Order Operations provides customer order history/details and safe cancellation plus
-OWNER/assigned-STAFF queues and explicit preparation transitions.
-Delivery and Driver Operations provides privileged Driver provisioning/assignment,
-Driver availability and assigned queues, pickup, delivery and atomic CASH collection.
-Card-provider integration and restaurant-operated fulfillment are deferred.
-See [Delivery and Driver Operations API and checkpoint](docs/driver-operations.md).
-See the [current order and delivery lifecycle](docs/order-lifecycle.md) and the [Order Operations API and checkpoint](docs/order-operations.md).
-See [Checkout API and checkpoint](docs/checkout.md).
-See [Notifications API and checkpoint](docs/module-16-notifications.md).
-See [Order and Payment Foundation checkpoint](docs/order-payment-foundation.md).
-See [Cart API and checkpoint](docs/cart.md).
-See [Discovery and Search API and checkpoint](docs/discovery.md).
-See [Delivery Zones API and checkpoint](docs/delivery-zones.md).
-See [Customer Addresses API and checkpoint](docs/addresses.md).
-See [Menu API and checkpoint](docs/menu.md).
-See [Branches API and checkpoint](docs/branches.md).
-See [Restaurants API and checkpoint](docs/restaurants.md).
-See [Identity API and verification](docs/identity.md) and the earlier
-[Foundation checkpoint](docs/foundation.md).
-See [Production hardening and observability](docs/production-hardening.md) for
-logging, probes, management access, metrics, profiles, limits, and shutdown behavior.
-See [Docker and deployment readiness](docs/docker-deployment-readiness.md) for the
-local container workflow and the provider-neutral production deployment contract.
-
-## Tests
-
-Java 21 is required. The Maven wrapper downloads Maven 3.10.3 and dependencies
-on first use. Set `JAVA_HOME` to your JDK and ensure `java` is available on PATH.
+With Java 21 and the Maven wrapper, run from the backend directory:
 
 ```powershell
-cd backend
 .\mvnw.cmd test
 .\mvnw.cmd verify
 ```
 
-`test` runs unit/controller tests without Docker or a personal database.
-`verify` additionally runs `*IT` integration tests against disposable PostgreSQL
-18 containers and builds the application. A running Docker Linux-container engine
-is required. Missing Docker fails the integration gate; tests are not silently skipped.
-Use `verify` for full backend regression coverage.
+On Linux/macOS use `./mvnw`. The verify gate adds real PostgreSQL integration containers and packaging; a running Docker engine is required. From `frontend/` run:
 
-Run `pnpm run lint`, `pnpm test`, and `pnpm run build` from `frontend/` after `pnpm install --frozen-lockfile --ignore-scripts`.
-[GitHub Actions](.github/workflows/ci.yml) runs both suites on pushes and pull requests.
-
-## Run the backend
-
-Provide `DB_PASSWORD` through your shell/IDE secret environment. Defaults are
-`DB_URL=jdbc:postgresql://localhost:5432/tayyar` and `DB_USERNAME=tayyar_app`.
-Do not use `postgres` or another superuser as the application identity.
-See [.env.example](.env.example) for variable names. Spring Boot does **not**
-automatically load `.env` files. Never commit real credentials.
-
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
+```sh
+pnpm run lint
+pnpm test
+pnpm run build
 ```
 
-On macOS/Linux, use `./mvnw` instead of `.\mvnw.cmd`.
+The build includes TypeScript checking. For standalone backend configuration, migrations and safe database roles, see [.env.example](.env.example), [identity](docs/identity.md), [Docker and deployment readiness](docs/docker-deployment-readiness.md) and the [read-only database inspection](docs/database-inspection.sql). Flyway is the sole schema writer, Hibernate validates the schema and the runtime database identity requires no DDL rights.
 
-The compatibility health endpoint is available at `http://localhost:8080/api/v1/health`.
-Infrastructure probes are `/actuator/health/liveness` and
-`/actuator/health/readiness`. Do not route public traffic to other Actuator paths.
-Browser authentication requires HTTPS because the session cookie is Secure by
-default. Use same-origin HTTPS for frontend/API integration. Tests exercise HTTP
-with an explicit cookie harness; they do not require weakening the secure default.
+## Documentation
 
-For an explicit read-only connectivity smoke test against your configured local database:
+| Topic | Reference |
+| --- | --- |
+| Onboarding and catalogue | [Restaurants](docs/restaurants.md), [branches](docs/branches.md), [menu](docs/menu.md), [discovery](docs/discovery.md) |
+| Ordering | [Addresses](docs/addresses.md), [zones](docs/delivery-zones.md), [cart](docs/cart.md), [checkout](docs/checkout.md), [promotions](docs/module-15-promotions.md) |
+| Operations | [Order lifecycle](docs/order-lifecycle.md), [order operations](docs/order-operations.md), [driver operations](docs/driver-operations.md), [administrator operations](docs/module-17-platform-admin-operations.md) |
+| Security | [Identity](docs/identity.md), [staff invitations](docs/staff-invitations.md), [administrator MFA](docs/administrator-mfa.md), [production hardening](docs/production-hardening.md) |
+| Verification and presentation | [Release-candidate review](docs/audit/release-candidate-review.md), [case study](docs/portfolio/case-study.md), [technical interview guide](docs/portfolio/interview-guide.md) |
 
-```powershell
-.\mvnw.cmd -Plocal-db-smoke test
-```
+## Delivery boundary
 
-This opt-in smoke test disables Flyway and Hibernate schema management and is
-excluded from the default suite. It does not replace integration tests.
+Cash checkout and Tayyar-operated delivery are implemented. Integration with card providers, restaurant-operated fulfillment completion, live GPS, geocoded routing and traffic-based ETA remain outside the current product boundary.
 
-## Schema management
-
-Flyway is the sole schema writer. Hibernate uses `ddl-auto=validate`; SQL auto-init
-and Open Session in View are disabled. Normal startup has migrations disabled so
-the application runtime user does not need DDL privileges.
-
-Before the first migration, inspect the target schema and role grants using
-[the read-only audit](docs/database-inspection.sql) and review the findings.
-Do not automatically baseline a nonempty database. Identity supplies
-`V1__create_users_and_roles.sql` and `V2__create_sessions_and_auth_rate_limits.sql`.
-Restaurants adds `V3__create_restaurant_applications_and_memberships.sql`.
-Branches adds `V4__create_branches.sql`.
-Menu adds `V5__create_restaurant_menus.sql`.
-Customer Addresses adds `V6__create_customer_addresses.sql`.
-Delivery Zones adds `V7__create_delivery_zones.sql`.
-Cart adds `V8__create_customer_carts.sql`.
-Order and Payment Foundation adds `V9__create_orders_and_payments.sql`.
-Checkout adds `V10__create_checkout_receipts.sql`.
-Delivery and Driver Operations adds `V11__create_driver_delivery_operations.sql`.
-Reviews and Favorites adds `V12__create_reviews_and_favorites.sql`.
-Promotions adds `V13__create_promotions.sql`.
-Notifications adds `V14__create_notifications.sql`.
-Platform Admin Operations adds `V15__create_admin_operations.sql`.
-Restaurant staff management adds `V16__support_restaurant_staff_memberships.sql`.
-Apply all committed migrations before normal startup. The migration account needs
-schema DDL privileges; the runtime account needs only reviewed application-table
-privileges, including the updates used by authentication-version triggers.
-
-After inspection and when reviewed migrations exist, provide separate
-`DB_MIGRATION_USERNAME` / `DB_MIGRATION_PASSWORD` and run:
-
-```powershell
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=migrate"
-```
-
-The `migrate` profile applies Flyway migrations using the migration account,
-then runs the application with its normal `DB_*` runtime account. Stop this process
-after validation and run normally without the migration credentials. This is a
-local workflow, not the future production deployment procedure.
-
-Do not enable `DB_MIGRATIONS_ENABLED=true` with a production runtime account;
-that switch uses the runtime datasource unless separate Flyway credentials are set.
-Never use Hibernate `create`/`update`, Flyway `clean`, or automatic baselining as a shortcut.
-
-See [Identity notes](docs/identity.md) for API usage, security decisions, results,
-remaining prerequisites, and the changed-file manifest.
-
-## Local Docker environment
-
-Docker Compose runs PostgreSQL 18, a finite Flyway migration job, and the backend. The
-zero-configuration path is documented in **Quick start with Docker** above.
-
-```powershell
-docker compose up --build -d
-docker compose ps --all
-curl.exe http://localhost:8080/actuator/health/liveness
-curl.exe http://localhost:8080/actuator/health/readiness
-docker compose logs -f backend
-docker compose down
-```
-
-`docker compose down` is a normal stop and preserves PostgreSQL data. See the
-[deployment-readiness guide](docs/docker-deployment-readiness.md) for optional overrides,
-troubleshooting, and the destructive reset warning.
+AWS infrastructure definitions and release automation are checked in and tested through mocked plans and CI preflight. Actual commercial production deployment, cloud configuration, protected environments, physical authenticator/email verification, restore and rollback exercises and representative load targets await staging evidence. The approved development retention prototype remains disabled for runtime deletion, archival and redaction; permanent checkout replay is preserved.

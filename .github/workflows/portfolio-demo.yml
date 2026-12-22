@@ -1,0 +1,61 @@
+name: Portfolio demo verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portfolio:
+    name: Isolated Docker demo and portfolio documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: tayyar-portfolio-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install checksum-verified pnpm
+        run: |
+          sh frontend/scripts/install-pnpm.sh "$RUNNER_TEMP/tayyar-pnpm" glibc
+          echo "$RUNNER_TEMP/tayyar-pnpm" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: demo/tools/pnpm-lock.yaml
+      - name: Verify portfolio links, Mermaid rendering and images
+        run: |
+          pnpm --dir demo/tools install --frozen-lockfile --ignore-scripts
+          google-chrome --version
+          node demo/tools/verify.mjs
+      - name: Build and start isolated portfolio services
+        run: |
+          docker info --format '{{.ServerVersion}}'
+          docker compose -f demo/compose.yaml config --quiet
+          docker compose -f demo/compose.yaml up --build --wait --wait-timeout 180
+          docker compose -f demo/compose.yaml ps --all
+          curl --fail --silent --show-error http://127.0.0.1:18081/healthz
+      - name: Verify migrations, seed safety, isolation and 41 HTTP assertions
+        id: demo
+        run: bash demo/verify-stack.sh
+      - name: Verify all four authenticated browser workspaces
+        env:
+          PORTFOLIO_ORDER_ID: ${{ steps.demo.outputs.order_id }}
+        run: |
+          test -n "$PORTFOLIO_ORDER_ID"
+          node demo/tools/verify.mjs
+      - name: Report demo service logs on failure
+        if: failure()
+        run: docker compose -f demo/compose.yaml logs --no-color --tail 200
+      - name: Remove only the disposable CI demo stack
+        if: always()
+        run: |
+          [[ "$COMPOSE_PROJECT_NAME" == tayyar-portfolio-ci-* ]]
+          docker compose -f demo/compose.yaml down --volumes --remove-orphans
