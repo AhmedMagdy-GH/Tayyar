@@ -16,14 +16,22 @@ function Call-Api($Browser, $Method, $Path, $Body = $null, $Expected = 200, $Ext
     $headers = @{} + $Extra
     if ($Browser.Token) { $headers['X-CSRF-TOKEN'] = $Browser.Token }
     $params = @{
-        Uri = "$Base$Path"; Method = $Method; WebSession = $Browser.Session
+        Uri = "$Base$Path"; Method = $Method
         Headers = $headers; SkipHttpErrorCheck = $true; TimeoutSec = 15
+    }
+    # Let Invoke-WebRequest create its own session on the first request.
+    # This works before the web cmdlet's implementation types are loaded.
+    if ($Browser.Session) {
+        $params.WebSession = $Browser.Session
+    } else {
+        $params.SessionVariable = 'newSession'
     }
     if ($null -ne $Body) {
         $params.Body = ConvertTo-Json $Body -Depth 8 -Compress
         $params.ContentType = 'application/json'
     }
     $response = Invoke-WebRequest @params
+    if (-not $Browser.Session) { $Browser.Session = $newSession }
     if ([int]$response.StatusCode -ne $Expected) {
         throw "$Method $Path expected $Expected, got $($response.StatusCode)"
     }
@@ -32,7 +40,7 @@ function Call-Api($Browser, $Method, $Path, $Body = $null, $Expected = 200, $Ext
 }
 
 function Sign-In($Email, $Role, $ExpectedId) {
-    $browser = @{ Session = [Microsoft.PowerShell.Commands.WebRequestSession]::new(); Token = $null }
+    $browser = @{ Session = $null; Token = $null }
     $browser.Token = (Call-Api $browser GET '/auth/csrf').token
     $null = Call-Api $browser POST '/auth/session' @{ email = $Email; password = $password } 204
     $browser.Token = (Call-Api $browser GET '/auth/csrf').token
