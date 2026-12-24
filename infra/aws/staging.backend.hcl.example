@@ -1,5 +1,0 @@
-bucket       = "replace-with-approved-staging-state-bucket"
-key          = "tayyar/staging/platform.tfstate"
-region       = "eu-central-1"
-encrypt      = true
-use_lockfile = true

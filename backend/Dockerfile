@@ -33,8 +33,6 @@ COPY --from=builder --chown=root:tayyar --chmod=0440 /workspace/app.jar ./app.ja
 COPY --from=builder --chown=root:tayyar --chmod=0440 /workspace/health-probe/HealthProbe.class \
     ./health-probe/HealthProbe.class
 
-ADD --checksum=sha256:90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b --chown=root:tayyar --chmod=0444 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /opt/tayyar/rds-global-bundle.pem
-
 VOLUME ["/tmp"]
 ENV SPRING_PROFILES_ACTIVE=production
 EXPOSE 8080

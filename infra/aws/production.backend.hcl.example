@@ -1,5 +1,0 @@
-bucket       = "replace-with-approved-production-state-bucket"
-key          = "tayyar/production/platform.tfstate"
-region       = "eu-central-1"
-encrypt      = true
-use_lockfile = true
