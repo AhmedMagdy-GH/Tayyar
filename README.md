@@ -4,34 +4,30 @@
 
 Tayyar connects customers, restaurant teams, drivers, and platform administrators. Its Spring Boot modular monolith and React interface share one PostgreSQL model for pricing, order progress, dispatch, and collectible cash.
 
+**[Read the Engineering Handbook (PDF)](docs/Tayyar-Software-Engineering-Handbook.pdf)** · [Run the Docker demo](#run-the-demo) · [Explore the architecture](#system-architecture) · [Browse the documentation](https://ahmedmagdy-gh.github.io/Tayyar/)
+
+[![Application CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml)
+[![Docker demo verification](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/portfolio-demo.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/portfolio-demo.yml)
+[![Container verification](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/container-verification.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/container-verification.yml)
 [![Java 21](https://img.shields.io/badge/Java-21-B45309)](backend/pom.xml)
 [![Spring Boot 4.1](https://img.shields.io/badge/Spring_Boot-4.1-166534)](backend/pom.xml)
 [![React 19 and TypeScript](https://img.shields.io/badge/React_19-TypeScript-1D4ED8)](frontend/package.json)
 [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-1E3A8A)](demo/compose.yaml)
-[![CI on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml)
-[![Docker demo on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/portfolio-demo.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/portfolio-demo.yml)
 
-**[Read the Engineering Handbook (PDF)](docs/Tayyar-Software-Engineering-Handbook.pdf)** · [Start the Docker demo](#run-the-demo) · [Explore the architecture](#system-architecture) · [View acceptance evidence](docs/qa/mvp-acceptance.md)
-
-[![Tayyar customer workspace with synthetic restaurants and menu discovery](docs/portfolio/screenshots/customer.png)](docs/portfolio/screenshots/customer.png)
+[![Tayyar cover showing the customer workspace and its synthetic restaurant catalogue](docs/portfolio/assets/tayyar-cover.webp)](docs/portfolio/screenshots/customer.png)
 
 ## Four connected workspaces
 
-| Workspace | What you can do |
+![Tayyar workspace previews showing customer discovery, the restaurant order queue, the driver's delivery controls, and administrator order support](docs/portfolio/assets/workspace-gallery.webp)
+
+| Workspace screenshot | What you can do |
 | --- | --- |
-| **Customer** | Discover menus and branches, confirm a cash quote, place or cancel eligible orders, track progress, save favorites, and review completed purchases. |
-| **Restaurant** | Manage the catalogue, branch prices, schedules, and staff access. Operators work the order queue within their granted branch scope. |
-| **Driver** | Set availability, open an assigned delivery, confirm pickup, record cash collection, and view a completion receipt. |
-| **Administrator** | Review restaurant applications, manage operational access, assign drivers, and resolve eligible order or delivery exceptions. |
+| **[Customer](docs/portfolio/screenshots/customer.png)** | Discover menus and branches, confirm a cash quote, place or cancel eligible orders, track progress, save favorites, and review completed purchases. |
+| **[Restaurant](docs/portfolio/screenshots/restaurant.png)** | Manage the catalogue, branch prices, schedules, and staff access. Operators work the order queue within their granted branch scope. |
+| **[Driver](docs/portfolio/screenshots/driver.png)** | Set availability, open an assigned delivery, confirm pickup, record cash collection, and view a completion receipt. |
+| **[Administrator](docs/portfolio/screenshots/administrator.png)** | Review restaurant applications, manage operational access, assign drivers, and resolve eligible order or delivery exceptions. |
 
-<table>
-<tr>
-<td width="50%"><strong>Restaurant operations</strong><br><a href="docs/portfolio/screenshots/restaurant.png"><img src="docs/portfolio/screenshots/restaurant.png" alt="Restaurant order queue and purchased items"></a></td>
-<td width="50%"><strong>Administrator support</strong><br><a href="docs/portfolio/screenshots/administrator.png"><img src="docs/portfolio/screenshots/administrator.png" alt="Administrator order support and collectible cash"></a></td>
-</tr>
-</table>
-
-[Mobile driver workspace](docs/portfolio/screenshots/driver.png) · [Delivered order and cash receipt](docs/portfolio/screenshots/customer-order.png). All screenshots use fictional data.
+All screenshots use synthetic data. See a [delivered order and cash receipt](docs/portfolio/screenshots/customer-order.png).
 
 ## System architecture
 
@@ -63,20 +59,22 @@ flowchart TB
 
 ## Verified results
 
-| Verification at the merged MVP milestone | Result |
+| Verification | Result |
 | --- | --- |
-| [Application CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510099737) | 154 frontend tests and 330 backend tests, including 261 PostgreSQL Testcontainers tests. Frontend lint, type checking, and production build passed. |
-| [Docker demo](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510099630) | 41 HTTP assertions, four authenticated workspaces, 25 successful migrations, and repeat-safe synthetic seeding. |
-| [Milestone security evidence](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510181243) | Lockfile and both runtime image gates passed at HIGH/CRITICAL. [Both builder image gates](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51503135635) passed on the identical approved PR tree. |
+| [Application CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51542559368) | 154 frontend tests and 330 backend tests, including 261 PostgreSQL Testcontainers tests. Frontend lint, type checking, and production build passed. |
+| [Docker demo](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51553247978) | 41 HTTP assertions, four authenticated workspaces, 25 successful migrations, and repeat-safe synthetic seeding. |
+| [Container security](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51542559686) | Zero HIGH or CRITICAL findings in the frontend and backend runtime and builder images at the recorded revision. The lockfile scan and restricted-runtime smoke checks also passed. |
 | [Browser acceptance](docs/qa/mvp-acceptance.md) | 780 route and viewport checks passed on the recorded candidate across Chrome, Edge, and Firefox. Targeted checks verified the final queue change. |
 
 The evidence above is tied to recorded revisions. Application CI, the Docker demo, and [container verification](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/container-verification.yml) are the active checks. GitHub Pages serves static documentation, and the application runs locally with synthetic data. The former AWS deployment design remains in Git history.
 
 ## Run the demo
 
-Use Git, Docker with Linux containers, Compose v2, and BuildKit. From the repository root:
+Use Git, Docker with Linux containers, Compose v2, and BuildKit.
 
 ```sh
+git clone https://github.com/AhmedMagdy-GH/Tayyar.git
+cd Tayyar
 docker compose -f demo/compose.yaml up --build --wait
 ```
 
