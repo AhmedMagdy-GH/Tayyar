@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 550" role="img" aria-labelledby="diagram-title diagram-description">
+  <title id="diagram-title">Tayyar system architecture</title>
+  <desc id="diagram-description">The React browser client serves four workspaces. It sends same-origin HTTP through the NGINX gateway to the Spring Boot REST API. The backend uses JDBC and JPA to access PostgreSQL. An independent Flyway task applies migrations with its own database role.</desc>
+  <rect x="1" y="1" width="918" height="548" rx="20" fill="#fff6f0" stroke="#cf9b8e" stroke-width="2"/>
+  <g font-family="Arial, sans-serif">
+    <g fill="#fffdfb" stroke="#cd9a8a" stroke-width="2">
+      <rect x="49" y="99" width="443" height="81" rx="10"/>
+      <rect x="49" y="222" width="443" height="65" rx="10"/>
+      <rect x="49" y="329" width="443" height="65" rx="10"/>
+      <rect x="49" y="436" width="443" height="65" rx="10"/>
+      <rect x="603" y="329" width="268" height="65" rx="10"/>
+    </g>
+    <g fill="none" stroke="#a34a36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M75 183 V217 M69 211 L75 217 L81 211"/>
+      <path d="M75 290 V324 M69 318 L75 324 L81 318"/>
+      <path d="M75 397 V431 M69 425 L75 431 L81 425"/>
+      <path d="M737 398 V469 H496" stroke-dasharray="6 5"/>
+      <path d="M502 463 L496 469 L502 475"/>
+    </g>
+    <g fill="#44251f" font-size="24" font-weight="700">
+      <text x="49" y="60" font-size="29">How Tayyar runs</text>
+      <text x="70" y="133">React and TypeScript</text>
+      <text x="70" y="262">NGINX gateway</text>
+      <text x="70" y="369">Spring Boot modular monolith</text>
+      <text x="70" y="476">PostgreSQL</text>
+      <text x="624" y="369">Flyway migration task</text>
+    </g>
+    <g fill="#753727" font-size="17">
+      <text x="70" y="159">Customer · Restaurant · Driver · Administrator</text>
+      <text x="91" y="207">Same-origin HTTP</text>
+      <text x="91" y="314">REST API</text>
+      <text x="91" y="421">JDBC and JPA</text>
+      <text x="532" y="452">Separate migration role</text>
+    </g>
+  </g>
+</svg>
