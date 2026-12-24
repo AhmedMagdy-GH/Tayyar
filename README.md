@@ -33,6 +33,20 @@ All screenshots use synthetic data. See a [delivered order and cash receipt](doc
 
 ![Tayyar architecture. Four workspaces use a React client, which sends same-origin HTTP through NGINX to the Spring Boot REST API. The backend uses JDBC and JPA against PostgreSQL. Flyway applies migrations with a separate role.](docs/portfolio/assets/system-architecture.svg)
 
+<details>
+<summary>Mermaid source for the architecture overview</summary>
+
+```mermaid
+flowchart TB
+    U["Four actor workspaces"] --> W["React and TypeScript"]
+    W -->|"Same-origin HTTP"| G["Demo NGINX gateway"]
+    G -->|"REST API"| A["Spring Boot modular monolith"]
+    A -->|"JDBC and JPA"| D[("PostgreSQL")]
+    F["Flyway migration task"] --> D
+```
+
+</details>
+
 | Layer | Stack |
 | --- | --- |
 | Frontend | React, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod |

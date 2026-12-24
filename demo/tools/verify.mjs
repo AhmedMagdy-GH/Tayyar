@@ -23,6 +23,7 @@ const documents = [
   handbook,
 ]
 const screenshots = new Set()
+const readmeVisuals = new Set()
 const diagrams = []
 let localLinks = 0
 for (const file of documents) {
@@ -46,6 +47,9 @@ for (const file of documents) {
     }
     localLinks++
     if (extname(target) === '.png') screenshots.add(target)
+    if (file === 'README.md' && ['.svg', '.webp'].includes(extname(target))) {
+      readmeVisuals.add(target)
+    }
   }
   for (const [_, code] of markdown.matchAll(/^\x60{3}mermaid\s*\n([\s\S]*?)^\x60{3}\s*$/gm)) {
     diagrams.push({ file, code })
@@ -54,6 +58,7 @@ for (const file of documents) {
 assert(diagrams.filter(({ file }) => portfolioDocuments.includes(file)).length >= 8, 'Expected all eight portfolio Mermaid diagrams')
 assert(diagrams.filter(({ file }) => file === handbook).length >= 25, 'Expected all handbook diagrams')
 assert.equal(screenshots.size, 5, 'Expected the five portfolio screenshots')
+assert.equal(readmeVisuals.size, 3, 'Expected the architecture diagram, cover and workspace gallery')
 console.log(`PASS ${localLinks} relative documentation links across ${documents.length} Markdown files`)
 
 // Serve the pinned Mermaid browser bundle over a private ephemeral loopback port.
@@ -96,6 +101,16 @@ try {
     const dimensions = await docsPage.locator('img').evaluate(img => [img.naturalWidth, img.naturalHeight])
     assert(dimensions.every(size => size >= 400), 'Invalid screenshot: ' + screenshot)
     console.log(`PASS screenshot decoded ${screenshot.split(sep).at(-1)} (${dimensions.join('×')})`)
+  }
+  for (const asset of readmeVisuals) {
+    const isSvg = extname(asset) === '.svg'
+    await docsPage.goto(pathToFileURL(asset).href)
+    const dimensions = await docsPage.locator(isSvg ? 'svg' : 'img').evaluate(image =>
+      image instanceof SVGSVGElement
+        ? [image.viewBox.baseVal.width, image.viewBox.baseVal.height]
+        : [image.naturalWidth, image.naturalHeight])
+    assert(dimensions.every(size => size >= 400), 'Invalid README visual: ' + asset)
+    console.log(`PASS README visual decoded ${asset.split(sep).at(-1)} (${dimensions.join('×')})`)
   }
   await docsPage.close()
 
