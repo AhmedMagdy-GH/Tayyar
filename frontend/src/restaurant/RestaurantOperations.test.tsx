@@ -32,7 +32,9 @@ afterEach(() => { vi.useRealTimers(); window.localStorage.clear(); vi.restoreAll
 
 it('denies anonymous and Customer accounts', async () => {
   const anonymous = testClient(); anonymous.setQueryData(queryKeys.currentUser, null)
-  const first = renderApp(<App />, anonymous, ['/restaurant'])
+  // Settle the lazy workspace before checking the guest redirect.
+  await import('./RestaurantApp')
+  const first = await act(async () => renderApp(<App />, anonymous, ['/restaurant']))
   expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
   first.unmount()
   const customer = client({ ...owner, roles: ['CUSTOMER'] }, [])
