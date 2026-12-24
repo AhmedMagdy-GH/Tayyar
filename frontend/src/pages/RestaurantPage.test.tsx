@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
+import { addressApi } from '../api/addresses'
 import { ApiError } from '../api/client'
 import { cartApi } from '../api/cart'
 import { discoveryApi, MenuVersionChanged } from '../api/discovery'
@@ -15,9 +16,9 @@ const branch: Branch = { id: 'b2', name: 'Maadi', addressLine1: 'Road 9', city: 
 const menu: Menu = { id: 'm2', branchId: 'b2', name: 'Menu', currency: 'EGP', version: 3, categories: { items: [{ id: 'cat', name: 'Popular', description: '', items: { items: [{ id: 'i2', name: 'New Burger', description: 'Fresh', effectivePrice: 120, effectiveAvailability: true }], page: 0, size: 100, total: 1 } }], page: 0, size: 100, total: 1 } }
 const oldCart: Cart = { id: 'c1', branch: { id: 'b1', restaurantId: 'r1', name: 'Zamalek', restaurantName: 'Old Place', state: 'ACTIVE', openNow: true }, items: [{ id: 'l1', menuItemId: 'i1', name: 'Old item', quantity: 1, acknowledgedUnitPrice: 90, currentUnitPrice: 90, priceChanged: false, currentlyAvailable: true, lineSubtotal: 90, version: 1 }], merchandiseSubtotal: 90, currency: 'EGP', version: 6 }
 
-function setup(branches: Branch[] = [branch], menuPage: Menu = menu) {
+function setup(branches: Branch[] = [branch], menuPage: Menu = menu, account = user) {
   const client = testClient()
-  client.setQueryData(queryKeys.currentUser, user)
+  client.setQueryData(queryKeys.currentUser, account)
   client.setQueryData(queryKeys.cart, oldCart)
   client.setQueryData(queryKeys.addresses, { items: [], page: 0, size: 100, total: 0 })
   client.setQueryData(['restaurant', 'r2'], restaurant)
@@ -27,6 +28,21 @@ function setup(branches: Branch[] = [branch], menuPage: Menu = menu) {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+it('lets an operations-only account browse without loading or exposing customer controls', () => {
+  const addresses = vi.spyOn(addressApi, 'list')
+  const cart = vi.spyOn(cartApi, 'get')
+  setup([branch], menu, { ...user, roles: ['ADMIN'] })
+
+  expect(screen.getByRole('heading', { name: 'New Burger' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add New Burger to cart' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Saved delivery address' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /cart with/i })).not.toBeInTheDocument()
+  expect(addresses).not.toHaveBeenCalled()
+  expect(cart).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }))
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+})
 
 it('requires explicit confirmation before replacing a cross-branch cart', async () => {
   vi.spyOn(cartApi, 'add').mockRejectedValue(new ApiError('Cart belongs to another branch; explicitly replace it to continue', 409, { code: 'CONFLICT', message: 'Cart belongs to another branch; explicitly replace it to continue' }))

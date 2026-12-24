@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { CurrentUser, Favorite } from '../api/contracts'
 import { favoriteApi } from '../api/favorites'
@@ -23,7 +23,7 @@ afterEach(() => vi.restoreAllMocks())
 it('renders the server favorites list and removes a favorite', async () => {
   vi.spyOn(favoriteApi, 'list').mockResolvedValue({ items: [favorite], page: 0, size: 12, total: 1 })
   const remove = vi.spyOn(favoriteApi, 'remove').mockResolvedValue()
-  renderApp(<FavoritesPage />, client(), ['/favorites'])
+  await act(async () => { renderApp(<FavoritesPage />, client(), ['/favorites']) })
   expect(await screen.findByRole('heading', { name: 'Tayyar Grill' })).toBeInTheDocument()
   expect(screen.getByText('Egyptian comfort food')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Remove Tayyar Grill from favorites' }))

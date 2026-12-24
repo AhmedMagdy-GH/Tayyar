@@ -23,10 +23,11 @@ export function HomePage() {
   const [zoneId, setZoneId] = useState('')
   const deferredSearch = useDeferredValue(search.trim())
   const session = useCurrentUser()
-  const addresses = useAddresses(Boolean(session.data))
-  const defaultAddressId = addresses.data?.items.find((address) => address.isDefault)?.id
+  const customer = session.data?.roles.includes('CUSTOMER') ?? false
+  const addresses = useAddresses(customer)
+  const defaultAddressId = customer ? addresses.data?.items.find((address) => address.isDefault)?.id : undefined
 
-  const zoneOptions = useDeliveryZones(!demo && !session.data)
+  const zoneOptions = useDeliveryZones(!demo && !customer)
   const restaurantsQuery = useInfiniteQuery({
     queryKey: ['restaurants', deferredSearch, zoneId, defaultAddressId],
     queryFn: ({ pageParam }) => discoveryApi.restaurants({ page: pageParam, query: deferredSearch, addressId: defaultAddressId, zoneId: defaultAddressId ? undefined : (zoneId || undefined) }),

@@ -49,7 +49,7 @@
 .menu-card__copy p { display: -webkit-box; overflow: hidden; margin: 0 0 10px; color: var(--muted); font-size: 9px; line-height: 1.55; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .menu-card__copy strong { margin-top: auto; font-size: 11px; }
 .menu-card__visual { position: relative; min-width: 0; }
-.menu-card__visual .food-art { border-radius: 13px; }
+.menu-card__visual .food-art { border-radius: 13px; pointer-events: none; }
 .menu-card__visual .food-art__emoji { font-size: 57px; }
 .add-button, .quantity-control { position: absolute; right: 7px; bottom: 7px; box-shadow: 0 5px 16px rgba(41,32,24,.15); }
 .add-button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: white; color: var(--primary); }

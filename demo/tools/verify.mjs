@@ -123,8 +123,32 @@ try {
         assert.equal(view.status(), 200)
         await page.getByText(expected, { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 })
         if (role === 'customer') {
+          const add = page.getByRole('button', { name: 'Add Garden Chicken Bowl to cart' })
+          await add.click()
+          const increase = page.getByRole('button', { name: 'Increase Garden Chicken Bowl quantity' })
+          const decrease = page.getByRole('button', { name: 'Decrease Garden Chicken Bowl quantity' })
+          await increase.click()
+          await page.locator('[aria-label="Garden Chicken Bowl quantity 2"]').waitFor()
+          await decrease.click()
+          await page.locator('[aria-label="Garden Chicken Bowl quantity 1"]').waitFor()
+          await decrease.click()
+          await add.waitFor()
+          console.log('PASS restaurant menu pointer controls add, increment, decrement and remove')
           await page.goto(origin + '/orders/' + order)
           await page.getByText('Garden Chicken Bowl', { exact: false }).first().waitFor({ state: 'visible' })
+        }
+        if (role === 'admin') {
+          await page.goto(origin + '/admin/applications/d0000000-0000-4000-8000-000000000101')
+          await page.getByRole('heading', { name: 'Decision history' }).waitFor()
+          for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 900 })
+            const layout = await page.locator('.admin-page-header > div').evaluate(el => ({
+              display: getComputedStyle(el).display,
+              overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            }))
+            assert.equal(layout.display, 'block', 'The description must not be an action row')
+            assert.ok(layout.overflow <= 2, `Application detail overflows at ${width}px`)
+          }
         }
         console.log(`PASS authenticated browser workspace: ${role}`)
       } finally {

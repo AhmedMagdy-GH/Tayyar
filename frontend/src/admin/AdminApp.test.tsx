@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { App } from '../app/App'
 import { adminApi } from '../api/admin'
@@ -31,7 +31,10 @@ afterEach(() => vi.restoreAllMocks())
 function client(roles = ['ADMIN']) { const value = testClient(); value.setQueryData(queryKeys.currentUser, { ...admin, roles }); return value }
 
 it('permits Admin and denies every other account family', async () => {
-  renderApp(<App />, client(), ['/admin']); expect(await screen.findByRole('heading', { name: 'Admin overview' })).toBeInTheDocument()
+  // Load the workspace before starting the role assertions in a cold test worker.
+  await import('./AdminApp')
+  await act(async () => { renderApp(<App />, client(), ['/admin']) })
+  expect(await screen.findByRole('heading', { name: 'Admin overview' })).toBeInTheDocument()
   for (const roles of [['CUSTOMER'], ['RESTAURANT_OWNER'], ['RESTAURANT_STAFF'], ['DRIVER']]) { const view = renderApp(<App />, client(roles), ['/admin']); expect(await screen.findByRole('heading', { name: /Your favorites/i })).toBeInTheDocument(); view.unmount() }
   const anonymous = testClient(); anonymous.setQueryData(queryKeys.currentUser, null); renderApp(<App />, anonymous, ['/admin']); expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
 })

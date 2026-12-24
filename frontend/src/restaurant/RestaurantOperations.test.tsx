@@ -32,7 +32,9 @@ afterEach(() => { vi.useRealTimers(); window.localStorage.clear(); vi.restoreAll
 
 it('denies anonymous and Customer accounts', async () => {
   const anonymous = testClient(); anonymous.setQueryData(queryKeys.currentUser, null)
-  const first = renderApp(<App />, anonymous, ['/restaurant'])
+  // Settle the lazy workspace before checking the guest redirect.
+  await import('./RestaurantApp')
+  const first = await act(async () => renderApp(<App />, anonymous, ['/restaurant']))
   expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
   first.unmount()
   const customer = client({ ...owner, roles: ['CUSTOMER'] }, [])
@@ -52,6 +54,10 @@ it('limits Staff navigation and branch choices to server context', async () => {
   renderApp(<App />, client(staffUser, staffContext), ['/restaurant/orders'])
   expect(await screen.findByRole('heading', { name: 'Order queue' })).toBeInTheDocument()
   expect(screen.getByRole('option', { name: 'Maadi' })).toBeInTheDocument()
+  const statuses = within(screen.getByRole('combobox', { name: 'Status' })).getAllByRole('option')
+  expect(statuses.map((option) => option.textContent)).toEqual([
+    'All active states', 'PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP',
+  ])
   expect(screen.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Menu' })).not.toBeInTheDocument()
 })

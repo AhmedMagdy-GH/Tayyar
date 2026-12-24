@@ -26,9 +26,10 @@ type Props = {
 export function AppHeader({ demo = false, zones = [], zoneId, zonePaging, onZoneChange, search, onSearch, searchPlaceholder = 'Search restaurants, dishes, or cuisines' }: Props) {
   const session = useCurrentUser()
   const authenticated = Boolean(session.data)
-  const addresses = useAddresses(authenticated)
-  const cart = useCart(authenticated)
-  const unread = useUnreadNotifications(authenticated)
+  const customer = session.data?.roles.includes('CUSTOMER') ?? false
+  const addresses = useAddresses(customer)
+  const cart = useCart(customer)
+  const unread = useUnreadNotifications(customer)
   const defaultAddress = addresses.data?.items.find((address) => address.isDefault)
   const [openNavigation, setOpenNavigation] = useState<'desktop' | 'mobile' | null>(null)
   const disclosureId = useId()
@@ -67,7 +68,7 @@ export function AppHeader({ demo = false, zones = [], zoneId, zonePaging, onZone
     <div className="shell app-header__inner" onKeyDown={handleNavigationKeyboard}>
       <BrandLogo demo={demo} />
       <div className="address-picker"><MapPin size={18} aria-hidden="true" />
-        {authenticated ? <label><span>Deliver to</span><select aria-label="Saved delivery address" value={defaultAddress?.id ?? ''} onChange={(event) => { const selected = addresses.data?.items.find((entry) => entry.id === event.target.value); if (selected && !selected.isDefault) defaultMutation.mutate({ id: selected.id, version: selected.version }) }} disabled={addresses.isPending || defaultMutation.isPending}><option value="">{addresses.isPending ? 'Loading addresses…' : 'Choose saved address'}</option>{addresses.data?.items.map((address) => <option key={address.id} value={address.id}>{address.profile.label} · {address.profile.city}</option>)}</select></label>
+        {customer ? <label><span>Deliver to</span><select aria-label="Saved delivery address" value={defaultAddress?.id ?? ''} onChange={(event) => { const selected = addresses.data?.items.find((entry) => entry.id === event.target.value); if (selected && !selected.isDefault) defaultMutation.mutate({ id: selected.id, version: selected.version }) }} disabled={addresses.isPending || defaultMutation.isPending}><option value="">{addresses.isPending ? 'Loading addresses…' : 'Choose saved address'}</option>{addresses.data?.items.map((address) => <option key={address.id} value={address.id}>{address.profile.label} · {address.profile.city}</option>)}</select></label>
           : <div>
             <label><span>Deliver to</span><select aria-label="Delivery area" value={zoneId ?? ''} onChange={(event) => onZoneChange?.(event.target.value)} disabled={!onZoneChange}><option value="">Choose delivery area</option>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}, {zone.cityName}</option>)}</select></label>
             <ZonePagingButton paging={zonePaging} />
@@ -76,10 +77,10 @@ export function AppHeader({ demo = false, zones = [], zoneId, zonePaging, onZone
       {onSearch && <label className="header-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Search restaurants</span><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={searchPlaceholder} /></label>}
       <nav className="header-actions" aria-label="Account shortcuts">
         {session.isPending ? <span className="header-session-loading" role="status">Checking session…</span> : session.isError ? <button className="header-session-error" type="button" onClick={() => void session.refetch()}>Session unavailable · retry</button> : authenticated ? <>
-          <Link className="icon-button header-actions__secondary" to="/favorites" aria-label="Favorites" title="Favorites"><Heart size={19} /></Link>
+          {customer && <><Link className="icon-button header-actions__secondary" to="/favorites" aria-label="Favorites" title="Favorites"><Heart size={19} /></Link>
           <Link className="notification-link" to="/notifications" aria-label={`Notifications${unread.data?.total ? `, ${unread.data.total} unread` : ''}`}><Bell size={18} />{Boolean(unread.data?.total) && <span>{unread.data!.total > 99 ? '99+' : unread.data!.total}</span>}</Link>
           <Link className="header-orders" to="/orders"><ShoppingBag size={18} /> Orders</Link>
-          <Link className="cart-pill" to="/cart" aria-label={`Cart with ${cartCount} items`}><ShoppingBag size={18} /> Cart{cartCount ? ` (${cartCount})` : ''}</Link>
+          <Link className="cart-pill" to="/cart" aria-label={`Cart with ${cartCount} items`}><ShoppingBag size={18} /> Cart{cartCount ? ` (${cartCount})` : ''}</Link></>}
           <div className="account-menu-wrap">
             <button
               ref={desktopTrigger}
@@ -95,9 +96,9 @@ export function AppHeader({ demo = false, zones = [], zoneId, zonePaging, onZone
             {openNavigation === 'desktop' && (
               <div id={disclosureId} className="account-menu">
                 <div><strong>{session.data?.fullName}</strong><span>{session.data?.email}</span></div>
-                <Link to="/account" onClick={closeNavigation}><UserRound size={16} /> Account</Link>
+                {customer && <><Link to="/account" onClick={closeNavigation}><UserRound size={16} /> Account</Link>
                 <Link to="/favorites" onClick={closeNavigation}><Heart size={16} /> Favorites</Link>
-                <Link to="/addresses" onClick={closeNavigation}><MapPin size={16} /> Saved addresses</Link>
+                <Link to="/addresses" onClick={closeNavigation}><MapPin size={16} /> Saved addresses</Link></>}
                 <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
                   <LogOut size={16} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
                 </button>
@@ -122,7 +123,7 @@ export function AppHeader({ demo = false, zones = [], zoneId, zonePaging, onZone
           {authenticated ? (
             <>
               <div><strong>{session.data?.fullName}</strong><span>{session.data?.email}</span></div>
-              <Link to="/account" onClick={closeNavigation}><UserRound size={16} /> Account</Link>
+              {customer && <><Link to="/account" onClick={closeNavigation}><UserRound size={16} /> Account</Link>
               <Link to="/orders" onClick={closeNavigation}><ShoppingBag size={16} /> Orders</Link>
               <Link to="/favorites" onClick={closeNavigation}><Heart size={16} /> Favorites</Link>
               <Link to="/notifications" onClick={closeNavigation}>
@@ -131,7 +132,7 @@ export function AppHeader({ demo = false, zones = [], zoneId, zonePaging, onZone
               <Link to="/cart" onClick={closeNavigation}>
                 <ShoppingBag size={16} /> Cart{cartCount ? ` (${cartCount})` : ''}
               </Link>
-              <Link to="/addresses" onClick={closeNavigation}><MapPin size={16} /> Saved addresses</Link>
+              <Link to="/addresses" onClick={closeNavigation}><MapPin size={16} /> Saved addresses</Link></>}
               <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
                 <LogOut size={16} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
               </button>
