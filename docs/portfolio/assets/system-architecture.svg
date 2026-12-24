@@ -23,7 +23,7 @@
       <text x="70" y="262">NGINX gateway</text>
       <text x="70" y="369">Spring Boot modular monolith</text>
       <text x="70" y="476">PostgreSQL</text>
-      <text x="624" y="369">Flyway migration task</text>
+      <text x="624" y="369">Flyway migrations</text>
     </g>
     <g fill="#753727" font-size="17">
       <text x="70" y="159">Customer · Restaurant · Driver · Administrator</text>
