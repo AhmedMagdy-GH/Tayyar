@@ -4,7 +4,7 @@ The React application serves customers, restaurant teams, drivers, and platform 
 
 ## Run locally
 
-Use Node.js 24 and [pnpm 12.29.0](https://github.com/pnpm/pnpm/releases/tag/v12.29.0). Install the standalone release for your platform and place its executable on PATH. Start the backend using the [repository quick start](../README.md#quick-start-with-docker).
+Use Node.js 24 and [pnpm 12.29.0](https://github.com/pnpm/pnpm/releases/tag/v12.29.0). Install the standalone release for your platform and place its executable on PATH. Start the backend using the [developer Compose instructions](../docs/docker-deployment-readiness.md).
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts

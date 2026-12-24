@@ -1,6 +1,6 @@
 # Backend test audit
 
-Audited commit 691c39985d4a8aad597256092204764ac794e04a. [Batch ledger](backend-test-deep-progress.md) records file-level inspection. This report assesses assertion strength and test design. [Verification](verification.md) records which suites ran.
+Audited commit 691c39985d4a8aad597256092204764ac794e04a. [Batch ledger](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/backend-test-deep-progress.md) records file-level inspection. This report assesses assertion strength and test design. [Verification](verification.md) records which suites ran.
 
 ## Assessment
 

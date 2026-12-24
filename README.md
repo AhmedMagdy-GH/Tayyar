@@ -1,147 +1,98 @@
-# Tayyar · Food delivery marketplace
+# Tayyar
 
+**A food-delivery marketplace that takes a cash order from discovery to settlement.**
+
+Tayyar connects customers, restaurant teams, drivers, and platform administrators. Its Spring Boot modular monolith and React interface share one PostgreSQL model for pricing, order progress, dispatch, and collectible cash.
+
+[![Java 21](https://img.shields.io/badge/Java-21-B45309)](backend/pom.xml)
+[![Spring Boot 4.1](https://img.shields.io/badge/Spring_Boot-4.1-166534)](backend/pom.xml)
+[![React 19 and TypeScript](https://img.shields.io/badge/React_19-TypeScript-1D4ED8)](frontend/package.json)
+[![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-1E3A8A)](demo/compose.yaml)
 [![CI on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/ci.yml)
-[![Release preflight on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/aws-release-preflight.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/aws-release-preflight.yml)
+[![Docker demo on main](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/portfolio-demo.yml/badge.svg?branch=main)](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/portfolio-demo.yml)
 
-Tayyar is a full-stack marketplace connecting customers, restaurant teams, delivery drivers and platform administrators. Its Java/Spring Boot modular monolith and React/TypeScript frontend support a complete cash-on-delivery order lifecycle, with server-authoritative pricing, tenant-scoped authorization, permanent checkout idempotency and auditable financial transitions.
+**[Read the Engineering Handbook (PDF)](docs/Tayyar-Software-Engineering-Handbook.pdf)** · [Start the Docker demo](#run-the-demo) · [Explore the architecture](#system-architecture) · [View acceptance evidence](docs/qa/mvp-acceptance.md)
 
-[Architecture](docs/portfolio/architecture.md) · [ERD](docs/portfolio/data-model.md) · [Interaction sequences](docs/portfolio/sequences.md) · [Local demo](demo/README.md) · [Engineering evidence](docs/portfolio/verification.md) · [Case study](docs/portfolio/case-study.md) · [Interview guide](docs/portfolio/interview-guide.md)
-
-## Engineering highlights
-
-- **330 backend and 153 frontend tests** passed at the verified engineering milestone, including real PostgreSQL Testcontainers.
-- **Zero HIGH/CRITICAL vulnerabilities** across four scanned application build and runtime images at the approved revision.
-- **33.7% smaller initial JavaScript entry** (559.33 → 371.11 kB).
-- **96% lower staff/branch assignment-control upper bound** (10,000 → 400) while enabling navigation beyond the original first page.
-
-See [measurement details and CI evidence](docs/portfolio/verification.md).
+[![Tayyar customer workspace with synthetic restaurants and menu discovery](docs/portfolio/screenshots/customer.png)](docs/portfolio/screenshots/customer.png)
 
 ## Four connected workspaces
 
-| Workspace | Implemented capabilities |
+| Workspace | What you can do |
 | --- | --- |
-| Customer | Discover restaurants, configure address, choose branch and menu items, confirm a cash quote, place/track/cancel orders, reviews, favorites and notifications |
-| Restaurant | Owner and scoped staff access, restaurant onboarding, menu, branch prices and operational schedules, order acceptance and preparation |
-| Driver | Availability, assigned deliveries, pickup, cash collection, delivery completion and private completion receipt |
-| Administrator | User and restaurant operations, application reviews, delivery assignment and recovery, order support and financial history |
+| **Customer** | Discover menus and branches, confirm a cash quote, place or cancel eligible orders, track progress, save favorites, and review completed purchases. |
+| **Restaurant** | Manage the catalogue, branch prices, schedules, and staff access. Operators work the order queue within their granted branch scope. |
+| **Driver** | Set availability, open an assigned delivery, confirm pickup, record cash collection, and view a completion receipt. |
+| **Administrator** | Review restaurant applications, manage operational access, assign drivers, and resolve eligible order or delivery exceptions. |
 
 <table>
 <tr>
-<td width="50%"><strong>Customer catalogue</strong><br><a href="docs/portfolio/screenshots/customer.png"><img src="docs/portfolio/screenshots/customer.png" alt="Customer restaurant catalogue showing sample items and prices"></a></td>
-<td width="50%"><strong>Restaurant operations</strong><br><a href="docs/portfolio/screenshots/restaurant.png"><img src="docs/portfolio/screenshots/restaurant.png" alt="Restaurant order acceptance, items and delivery snapshot"></a></td>
-</tr>
-<tr>
-<td><strong>Administrator support</strong><br><a href="docs/portfolio/screenshots/administrator.png"><img src="docs/portfolio/screenshots/administrator.png" alt="Admin order detail and cash collection state"></a></td>
-<td align="center"><strong>Mobile driver workspace</strong><br><a href="docs/portfolio/screenshots/driver.png"><img src="docs/portfolio/screenshots/driver.png" width="180" alt="Mobile driver assigned order and cash collection"></a></td>
+<td width="50%"><strong>Restaurant operations</strong><br><a href="docs/portfolio/screenshots/restaurant.png"><img src="docs/portfolio/screenshots/restaurant.png" alt="Restaurant order queue and purchased items"></a></td>
+<td width="50%"><strong>Administrator support</strong><br><a href="docs/portfolio/screenshots/administrator.png"><img src="docs/portfolio/screenshots/administrator.png" alt="Administrator order support and collectible cash"></a></td>
 </tr>
 </table>
 
-[View the delivered customer order and paid cash](docs/portfolio/screenshots/customer-order.png). Screenshots were taken in authenticated application workspaces using fictional data.
+[Mobile driver workspace](docs/portfolio/screenshots/driver.png) · [Delivered order and cash receipt](docs/portfolio/screenshots/customer-order.png). All screenshots use fictional data.
 
-## Run the portfolio demo
+## System architecture
 
-Requires Docker with Linux containers, Compose v2 and BuildKit. Clone the repository, enter its root, then run:
+```mermaid
+flowchart TB
+    U["Four actor workspaces"] --> W["React and TypeScript"]
+    W -->|"Same-origin HTTP"| G["Demo NGINX gateway"]
+    G -->|"REST API"| A["Spring Boot modular monolith"]
+    A -->|"JDBC and JPA"| D[("PostgreSQL")]
+    F["Flyway migration task"] --> D
+```
+
+| Layer | Stack |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod |
+| Backend | Java 21, Spring Boot, Spring Security, Spring Session JDBC, JDBC, Spring Data JPA |
+| Data | PostgreSQL 18, Flyway, versioned aggregates, immutable purchase snapshots |
+| Build and verification | Maven, pnpm, Vitest, Testing Library, Testcontainers, Docker Compose, GitHub Actions, Trivy |
+| Runtime security | Separate PostgreSQL migration and runtime roles, non-root application images, dependency audit and four image scans |
+
+[Architecture and decisions](docs/portfolio/architecture.md) · [Data model](docs/portfolio/data-model.md) · [Sequence diagrams](docs/portfolio/sequences.md)
+
+## Engineering highlights
+
+- **Authoritative checkout.** The customer confirms a server quote. One transaction records the order, snapshots, pending cash, consumed cart, and permanent replay receipt.
+- **Auditable cash settlement.** Payment history preserves the original amount. Collectible cash reflects the current order and payment state. Eligible pre-dispatch closures void pending cash without erasing history.
+- **Scoped access and recovery.** Server checks enforce branch, customer, and driver boundaries. Privileged actions require explicit state transitions, with production-profile administrator WebAuthn and protected recovery workflows.
+- **Measured improvements.** The initial raw JavaScript entry decreased from 559.33 to 371.11 kB. Bounded staff and branch controls reduced the tested upper bound from 10,000 to 400. [Measurement details](docs/portfolio/verification.md)
+
+## Verified results
+
+| Verification at the merged MVP milestone | Result |
+| --- | --- |
+| [Application CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510099737) | 154 frontend tests and 330 backend tests, including 261 PostgreSQL Testcontainers tests. Frontend lint, type checking, and production build passed. |
+| [Docker demo](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510099630) | 41 HTTP assertions, four authenticated workspaces, 25 successful migrations, and repeat-safe synthetic seeding. |
+| [Milestone security evidence](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510181243) | Lockfile and both runtime image gates passed at HIGH/CRITICAL. [Both builder image gates](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51503135635) passed on the identical approved PR tree. |
+| [Browser acceptance](docs/qa/mvp-acceptance.md) | 780 route and viewport checks passed on the recorded candidate across Chrome, Edge, and Firefox. Targeted checks verified the final queue change. |
+
+The evidence above is tied to recorded revisions. Application CI, the Docker demo, and [container verification](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/container-verification.yml) are the active checks. GitHub Pages serves static documentation, and the application runs locally with synthetic data. The former AWS deployment design remains in Git history.
+
+## Run the demo
+
+Use Git, Docker with Linux containers, Compose v2, and BuildKit. From the repository root:
 
 ```sh
 docker compose -f demo/compose.yaml up --build --wait
 ```
 
-Open <http://127.0.0.1:18081/>. The isolated stack starts a separate PostgreSQL database, applies Flyway migrations, loads the fictional fixture, starts the backend and serves the frontend through a loopback-only gateway.
-
-Four preconfigured demo accounts are documented in the [guided demonstration](demo/README.md), along with the eight-minute scenario, expected pricing, automated smoke and troubleshooting. Local demo credentials are intentionally fictional. Production requires separate secret management and administrator passkey enforcement.
+Open **[localhost:18081](http://127.0.0.1:18081/)**. The stack starts an isolated PostgreSQL database, applies migrations, loads synthetic data, and serves the app through a loopback-only gateway. Use the [guided demo](demo/README.md) for the four fictional accounts, the workflow, and troubleshooting. Separate browser profiles let you keep all four roles signed in.
 
 ```powershell
 pwsh -NoProfile -File ./demo/verify.ps1
 ```
 
-The optional PowerShell 7 smoke verifies all four roles and completes a synthetic cash order. The [non-deploying verification workflow](.github/workflows/portfolio-demo.yml) also checks the isolated Docker stack, repeated seed safety, authenticated browser workspaces and rendered documentation. Stop the stack while preserving its demo data with `docker compose -f demo/compose.yaml down`.
-
-[4-minute video script](docs/portfolio/video-script.md) · [Technical presentation outline](docs/portfolio/presentation-outline.md)
-
-## Architecture and stack
-
-```mermaid
-flowchart LR
-    U["Four role workspaces"] --> F["React · TypeScript"]
-    F -->|REST / same-origin| B["Spring Boot · Java 21"]
-    B --> S["Domain services and transaction boundaries"]
-    S --> P[("PostgreSQL 18")]
-    M["Flyway V1–V25"] --> P
-```
-
-| Layer | Stack |
-| --- | --- |
-| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS |
-| Backend | Java 21, Spring Boot 4.1.3, Spring Security, JDBC, Spring Data JPA |
-| Data and identity | PostgreSQL 18, Flyway, Spring Session JDBC, BCrypt, CSRF, WebAuthn |
-| Testing and delivery | Maven, Testcontainers, Vitest, Testing Library, pnpm, Docker, GitHub Actions, Trivy |
-| Infrastructure design | Terraform, AWS ALB/ECS Fargate/RDS/ECR, release and staging evidence gates |
-
-Key decisions:
-
-- Modular monolith with domain-owned services and narrow cross-feature contracts, enabling one database transaction for each financial or dispatch operation.
-- Durable checkout receipts, immutable order snapshots, exact decimal amounts and server-authoritative quote confirmation.
-- Version checks, transaction locks, unique constraints and explicit order, payment and assignment state machines.
-- Scoped restaurant staff grants, customer/driver ownership checks, session revocation and production administrator WebAuthn.
-- Lazy frontend routes, bounded staff/branch pagination, separate migration credentials and verified container supply chain.
-
-See the [architecture and engineering decisions](docs/portfolio/architecture.md) for module boundaries and trade-offs, the [ERD](docs/portfolio/data-model.md) for physical relationships and [key sequences](docs/portfolio/sequences.md) for checkout, delivery and staff invitations.
-
-## Verified engineering milestone
-
-The application revision merged through [PR #1](https://github.com/AhmedMagdy-GH/Tayyar/pull/1) passed [post-merge CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546387516) and [non-deploying container preflight](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/50546471939).
-
-The test count comprises 69 unit/controller and 261 PostgreSQL integration tests, along with 153 frontend tests, lint, type checking and production build. All 25 Flyway migrations passed. Scan results are tied to the approved revision and scan time. The portfolio smoke exercises 41 HTTP assertions across all four roles, with authenticated workspace views exercised in Chromium. The dedicated [portfolio verification workflow](.github/workflows/portfolio-demo.yml) provides ongoing Docker and documentation evidence.
-
-[Verification evidence](docs/portfolio/verification.md) includes test counts, CI run links, security controls, measurement caveats and production prerequisites.
-
-## Developer setup and tests
-
-The normal development stack is independent from the portfolio demo.
-
-```sh
-docker compose up --build --wait
-```
-
-The root Compose applies migrations once and starts PostgreSQL and the backend at port 8080. Use Node.js 24 and pinned pnpm 12.29.0 for the Vite client.
-
-```sh
-cd frontend
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm run dev
-```
-
-Open <http://localhost:5173/>. Vite proxies API requests to the backend. See the [frontend setup guide](frontend/README.md). The backend compatibility health endpoint is <http://localhost:8080/api/v1/health> and Actuator exposes liveness and readiness probes.
-
-With Java 21 and the Maven wrapper, run from the backend directory:
-
-```powershell
-.\mvnw.cmd test
-.\mvnw.cmd verify
-```
-
-On Linux/macOS use `./mvnw`. The verify gate adds real PostgreSQL integration containers and packaging; a running Docker engine is required. From `frontend/` run:
-
-```sh
-pnpm run lint
-pnpm test
-pnpm run build
-```
-
-The build includes TypeScript checking. For standalone backend configuration, migrations and safe database roles, see [.env.example](.env.example), [identity](docs/identity.md), [Docker and deployment readiness](docs/docker-deployment-readiness.md) and the [read-only database inspection](docs/database-inspection.sql). Flyway is the sole schema writer, Hibernate validates the schema and the runtime database identity requires no DDL rights.
+The optional PowerShell 7 smoke places and completes a synthetic cash order. Stop the demo with `docker compose -f demo/compose.yaml down` and keep its named data volume. For application development, see the [repository and developer guide](docs/README.md), [frontend guide](frontend/README.md), [Docker development guide](docs/docker-deployment-readiness.md), and [environment example](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/.env.example).
 
 ## Documentation
 
-| Topic | Reference |
+| Start here | References |
 | --- | --- |
-| Onboarding and catalogue | [Restaurants](docs/restaurants.md), [branches](docs/branches.md), [menu](docs/menu.md), [discovery](docs/discovery.md) |
-| Ordering | [Addresses](docs/addresses.md), [zones](docs/delivery-zones.md), [cart](docs/cart.md), [checkout](docs/checkout.md), [promotions](docs/module-15-promotions.md) |
-| Operations | [Order lifecycle](docs/order-lifecycle.md), [order operations](docs/order-operations.md), [driver operations](docs/driver-operations.md), [administrator operations](docs/module-17-platform-admin-operations.md) |
-| Security | [Identity](docs/identity.md), [staff invitations](docs/staff-invitations.md), [administrator MFA](docs/administrator-mfa.md), [production hardening](docs/production-hardening.md) |
-| Verification and presentation | [Release-candidate review](docs/audit/release-candidate-review.md), [case study](docs/portfolio/case-study.md), [technical interview guide](docs/portfolio/interview-guide.md) |
-
-## Delivery boundary
-
-Cash checkout and Tayyar-operated delivery are implemented. Integration with card providers, restaurant-operated fulfillment completion, live GPS, geocoded routing and traffic-based ETA remain outside the current product boundary.
-
-AWS infrastructure definitions and release automation are checked in and tested through mocked plans and CI preflight. Actual commercial production deployment, cloud configuration, protected environments, physical authenticator/email verification, restore and rollback exercises and representative load targets await staging evidence. The approved development retention prototype remains disabled for runtime deletion, archival and redaction; permanent checkout replay is preserved.
+| Understand the system | **[Engineering Handbook (PDF)](docs/Tayyar-Software-Engineering-Handbook.pdf)** · [Markdown handbook](docs/Tayyar-Software-Engineering-Handbook.md) · [Cheat sheet](docs/Tayyar-Engineering-Cheat-Sheet.md) |
+| Evaluate the MVP | [Acceptance report](docs/qa/mvp-acceptance.md) · [Engineering evidence](docs/portfolio/verification.md) · [Demo verification workflow](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/.github/workflows/portfolio-demo.yml) |
+| Study the critical workflows | [Checkout](docs/checkout.md) · [Order lifecycle](docs/order-lifecycle.md) · [Driver operations](docs/driver-operations.md) · [Identity and access](docs/identity.md) |
+| Present the project | [Case study](docs/portfolio/case-study.md) · [Interview guide](docs/portfolio/interview-guide.md) · [Demo script](docs/portfolio/video-script.md) · [Technical presentation](docs/portfolio/presentation-outline.md) |

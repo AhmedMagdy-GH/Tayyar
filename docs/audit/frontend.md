@@ -152,4 +152,4 @@ The older integration audit remains useful context for regressions, with several
 - **Solution and complexity.** Low. Render action-specific state and scoped errors, expose refreshed status on conflict, and preserve intended action context through retries.
 - **Required regression tests.** Simulate network failure and version conflict on branch operation and staff removal. Assert visible, announced feedback, accurate persisted state, and successful recovery.
 
-The frontend full-file ledger reconciles 133 non-empty tracked files plus one empty placeholder. The lockfile received dependency review. See [full-content progress](frontend-deep-progress.md).
+The frontend full-file ledger reconciles 133 non-empty tracked files plus one empty placeholder. The lockfile received dependency review. See [full-content progress](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/frontend-deep-progress.md).

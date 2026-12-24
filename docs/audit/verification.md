@@ -11,10 +11,10 @@ The audit used only synthetic fixtures on a dedicated loopback stack. Applicatio
 | Browser connection | java -jar backend/target/backend-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=18082 with SPRING_PROFILES_ACTIVE=container-local. From frontend, node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 15173 --strictPort with TAYYAR_API_ORIGIN=http://127.0.0.1:18082. Backend readiness, frontend root and same-origin proxied API health each returned 200. |
 | Read-only database plans | psql.exe -X -w -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55441 -U audit_runtime -d audit_live -f load-tests/module22-explain.sql with PGOPTIONS=-c default_transaction_read_only=on. All 12 plan statements ran with estimated sample scope and measured server execution times of 0.022–2.217 ms. The historical representative SQL can diverge from current request SQL. |
 | Privilege catalog | SELECT current_user, has_table_privilege(current_user,'public.flyway_schema_history','UPDATE'), has_schema_privilege(current_user,'public','CREATE') returned audit_runtime, true, false. Migration history was left intact. |
-| Frontend advisories | npm audit --json --fetch-retries=0 --fetch-timeout=15000 --ignore-scripts exited 1 for 18 entries, including three critical, six high and nine moderate. These counts include development and propagated entries. See [npm results](frontend-npm-audit.json). |
-| Backend advisories | python docs/audit/security-osv.py backend/target/backend-0.0.1-SNAPSHOT.jar matched 97 packaged Maven coordinates by checksum, one embedded tools JAR remained unmapped, and three packages matched 11 published advisory IDs. See [OSV results](backend-runtime-osv.json). |
+| Frontend advisories | npm audit --json --fetch-retries=0 --fetch-timeout=15000 --ignore-scripts exited 1 for 18 entries, including three critical, six high and nine moderate. These counts include development and propagated entries. See [npm results](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/frontend-npm-audit.json). |
+| Backend advisories | python docs/audit/security-osv.py backend/target/backend-0.0.1-SNAPSHOT.jar matched 97 packaged Maven coordinates by checksum, one embedded tools JAR remained unmapped, and three packages matched 11 published advisory IDs. See [OSV results](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/backend-runtime-osv.json). |
 
-Command logs are in [frontend-verification.log](frontend-verification.log) and [backend-retry-verification.log](backend-retry-verification.log). The current configured suite excludes the opt-in local-db tag. The prior engineering turn reported 220 integration methods passed on the same source revision using a disposable PostgreSQL adapter. That run is historical supporting evidence, separate from the unchanged Failsafe and native smoke checks in this audit.
+The original command logs were local artifacts outside Git. The current configured suite excludes the opt-in local-db tag. The prior engineering turn reported 220 integration methods passed on the same source revision using a disposable PostgreSQL adapter. That run is historical supporting evidence, separate from the unchanged Failsafe and native smoke checks in this audit.
 
 ## Local cross-stack results
 
@@ -42,7 +42,7 @@ Command logs are in [frontend-verification.log](frontend-verification.log) and [
 
 The independent API scripts and logs are in the sibling disposable audit workspace. They use only the fixed loopback API and synthetic account fixtures.
 
-The existing opt-in backend database connectivity test passed on the disposable cluster. From backend, with DB_URL, DB_USERNAME and DB_PASSWORD set to the local role, .\mvnw.cmd -o -B -ntp -Plocal-db-smoke -Dtest=DatabaseConnectivityTests test returned 0 with one test and zero failures, errors or skips. [Connectivity test log](backend-local-smoke.log)
+The existing opt-in backend database connectivity test passed on the disposable cluster. From backend, with DB_URL, DB_USERNAME and DB_PASSWORD set to the local role, .\mvnw.cmd -o -B -ntp -Plocal-db-smoke -Dtest=DatabaseConnectivityTests test returned 0 with one test and zero failures, errors or skips. The original connectivity log was recorded outside Git.
 
 After verification the audit shut down its API, Vite and PostgreSQL processes through the runner's stop marker. The private scratch directory remains available for audit evidence.
 
