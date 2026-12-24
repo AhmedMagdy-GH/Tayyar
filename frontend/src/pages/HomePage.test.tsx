@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 import { discoveryApi } from '../api/discovery'
 import { queryKeys } from '../api/queryKeys'
@@ -17,7 +17,7 @@ it('appends the next restaurant page and starts a new list when the search chang
   const client = testClient()
   client.setQueryData(queryKeys.currentUser, null)
   client.setQueryData(queryKeys.zones, { pages: [{ items: [], page: 0, size: 100, total: 0 }], pageParams: [0] })
-  renderApp(<HomePage />, client)
+  await act(async () => { renderApp(<HomePage />, client) })
 
   expect(await screen.findByRole('heading', { name: 'First restaurant' })).toBeInTheDocument()
   expect(screen.getByText('From 23 min')).toBeInTheDocument()
