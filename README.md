@@ -5,7 +5,7 @@
 
 Tayyar is a full-stack marketplace connecting customers, restaurant teams, delivery drivers and platform administrators. Its Java/Spring Boot modular monolith and React/TypeScript frontend support a complete cash-on-delivery order lifecycle, with server-authoritative pricing, tenant-scoped authorization, permanent checkout idempotency and auditable financial transitions.
 
-[Architecture](docs/portfolio/architecture.md) · [ERD](docs/portfolio/data-model.md) · [Interaction sequences](docs/portfolio/sequences.md) · [Local demo](demo/README.md) · [Engineering evidence](docs/portfolio/verification.md) · [Case study](docs/portfolio/case-study.md) · [Interview guide](docs/portfolio/interview-guide.md)
+[Architecture](docs/portfolio/architecture.md) · [ERD](docs/portfolio/data-model.md) · [Interaction sequences](docs/portfolio/sequences.md) · [Local demo](demo/README.md) · [Engineering evidence](docs/portfolio/verification.md)
 
 ## Engineering highlights
 
@@ -55,8 +55,6 @@ pwsh -NoProfile -File ./demo/verify.ps1
 ```
 
 The optional PowerShell 7 smoke verifies all four roles and completes a synthetic cash order. The [non-deploying verification workflow](.github/workflows/portfolio-demo.yml) also checks the isolated Docker stack, repeated seed safety, authenticated browser workspaces and rendered documentation. Stop the stack while preserving its demo data with `docker compose -f demo/compose.yaml down`.
-
-[4-minute video script](docs/portfolio/video-script.md) · [Technical presentation outline](docs/portfolio/presentation-outline.md)
 
 ## Architecture and stack
 
@@ -138,7 +136,7 @@ The build includes TypeScript checking. For standalone backend configuration, mi
 | Ordering | [Addresses](docs/addresses.md), [zones](docs/delivery-zones.md), [cart](docs/cart.md), [checkout](docs/checkout.md), [promotions](docs/module-15-promotions.md) |
 | Operations | [Order lifecycle](docs/order-lifecycle.md), [order operations](docs/order-operations.md), [driver operations](docs/driver-operations.md), [administrator operations](docs/module-17-platform-admin-operations.md) |
 | Security | [Identity](docs/identity.md), [staff invitations](docs/staff-invitations.md), [administrator MFA](docs/administrator-mfa.md), [production hardening](docs/production-hardening.md) |
-| Verification and presentation | [Release-candidate review](docs/audit/release-candidate-review.md), [case study](docs/portfolio/case-study.md), [technical interview guide](docs/portfolio/interview-guide.md) |
+| Verification | [Release-candidate review](docs/audit/release-candidate-review.md) |
 
 ## Delivery boundary
 
