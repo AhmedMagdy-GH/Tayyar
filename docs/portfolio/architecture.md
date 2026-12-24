@@ -104,4 +104,4 @@ TanStack Query centralizes server read state and invalidation after mutations; R
 - Product boundaries: card provider, restaurant-operated fulfillment completion, live GPS tracking, geocoded serviceability, real-time traffic ETA and provider settlement integration remain out of scope.
 - Infrastructure boundary: [AWS operations design](../aws-operations.md), protected environment configuration, actual RDS grants, email delivery, physical authenticators, scale, rollback and restore still require staging evidence. The retention design is tested only, and runtime lifecycle enforcement remains disabled.
 
-See [ERD](data-model.md), [key sequences](sequences.md), [verification evidence](verification.md) and the [technical interview guide](interview-guide.md).
+See the [ERD](data-model.md), [key sequences](sequences.md), and [verification evidence](verification.md).
