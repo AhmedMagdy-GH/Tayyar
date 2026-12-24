@@ -2,6 +2,25 @@ name: tayyar-local
 
 # These credentials are deliberately weak, local-only defaults. Override them through
 # an ignored .env when needed; never reuse them outside this developer Compose stack.
+x-backend: &backend
+  image: tayyar-backend:local
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+    target: runtime
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+x-runtime-database: &runtime-database
+  DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-tayyar}
+  DB_USERNAME: ${DB_USERNAME:-tayyar_app}
+  DB_PASSWORD: ${DB_PASSWORD:-tayyar-local-runtime}
+
 services:
   postgres:
     image: postgres:18.6-bookworm
@@ -26,42 +45,23 @@ services:
       start_period: 5s
 
   migrate:
-    image: tayyar-backend:local
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-      target: runtime
+    <<: *backend
     environment:
       SPRING_PROFILES_ACTIVE: container-local,migrate,container-migrate
-      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-tayyar}
-      DB_USERNAME: ${DB_USERNAME:-tayyar_app}
-      DB_PASSWORD: ${DB_PASSWORD:-tayyar-local-runtime}
+      <<: *runtime-database
       DB_MIGRATION_USERNAME: ${DB_MIGRATION_USERNAME:-tayyar_migrator}
       DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-tayyar-local-migrator}
     depends_on:
       postgres:
         condition: service_healthy
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
     restart: "no"
 
   backend:
-    image: tayyar-backend:local
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-      target: runtime
+    <<: *backend
     environment:
       SPRING_PROFILES_ACTIVE: container-local
       SERVER_PORT: ${CONTAINER_PORT:-8080}
-      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-tayyar}
-      DB_USERNAME: ${DB_USERNAME:-tayyar_app}
-      DB_PASSWORD: ${DB_PASSWORD:-tayyar-local-runtime}
+      <<: *runtime-database
       ALLOWED_FRONTEND_ORIGINS: ${ALLOWED_FRONTEND_ORIGINS:-}
       SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-30s}
     ports:
@@ -81,13 +81,6 @@ services:
       timeout: 3s
       retries: 12
       start_period: 20s
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
     stop_grace_period: 35s
 
 volumes:
