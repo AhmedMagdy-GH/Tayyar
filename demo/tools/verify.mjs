@@ -19,7 +19,6 @@ const handbook = 'docs/Tayyar-Software-Engineering-Handbook.md'
 const documents = [
   ...portfolioDocuments,
   'docs/README.md',
-  'docs/Tayyar-Engineering-Cheat-Sheet.md',
   handbook,
 ]
 const screenshots = new Set()

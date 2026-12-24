@@ -6,7 +6,7 @@ Tayyar is a local Docker portfolio MVP. GitHub Pages serves these static documen
 
 | Need | Reference |
 | --- | --- |
-| Understand the complete system | [Engineering Handbook (PDF)](Tayyar-Software-Engineering-Handbook.pdf), [Markdown source](Tayyar-Software-Engineering-Handbook.md), [engineering cheat sheet](Tayyar-Engineering-Cheat-Sheet.md) |
+| Understand the complete system | [Engineering Handbook (PDF)](Tayyar-Software-Engineering-Handbook.pdf), [Markdown source](Tayyar-Software-Engineering-Handbook.md) |
 | Run the four workspaces | [Guided demo](../demo/README.md), [Docker developer and runtime guide](docker-deployment-readiness.md), [frontend development](../frontend/README.md) |
 | Study the architecture | [Module boundaries](portfolio/architecture.md), [data model](portfolio/data-model.md), [sequences](portfolio/sequences.md) |
 | Study business rules | [Checkout](checkout.md), [order lifecycle](order-lifecycle.md), [restaurant operations](order-operations.md), [driver operations](driver-operations.md), [identity](identity.md) |

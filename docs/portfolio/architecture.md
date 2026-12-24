@@ -104,4 +104,4 @@ TanStack Query centralizes server read state and invalidation after mutations; R
 - Product boundaries: card provider, restaurant-operated fulfillment completion, live GPS tracking, geocoded serviceability, real-time traffic ETA and provider settlement integration remain out of scope.
 - Scope boundary: this portfolio operates through local Docker. The former AWS design is historical. Real email, physical authenticators, external capacity and disaster recovery are outside the verified demo. Runtime retention remains disabled. [Current repository guide](../README.md)
 
-See [ERD](data-model.md), [key sequences](sequences.md), [verification evidence](verification.md) and the [technical interview guide](interview-guide.md).
+See the [ERD](data-model.md), [key sequences](sequences.md), and [verification evidence](verification.md).
