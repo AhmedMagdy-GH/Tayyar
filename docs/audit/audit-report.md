@@ -8,12 +8,12 @@
 
 | Area | Findings and coverage |
 | --- | --- |
-| Frontend, UI and accessibility | [Frontend findings](frontend.md) · [135-path ledger](frontend-coverage.md) · [Full-content ranges](frontend-deep-progress.md) |
-| Backend, domain and API | [Backend findings](backend.md) · [290-path ledger](backend-coverage.md) · [219 Java production files](backend-deep-progress.md) |
+| Frontend, UI and accessibility | [Frontend findings](frontend.md) · [135-path ledger](frontend-coverage.md) · [Full-content ranges](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/frontend-deep-progress.md) |
+| Backend, domain and API | [Backend findings](backend.md) · [290-path ledger](backend-coverage.md) · [219 Java production files](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/backend-deep-progress.md) |
 | Database, operations, migrations and performance | [Database and infrastructure findings](database-infrastructure.md) |
-| Security and dependency exposure | [Security findings](security.md) · [npm evidence](frontend-npm-audit.json) · [OSV evidence](backend-runtime-osv.json) |
-| QA, assertions and runtime | [Backend test audit](backend-tests.md) · [39 test source and resource files](backend-test-deep-progress.md) · [Commands, results and gaps](verification.md) |
-| Coverage and resume | [Repository coverage](coverage.md) · [Documentation findings](documentation-coverage.md) · [Persistent progress](progress.md) |
+| Security and dependency exposure | [Security findings](security.md) · [npm evidence](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/frontend-npm-audit.json) · [OSV evidence](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/backend-runtime-osv.json) |
+| QA, assertions and runtime | [Backend test audit](backend-tests.md) · [39 test source and resource files](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/backend-test-deep-progress.md) · [Commands, results and gaps](verification.md) |
+| Coverage and resume | [Repository coverage](coverage.md) · [Documentation findings](documentation-coverage.md) · [Persistent progress](https://github.com/AhmedMagdy-GH/Tayyar/blob/131ead22dd10ade19bf9f967f9d3bd6fc8729230/docs/audit/progress.md) |
 
 Each detailed finding records its ID, priority, confidence, scope, exact evidence, cause, impact, implementation complexity, and regression coverage. Evidence labels distinguish observed defects, source-verified behavior, conditional deployment risks and improvements. A test gap linked to an application defect has its own test remedy and does not represent a second production failure.
 

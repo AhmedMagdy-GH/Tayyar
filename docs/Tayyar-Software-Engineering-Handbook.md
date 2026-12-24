@@ -80,7 +80,7 @@ flowchart TB
     API -.->|"Configured profile"| EMAIL["Transactional email adapter"]
 ```
 
-The hosted AWS routing design uses an HTTPS load balancer to route frontend and API requests to separate services. The diagram represents the verified local demo, where NGINX proxies the API. Repository references include [module ownership and runtime topology](portfolio/architecture.md), [backend packages](../backend/src/main/java/com/tayyar), and [Compose](../demo/compose.yaml).
+The diagram represents the verified local demo, where NGINX proxies the API. The former AWS design remains in Git history. Repository references include [module ownership and runtime topology](portfolio/architecture.md), [backend packages](../backend/src/main/java/com/tayyar), and [Compose](../demo/compose.yaml).
 
 ## 3. System design
 
@@ -148,9 +148,9 @@ An order models the service lifecycle, a payment models financial state, and an 
 | Flyway | Ordered SQL migrations make schema history and release evidence reproducible. | Destructive or locking migrations still require deliberate rollout. Liquibase could offer a different change model. |
 | Docker, Compose, and NGINX | Repeatable image builds and an isolated multi-container demonstration with a same-origin gateway. | Local Compose is a single-host verification model. Platform orchestration becomes relevant with real deployment requirements. |
 | GitHub Actions, Maven, pnpm, and Trivy | Reproducible build, test and scan gates close to each revision. | An external CI service could provide different worker policies. Scanner results remain tied to advisory data at scan time. |
-| Terraform | Version-controlled planned topology and mocked plan tests describe a potential AWS environment. | Provider and lifecycle constraints still need staging evidence. CloudFormation or CDK would retain AWS coupling using a different authoring model. |
+| Container verification | The current workflow checks the lockfile, build and runtime images, migrations, and readiness. | Results are scoped to a revision and then-current advisory data. |
 
-See the [backend build](../backend/pom.xml), [frontend manifest](../frontend/package.json), [Docker images](../frontend/Dockerfile), [workflow definitions](https://github.com/AhmedMagdy-GH/Tayyar/tree/131ead22dd10ade19bf9f967f9d3bd6fc8729230/.github/workflows), and [public operational design](aws-operations.md).
+See the [backend build](../backend/pom.xml), [frontend manifest](../frontend/package.json), [Docker images](../frontend/Dockerfile), [current repository and verification guide](README.md), and [local operating guide](docker-deployment-readiness.md).
 
 ## 5. Backend engineering
 
@@ -403,7 +403,7 @@ See [acceptance scenarios](qa/mvp-acceptance.md), [merge CI](https://github.com/
 
 ## 13. DevOps and infrastructure
 
-A topic branch and reviewable commits establish a candidate. GitHub Actions verifies it through Maven, PostgreSQL containers, frontend lint/test/build, the isolated demo, and a release preflight. The acceptance merge preserved the topic history with a merge commit. The public Pages build renders static docs from main. The workflows that would publish images or perform AWS rollout require explicit dispatch and were outside this verification.
+A topic branch and reviewable commits establish a candidate. GitHub Actions verifies it through Maven, PostgreSQL containers, frontend lint/test/build, the isolated demo, and a release preflight. The acceptance merge preserved the topic history with a merge commit. The public Pages build renders static docs from main. Active workflows verify application behavior, Docker demo startup, and image and dependency security. Cloud image publication and rollout workflows were retired.
 
 ### Figure 12 · Docker Compose topology
 
@@ -428,21 +428,20 @@ flowchart TB
     PR --> DEMO["Isolated Docker demo and browser checks"]
     PR --> G["Non-deploying release preflight"]
     G --> SCAN["Lockfile and image scans · restricted runtime"]
-    G --> TF["Terraform validate and mocked plans"]
-    CI & DEMO & SCAN & TF --> REV["Reviewed merge to main"]
+    G --> PROBE["Runtime readiness and migrations"]
+    CI & DEMO & SCAN & PROBE --> REV["Reviewed merge to main"]
     REV --> REP["Post-merge CI and demo"]
     REV --> PAGES["Static GitHub Pages rebuild"]
-    REV -.-> STAGE["Separate staging approval and evidence"]
 ```
 
 | Environment | Verified scope |
 | --- | --- |
 | Local | Developer path and isolated synthetic demo with migration, seed, and persistent data. |
-| CI | Reproducible build/test/smoke and mock infrastructure evidence tied to revision. |
-| Staging design | Terraform describes ALB, Fargate services, RDS and ECR. Cloud provisioning, protected runtime identities, physical MFA, real email, restore and capacity evidence require a separately approved environment. |
-| Production | No application deployment is claimed. Release gates and documentation describe prerequisites. |
+| CI | Reproducible build, test, Docker smoke and container security evidence tied to a revision. |
+| Historical infrastructure | The former Terraform design was mock-tested. It is recoverable from Git history and is outside the maintained repository scope. |
+| Live environment | The portfolio does not deploy the full-stack application. Production-profile security behavior remains implemented and covered by applicable tests. |
 
-See [Docker demo](../demo/README.md), [Compose file](../demo/compose.yaml), [release preflight](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510181243), and [AWS design](aws-operations.md).
+See [Docker demo](../demo/README.md), [Compose file](../demo/compose.yaml), [historical preflight run](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510181243), and [current verification overview](README.md#verification).
 
 ## 14. Performance and scalability
 
@@ -474,7 +473,7 @@ Rollback and immutable snapshots protect consistency. Scoped status history pres
 | Database restore or migration failure | Verify restore, version compatibility, suppression behavior, and rollback on staging. |
 | Data growth or proposed lifecycle cleanup | Measure data shape and preserve finance, legal holds and replay identity while evaluating the approved design. |
 
-Small use-case contracts and revision-specific verification make changes easier to evaluate. Shared database coupling and sensitive, cross-role workflows remain explicit risks to manage. See [deployment readiness](docker-deployment-readiness.md), [AWS operations](aws-operations.md), and [retention design](audit/data-retention-policy.md).
+Small use-case contracts and revision-specific verification make changes easier to evaluate. Shared database coupling and sensitive, cross-role workflows remain explicit risks to manage. See [deployment readiness](docker-deployment-readiness.md), [local operations](README.md), and [retention design](audit/data-retention-policy.md).
 
 ## 16. Engineering decisions and trade-offs
 
@@ -489,23 +488,23 @@ These decision summaries are retrospective analysis informed by repository evide
 | ADR 05 · Cash settlement | Preserve original amount and compute collectible cash through shared financial state. | Treating amount as balance misstates closed orders. Rewriting the amount loses history. |
 | ADR 06 · Schema authority | Separate Flyway migration and application DML responsibilities. | Automatic ORM schema changes reduce rollout control. A dedicated migration path needs compatibility planning. |
 | ADR 07 · Frontend loading | Lazy workspace routes and bounded UI pages reduce initial download and rendering. | One eager bundle removes chunk navigation failure, while loading seldom-used features early. |
-| ADR 08 · Release evidence | Frozen builds, checks, scans, smoke tests and mocked plans verify the candidate before any environment change. | Unchecked publication is faster. Evidence-based gates consume CI time and must be repeated when inputs change. |
+| ADR 08 · Release evidence | Frozen builds, checks, scans, migrations, and smoke tests provide revision-specific verification. | Unchecked publication is faster. Evidence-based gates consume CI time and must be repeated when inputs change. |
 
 See [architecture decisions](portfolio/architecture.md#engineering-decisions), [release review](audit/release-candidate-review.md), and [PR #3](https://github.com/AhmedMagdy-GH/Tayyar/pull/3).
 
 ## 17. Operational readiness and project boundaries
 
-The verified MVP is suitable for technical evaluation and a reproducible local demonstration. The repository documents a potential hosted topology. Static GitHub Pages publication contains project documentation, while the full-stack application is verified through Docker and CI.
+The verified MVP is suitable for technical evaluation and a reproducible local demonstration. Static GitHub Pages publication contains project documentation. Docker and CI verify the full-stack application. The former hosted design is historical.
 
-| Area | Implemented or verified | Remaining staging evidence |
+| Area | Implemented or verified | Outside local verification |
 | --- | --- | --- |
 | Identity | Role and resource scopes, JDBC sessions, controlled staff invitations, and administrator WebAuthn in the production profile | Physical authenticator and recovery rehearsal at the intended HTTPS origin, plus real invitation email |
 | Delivery and finance | Platform-operated cash lifecycle, complete order history, and explicit no-cash recovery | Representative operation at scale and audited support procedures |
-| Release infrastructure | Immutable images, restricted-container checks, mocked Terraform plans and release gates | Live runtime identities, DNS/TLS, private database reachability, migration readiness and alarms |
+| Runtime packaging | Immutable images, restricted-container checks, migration readiness, and security gates | Live runtime identities, DNS/TLS, private database reachability, and operational monitoring |
 | Recovery and capacity | Transaction rollback, persisted history, and reproducible synthetic tests | Backup restore, rollback drill, representative capacity, reliability targets, and real-device accessibility |
 | Historical data | Development prototype for policy versions, holds, bounded eligibility and audit | Separate production policy approval and activation. Permanent checkout replay remains a requirement. |
 
-See the [staging verification checklist](qa/mvp-acceptance.md#staging-verification-checklist) and [deployment readiness](docker-deployment-readiness.md).
+See the [historical acceptance limits](qa/mvp-acceptance.md#staging-verification-checklist) and [current local operating guide](docker-deployment-readiness.md).
 
 ## 18. Complete system walkthrough
 

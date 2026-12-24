@@ -9,11 +9,18 @@ const tools = dirname(fileURLToPath(import.meta.url))
 const root = resolve(tools, '../..')
 const origin = 'http://127.0.0.1:18081'
 const diagramRoot = join(tools, 'node_modules/mermaid/dist')
-const documents = [
+const portfolioDocuments = [
   'README.md',
   'demo/README.md',
   ...(await readdir(join(root, 'docs/portfolio')))
     .filter(name => name.endsWith('.md')).map(name => 'docs/portfolio/' + name),
+]
+const handbook = 'docs/Tayyar-Software-Engineering-Handbook.md'
+const documents = [
+  ...portfolioDocuments,
+  'docs/README.md',
+  'docs/Tayyar-Engineering-Cheat-Sheet.md',
+  handbook,
 ]
 const screenshots = new Set()
 const diagrams = []
@@ -44,7 +51,8 @@ for (const file of documents) {
     diagrams.push({ file, code })
   }
 }
-assert(diagrams.length >= 8, 'Expected all eight portfolio Mermaid diagrams')
+assert(diagrams.filter(({ file }) => portfolioDocuments.includes(file)).length >= 8, 'Expected all eight portfolio Mermaid diagrams')
+assert(diagrams.filter(({ file }) => file === handbook).length >= 25, 'Expected all handbook diagrams')
 assert.equal(screenshots.size, 5, 'Expected the five portfolio screenshots')
 console.log(`PASS ${localLinks} relative documentation links across ${documents.length} Markdown files`)
 

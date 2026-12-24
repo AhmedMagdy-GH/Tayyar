@@ -50,7 +50,7 @@ flowchart TB
 | Backend | Java 21, Spring Boot, Spring Security, Spring Session JDBC, JDBC, Spring Data JPA |
 | Data | PostgreSQL 18, Flyway, versioned aggregates, immutable purchase snapshots |
 | Build and verification | Maven, pnpm, Vitest, Testing Library, Testcontainers, Docker Compose, GitHub Actions, Trivy |
-| Infrastructure design | Terraform with validated configuration and mocked AWS plans |
+| Runtime security | Separate PostgreSQL migration and runtime roles, non-root application images, dependency audit and four image scans |
 
 [Architecture and decisions](docs/portfolio/architecture.md) · [Data model](docs/portfolio/data-model.md) · [Sequence diagrams](docs/portfolio/sequences.md)
 
@@ -67,10 +67,10 @@ flowchart TB
 | --- | --- |
 | [Application CI](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510099737) | 154 frontend tests and 330 backend tests, including 261 PostgreSQL Testcontainers tests. Frontend lint, type checking, and production build passed. |
 | [Docker demo](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510099630) | 41 HTTP assertions, four authenticated workspaces, 25 successful migrations, and repeat-safe synthetic seeding. |
-| [Security preflight](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510181243) | Lockfile and both runtime image gates passed at HIGH/CRITICAL. [Both builder image gates](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51503135635) passed on the identical approved PR tree. |
+| [Milestone security evidence](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51510181243) | Lockfile and both runtime image gates passed at HIGH/CRITICAL. [Both builder image gates](https://github.com/AhmedMagdy-GH/Tayyar/actions/runs/51503135635) passed on the identical approved PR tree. |
 | [Browser acceptance](docs/qa/mvp-acceptance.md) | 780 route and viewport checks passed on the recorded candidate across Chrome, Edge, and Firefox. Targeted checks verified the final queue change. |
 
-The evidence is scoped to the recorded revisions and test environments. GitHub Pages serves static documentation. The full-stack demo runs locally with synthetic data. Live staging and production remain unverified.
+The evidence above is tied to recorded revisions. Application CI, the Docker demo, and [container verification](https://github.com/AhmedMagdy-GH/Tayyar/actions/workflows/container-verification.yml) are the active checks. GitHub Pages serves static documentation, and the application runs locally with synthetic data. The former AWS deployment design remains in Git history.
 
 ## Run the demo
 
@@ -86,7 +86,7 @@ Open **[localhost:18081](http://127.0.0.1:18081/)**. The stack starts an isolate
 pwsh -NoProfile -File ./demo/verify.ps1
 ```
 
-The optional PowerShell 7 smoke places and completes a synthetic cash order. Stop the demo with `docker compose -f demo/compose.yaml down` and keep its named data volume. For application development, see the [frontend guide](frontend/README.md), [Docker development guide](docs/docker-deployment-readiness.md), and [environment example](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/.env.example).
+The optional PowerShell 7 smoke places and completes a synthetic cash order. Stop the demo with `docker compose -f demo/compose.yaml down` and keep its named data volume. For application development, see the [repository and developer guide](docs/README.md), [frontend guide](frontend/README.md), [Docker development guide](docs/docker-deployment-readiness.md), and [environment example](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/.env.example).
 
 ## Documentation
 

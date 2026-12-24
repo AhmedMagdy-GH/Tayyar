@@ -10,7 +10,7 @@
 | 4. Cash delivery and security | [Purchase ERD](data-model.md) and delivery sequence | Scoped staff permissions, assignment constraints, audited order/payment transitions, atomic delivery and collectible balance. |
 | 5. Working demonstration | Customer → restaurant → admin → driver → delivered order | Use one fictional 145 EGP order and show the state visible from each workspace. |
 | 6. Engineering evidence | [Test and metrics table](verification.md) | 330 backend and 153 frontend tests; four image scans with zero HIGH/CRITICAL findings at the accepted milestone; 33.7% smaller initial JS and 96% lower rendered assignment-control upper bound. |
-| 7. Delivery readiness | [Release evidence](verification.md) and repository link | Pinned Docker builds, CI, migrations and synthetic demo. Production AWS, operational load and restore evidence remain future prerequisites. |
+| 7. Delivery readiness | [Release evidence](verification.md) and repository link | Pinned Docker builds, CI, migrations and synthetic demo. Live load, operations and recovery are outside the verified local scope. |
 
 ## Discussion prompts
 

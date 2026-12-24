@@ -2,7 +2,7 @@
 
 ## 60-second project introduction
 
-Tayyar is a food-delivery marketplace with customer, restaurant, driver and platform-administrator workspaces. I chose a Java/Spring Boot modular monolith and PostgreSQL to keep cross-domain financial and dispatch rules under one transactional boundary. The React/TypeScript frontend consumes typed, role-scoped APIs. The challenging parts were permanent idempotent checkout, concurrency, tenant isolation and ensuring a cash-delivery failure never silently corrupts payment history. The verified engineering milestone passed 330 backend and 153 frontend tests, including real PostgreSQL containers, and the four-image release scan cleared HIGH and CRITICAL findings at the approved revision. Deployment to production AWS remains a future operational milestone.
+Tayyar is a food-delivery marketplace with customer, restaurant, driver and platform-administrator workspaces. I chose a Java/Spring Boot modular monolith and PostgreSQL to keep cross-domain financial and dispatch rules under one transactional boundary. The React/TypeScript frontend consumes typed, role-scoped APIs. The challenging parts were permanent idempotent checkout, concurrency, tenant isolation and ensuring a cash-delivery failure never silently corrupts payment history. The verified engineering milestone passed 330 backend and 153 frontend tests, including real PostgreSQL containers, and the four-image release scan cleared HIGH and CRITICAL findings at the approved revision. The delivered project is a local Docker portfolio MVP.
 
 Adapt the introduction to your personal responsibilities. Be prepared to walk through actual code and tests for the decisions you owned.
 
@@ -74,7 +74,7 @@ Adapt the introduction to your personal responsibilities. Be prepared to walk th
 
 **What was the container security challenge?** The previous frontend builder included vulnerable npm-bundled tooling. The final build uses a digest-pinned Alpine base, supported Node 24, verified native pnpm with frozen lockfile, patched base packages and no npm/npx. Maven and NGINX builder/runtime changes were validated using the original CI security gate. All four images scanned with no HIGH/CRITICAL findings at the approved revision.
 
-**What would you do before production?** Validate actual AWS release configuration, credentials/OIDC, ALB trust and HTTPS, RDS roles, real email and authenticators, incident monitoring, migration/rollback, backup/restore, accessibility and representative load. Review data retention with the designated owner and required specialists. The checked-in Terraform and tests establish preparation evidence.
+**What would you do before production?** A hypothetical hosted version would need live HTTPS and ingress trust, verified roles, real email and authenticators, monitoring, migration and rollback rehearsals, backup restore, accessibility, and representative load. The portfolio validates the application locally. Historical infrastructure design remains in Git.
 
 ## Code and evidence to have ready
 

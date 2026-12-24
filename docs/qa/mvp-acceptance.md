@@ -107,4 +107,4 @@ The performance run describes one developer host, a local loopback gateway, an i
 - [ ] Run authorized representative staging load tests, including realistic order and driver traffic, database pool saturation and latency measurements against agreed service objectives. The local 400-request result remains a synthetic baseline.
 - [ ] Complete the real-device touch and screen-reader walkthroughs on the staging workspace. The local zoom and forced-color checks cover the named browser scenarios.
 
-Release preflight exercises application CI, mocked and validated infrastructure and image/runtime checks. The staging checklist requires a separately approved live environment.
+Release preflight exercises application CI, mocked and validated infrastructure and image/runtime checks. The staging checklist records limits of the historical acceptance run. The current portfolio scope is the local Docker demo.

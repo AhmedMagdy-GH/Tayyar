@@ -21,7 +21,7 @@ flowchart LR
     APP -. "production profile" .-> MAIL["Resend adapter"]
 ```
 
-The [portfolio Compose stack](../../demo/README.md) uses a loopback-only NGINX gateway and isolated database. Normal developer Compose runs the backend and database, with Vite providing the local API proxy. The production image serves static frontend assets and returns 404 for `/api/`. The AWS design defines HTTPS ALB routing to separate frontend and backend tasks. Deployment and live infrastructure verification remain outstanding. Local email delivery is simulated, and the production adapter requires configured credentials.
+The [portfolio Compose stack](../../demo/README.md) uses a loopback-only NGINX gateway and isolated database. Normal developer Compose runs the backend and database, with Vite providing the local API proxy. The standalone frontend image serves static assets and returns 404 for `/api/`. The demo supplies its same-origin proxy configuration separately. Local email delivery is simulated. The optional production-profile adapter requires external configuration and is outside the local demo.
 
 ## Technology stack
 
@@ -35,7 +35,7 @@ The [portfolio Compose stack](../../demo/README.md) uses a loopback-only NGINX g
 | Verification | Maven 3.10.3, JUnit, Mockito, Testcontainers, Vitest, Testing Library, ESLint, TypeScript |
 | Delivery | GitHub Actions, digest-pinned Docker images, pnpm 12.29.0, NGINX, Trivy |
 | Observability | Spring Actuator, Micrometer/Prometheus, correlation IDs, structured logs |
-| Infrastructure design | Terraform, AWS ALB/ECS Fargate/RDS, ECR, OIDC and release evidence gates, verified locally and in CI with mocked plans |
+| Local packaging | Independent developer and demo Compose stacks, separate PostgreSQL identities, and dedicated container verification |
 
 ## Backend module ownership
 
@@ -102,6 +102,6 @@ TanStack Query centralizes server read state and invalidation after mutations; R
 
 - Implemented and verified locally/CI: platform delivery, cash checkout, quote confirmation, the four role workspaces, scoped staff invitation, administrator MFA design and tests, audited and immutable payment/order history, in-app notifications, reviews and favorites.
 - Product boundaries: card provider, restaurant-operated fulfillment completion, live GPS tracking, geocoded serviceability, real-time traffic ETA and provider settlement integration remain out of scope.
-- Infrastructure boundary: [AWS operations design](../aws-operations.md), protected environment configuration, actual RDS grants, email delivery, physical authenticators, scale, rollback and restore still require staging evidence. The retention design is tested only, and runtime lifecycle enforcement remains disabled.
+- Scope boundary: this portfolio operates through local Docker. The former AWS design is historical. Real email, physical authenticators, external capacity and disaster recovery are outside the verified demo. Runtime retention remains disabled. [Current repository guide](../README.md)
 
 See [ERD](data-model.md), [key sequences](sequences.md), [verification evidence](verification.md) and the [technical interview guide](interview-guide.md).
