@@ -421,9 +421,9 @@ Scope is every tracked file below `backend/` at audited commit `691c399`. Physic
 
 | File | Lines | Review status |
 |---|---:|---|
-| [.dockerignore](../../backend/.dockerignore) | 28 | Companion |
-| [.gitattributes](../../backend/.gitattributes) | 2 | Companion |
-| [maven-wrapper.properties](../../backend/.mvn/wrapper/maven-wrapper.properties) | 4 | Companion |
+| [.dockerignore](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/backend/.dockerignore) | 28 | Companion |
+| [.gitattributes](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/backend/.gitattributes) | 2 | Companion |
+| [maven-wrapper.properties](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/backend/.mvn/wrapper/maven-wrapper.properties) | 4 | Companion |
 | [Dockerfile](../../backend/Dockerfile) | 35 | Companion |
 | [HealthProbe.java](../../backend/docker/HealthProbe.java) | 27 | Companion |
 | [mvnw](../../backend/mvnw) | 295 | Companion |

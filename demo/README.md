@@ -63,7 +63,7 @@ pwsh -NoProfile -File ./demo/verify.ps1
 
 The script creates a new fictional order. It checks role access, mandatory quote confirmation, duplicate checkout replay, consumed cart rejection, stale order transition rejection, assignment, pickup, atomic delivery/cash completion, collectible balance, notifications, reviews and favorites. Expect 41 successful HTTP assertions and a final `PORTFOLIO PASS` line.
 
-It refuses non-loopback API URLs and will not overwrite an in-progress demo cart or assignment. No historical data is removed. The [portfolio demo workflow](../.github/workflows/portfolio-demo.yml) runs on a disposable Docker-capable runner and additionally verifies migrations, initial fixture, repeated seed preservation after checkout, runtime restrictions, actual browser views, relative paths, rendered Mermaid diagrams and screenshot decoding. The same stack assertions are available with Bash, Docker and PowerShell 7 on a freshly started demo database:
+It refuses non-loopback API URLs and will not overwrite an in-progress demo cart or assignment. No historical data is removed. The [portfolio demo workflow](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/.github/workflows/portfolio-demo.yml) runs on a disposable Docker-capable runner and additionally verifies migrations, initial fixture, repeated seed preservation after checkout, runtime restrictions, actual browser views, relative paths, rendered Mermaid diagrams and screenshot decoding. The same stack assertions are available with Bash, Docker and PowerShell 7 on a freshly started demo database:
 
 ```sh
 bash demo/verify-stack.sh

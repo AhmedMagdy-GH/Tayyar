@@ -80,7 +80,7 @@ flowchart TB
     API -.->|"Configured profile"| EMAIL["Transactional email adapter"]
 ```
 
-The diagram represents the verified local demo, where NGINX proxies the API. The former AWS design remains in Git history. Repository references include [module ownership and runtime topology](portfolio/architecture.md), [backend packages](../backend/src/main/java/com/tayyar), and [Compose](../demo/compose.yaml).
+The diagram represents the verified local demo, where NGINX proxies the API. The former AWS design remains in Git history. Repository references include [module ownership and runtime topology](portfolio/architecture.md), [backend packages](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/backend/src/main/java/com/tayyar), and [Compose](../demo/compose.yaml).
 
 ## 3. System design
 
@@ -252,7 +252,7 @@ erDiagram
     DELIVERY_ZONES o|--o{ CUSTOMER_ADDRESSES : selects
 ```
 
-The figures emphasize cardinalities that matter to ordering. The [physical relationship catalog](#physical-relationship-catalog) covers every application table created by migrations V1–V25, primary keys and declared foreign keys, including histories and access tables. Logical-only identifiers and views are called out separately. For exact SQL and constraints, see [Flyway migrations](../backend/src/main/resources/db/migration) and the [existing ERD reference](portfolio/data-model.md).
+The figures emphasize cardinalities that matter to ordering. The [physical relationship catalog](#physical-relationship-catalog) covers every application table created by migrations V1–V25, primary keys and declared foreign keys, including histories and access tables. Logical-only identifiers and views are called out separately. For exact SQL and constraints, see [Flyway migrations](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/backend/src/main/resources/db/migration) and the [existing ERD reference](portfolio/data-model.md).
 
 ### Query paths, isolation and change management
 
@@ -587,7 +587,7 @@ The [guided Docker demo](../demo/README.md) reproduces this lifecycle with synth
 
 ## Physical relationship catalog
 
-Each application table appears once by migration ownership. Primary keys retain column order. Outbound relationships name the referring columns and the target key, including composite relationships. Chapter 7 illustrates common cardinalities, while the catalog records every declared relationship. Consult the [migration definitions](../backend/src/main/resources/db/migration) for column types, alternate keys, checks, triggers and index predicates.
+Each application table appears once by migration ownership. Primary keys retain column order. Outbound relationships name the referring columns and the target key, including composite relationships. Chapter 7 illustrates common cardinalities, while the catalog records every declared relationship. Consult the [migration definitions](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/backend/src/main/resources/db/migration) for column types, alternate keys, checks, triggers and index predicates.
 
 The migrations define **58 application tables** with **90 declared foreign keys**. The catalog includes primary keys and relationship endpoints. Flyway also manages its own migration-history table.
 

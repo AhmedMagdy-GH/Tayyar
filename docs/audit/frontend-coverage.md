@@ -4,7 +4,7 @@ Scope is every tracked file under frontend at 691c399. Line counts include blank
 
 | File | Lines | Depth |
 | --- | ---: | --- |
-| [frontend/.env.example](../../frontend/.env.example) | 2 | Inventory and content scan |
+| [frontend/.env.example](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/frontend/.env.example) | 2 | Inventory and content scan |
 | [frontend/.gitkeep](https://github.com/AhmedMagdy-GH/Tayyar/blob/691c39985d4a8aad597256092204764ac794e04a/frontend/.gitkeep) | 0 | Inventory and content scan |
 | [frontend/README.md](../../frontend/README.md) | 67 | Targeted source review |
 | [frontend/eslint.config.js](../../frontend/eslint.config.js) | 19 | Inventory and content scan |

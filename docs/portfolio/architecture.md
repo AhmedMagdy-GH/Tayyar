@@ -75,13 +75,13 @@ The diagram shows selected collaboration boundaries. These are ordinary Java cal
 
 | Directory | Responsibility |
 | --- | --- |
-| [`app/`](../../frontend/src/app) | Entry route tree, lazy workspace boundaries, session and route error handling |
-| [`pages/`](../../frontend/src/pages) | Customer discovery, addresses, cart, checkout, order history and account pages |
-| [`restaurant/`](../../frontend/src/restaurant) | Tenant context, shell, order operations, menu and staff management |
-| [`driver/`](../../frontend/src/driver) | Mobile-oriented assigned deliveries, availability and fulfillment actions |
-| [`admin/`](../../frontend/src/admin) | Privileged routing and authentication, support views, user/restaurant/driver operations and audit |
-| [`api/`](../../frontend/src/api) | Typed API contracts, CSRF-aware transport, query keys, session-scoped cache cleanup and per-feature request functions |
-| [`components/`](../../frontend/src/components), [`hooks/`](../../frontend/src/hooks), [`utils/`](../../frontend/src/utils), [`styles/`](../../frontend/src/styles) | Shared UI, customer and zone queries, reusable formatting/validation helpers and visual styles |
+| [`app/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/app) | Entry route tree, lazy workspace boundaries, session and route error handling |
+| [`pages/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/pages) | Customer discovery, addresses, cart, checkout, order history and account pages |
+| [`restaurant/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/restaurant) | Tenant context, shell, order operations, menu and staff management |
+| [`driver/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/driver) | Mobile-oriented assigned deliveries, availability and fulfillment actions |
+| [`admin/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/admin) | Privileged routing and authentication, support views, user/restaurant/driver operations and audit |
+| [`api/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/api) | Typed API contracts, CSRF-aware transport, query keys, session-scoped cache cleanup and per-feature request functions |
+| [`components/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/components), [`hooks/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/hooks), [`utils/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/utils), [`styles/`](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/frontend/src/styles) | Shared UI, customer and zone queries, reusable formatting/validation helpers and visual styles |
 
 TanStack Query centralizes server read state and invalidation after mutations; React state tracks transient form and UI interaction. The checkout page preserves the attempt identity across uncertain responses. Route guards provide the appropriate workspace navigation, while each backend action enforces its own permissions.
 

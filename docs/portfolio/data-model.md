@@ -1,6 +1,6 @@
 # Entity relationship diagrams
 
-These ERDs show the principal physical relationships in migrations V1–V25. Columns are selected for explanation, and composite foreign keys, history rows, indexes and validation triggers are documented in the migration sources. The full schema is defined by [Flyway migrations](../../backend/src/main/resources/db/migration).
+These ERDs show the principal physical relationships in migrations V1–V25. Columns are selected for explanation, and composite foreign keys, history rows, indexes and validation triggers are documented in the migration sources. The full schema is defined by [Flyway migrations](https://github.com/AhmedMagdy-GH/Tayyar/tree/main/backend/src/main/resources/db/migration).
 
 ## Identity, catalogue and serviceability
 
