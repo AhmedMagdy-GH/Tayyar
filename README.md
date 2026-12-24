@@ -97,7 +97,6 @@ The optional PowerShell 7 smoke places and completes a synthetic cash order. Sto
 
 | Start here | References |
 | --- | --- |
-| Understand the system | **[Engineering Handbook (PDF)](docs/Tayyar-Software-Engineering-Handbook.pdf)** · [Markdown handbook](docs/Tayyar-Software-Engineering-Handbook.md) · [Cheat sheet](docs/Tayyar-Engineering-Cheat-Sheet.md) |
+| Understand the system | **[Engineering Handbook (PDF)](docs/Tayyar-Software-Engineering-Handbook.pdf)** · [Markdown handbook](docs/Tayyar-Software-Engineering-Handbook.md) |
 | Evaluate the MVP | [Acceptance report](docs/qa/mvp-acceptance.md) · [Engineering evidence](docs/portfolio/verification.md) · [Demo verification workflow](https://github.com/AhmedMagdy-GH/Tayyar/blob/main/.github/workflows/portfolio-demo.yml) |
-| Study the critical workflows | [Checkout](docs/checkout.md) · [Order lifecycle](docs/order-lifecycle.md) · [Driver operations](docs/driver-operations.md) · [Identity and access](docs/identity.md) |
-| Present the project | [Case study](docs/portfolio/case-study.md) · [Interview guide](docs/portfolio/interview-guide.md) · [Demo script](docs/portfolio/video-script.md) · [Technical presentation](docs/portfolio/presentation-outline.md) |
+| Review the critical workflows | [Checkout](docs/checkout.md) · [Order lifecycle](docs/order-lifecycle.md) · [Driver operations](docs/driver-operations.md) · [Identity and access](docs/identity.md) |

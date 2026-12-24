@@ -1,6 +1,6 @@
 # Local portfolio demonstration
 
-This is a dedicated fictional food-delivery marketplace, built from the same backend and frontend Dockerfiles as Tayyar. It uses its own database, credentials, named volume and Compose project. The gateway is exposed only on the host loopback interface. It is intended for interviews, demonstrations and development.
+This is a dedicated fictional food-delivery marketplace, built from the same backend and frontend Dockerfiles as Tayyar. It uses its own database, credentials, named volume and Compose project. The gateway is exposed only on the host loopback interface. Use it to evaluate the application and reproduce the cash-delivery workflow.
 
 ## Start with Docker
 

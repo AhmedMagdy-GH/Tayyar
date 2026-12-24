@@ -4,7 +4,7 @@
 
 Tayyar connects customers, restaurant teams, delivery drivers, and platform administrators through a complete cash-on-delivery workflow. This handbook explains the operating model, the engineering decisions that keep it consistent, and the evidence behind the claims.
 
-Chapters 1–4 describe the system and technology stack. Chapters 5–13 document implementation and verification. Chapters 14–18 record measured performance, engineering decisions, readiness boundaries, and the order lifecycle. An [engineering cheat sheet](Tayyar-Engineering-Cheat-Sheet.md) summarizes the core mechanics.
+Chapters 1–4 describe the system and technology stack. Chapters 5–13 document implementation and verification. Chapters 14–18 record measured performance, engineering decisions, readiness boundaries, and the order lifecycle.
 
 ## Contents
 
@@ -560,7 +560,7 @@ flowchart TB
     VIEW --> SUPPORT
 ```
 
-Practice the walkthrough using the [guided Docker demo](../demo/README.md). Read the [sequence diagrams](portfolio/sequences.md) and [acceptance report](qa/mvp-acceptance.md) for independent evidence.
+The [guided Docker demo](../demo/README.md) reproduces this lifecycle with synthetic data. The [sequence diagrams](portfolio/sequences.md) document the interactions, and the [acceptance report](qa/mvp-acceptance.md) records verification results.
 
 ## Glossary
 
